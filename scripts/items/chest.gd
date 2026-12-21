@@ -77,6 +77,15 @@ func _ready() -> void:
 	glow.set_meta("phase", randf() * TAU)
 	glow.add_to_group("torches")
 	add_child(glow)
+	var blocker := StaticBody2D.new()
+	blocker.collision_layer = 1
+	blocker.collision_mask = 0
+	var shape := CircleShape2D.new()
+	shape.radius = 14.0
+	var col := CollisionShape2D.new()
+	col.shape = shape
+	blocker.add_child(col)
+	add_child(blocker)
 
 
 func can_interact() -> bool:

@@ -76,7 +76,7 @@ func _ready() -> void:
 	add_to_group("player")
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | 4
 	var shape := CircleShape2D.new()
 	shape.radius = 9.0
 	var col := CollisionShape2D.new()
@@ -92,7 +92,7 @@ func _ready() -> void:
 	body.scale = Vector2(0.62, 0.62)
 	figure.add_child(body)
 	held = Sprite2D.new()
-	held.z_index = 2
+	held.z_index = 0
 	figure.add_child(held)
 	camera = Camera2D.new()
 	camera.zoom = Vector2(1.72, 1.72)
@@ -437,8 +437,10 @@ func _cycle_weapon(step: int) -> void:
 
 
 func _use_item() -> void:
+	if dead or _in_hall():
+		return
 	var count := int(consumables.get(selected_item, 0))
-	if count <= 0 or dead:
+	if count <= 0:
 		return
 	consumables[selected_item] = count - 1
 	if selected_item == "stimpack":
@@ -879,7 +881,7 @@ func _sync_armor() -> void:
 	if helm_id == "" and plate_id == "":
 		return
 	gear = Node2D.new()
-	gear.z_index = 4
+	gear.z_index = 0
 	figure.add_child(gear)
 	if plate_id != "":
 		_paint_plate(plate_id)

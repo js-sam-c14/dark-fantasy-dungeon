@@ -105,7 +105,7 @@ func _build_warden() -> void:
 	add_child(inner)
 	crown = Polygon2D.new()
 	crown.color = Color(0.95, 0.74, 0.28)
-	crown.z_index = 3
+	crown.z_index = 0
 	crown.polygon = PackedVector2Array([
 		Vector2(-18, -4), Vector2(-12, -20), Vector2(-6, -4),
 		Vector2(0, -26), Vector2(6, -4), Vector2(12, -20), Vector2(18, -4)
@@ -122,7 +122,7 @@ func _build_saint() -> void:
 	add_child(inner_ring)
 	crown = Polygon2D.new()
 	crown.color = Color(1.0, 0.9, 0.55)
-	crown.z_index = 3
+	crown.z_index = 0
 	crown.polygon = PackedVector2Array([
 		Vector2(-10, -2), Vector2(-6, -14), Vector2(0, -4), Vector2(6, -14), Vector2(10, -2)
 	])
@@ -154,7 +154,7 @@ func _build_colossus() -> void:
 		var ang: float = TAU * float(i) / 6.0
 		spike.position = Vector2.from_angle(ang) * (body_radius + 2.0)
 		spike.rotation = ang + PI * 0.5
-		spike.z_index = 2
+		spike.z_index = 0
 		add_child(spike)
 	_boss_light(Color(0.75, 0.28, 0.14), 0.7, 1.8)
 

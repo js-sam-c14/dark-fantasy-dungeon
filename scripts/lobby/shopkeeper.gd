@@ -10,8 +10,8 @@ func setup(h: GameHUD) -> void:
 
 func _ready() -> void:
 	add_to_group("interactable")
-	z_index = 6
-	y_sort_enabled = true
+	z_index = 0
+	y_sort_enabled = false
 	_stall()
 	var figure := Node2D.new()
 	figure.position = Vector2(0, -58)
@@ -53,6 +53,28 @@ func _ready() -> void:
 	col.position = Vector2(0, -22)
 	blocker.add_child(col)
 	add_child(blocker)
+	_pin_feet(Vector2(0, 6))
+
+
+func _pin_feet(foot: Vector2) -> void:
+	var kids: Array[Node] = []
+	for c in get_children():
+		kids.append(c)
+	for c in kids:
+		if c is Node2D:
+			(c as Node2D).position -= foot
+		elif c is Control:
+			(c as Control).position -= foot
+		_flatten_draw(c)
+	position += foot
+
+
+func _flatten_draw(n: Node) -> void:
+	if n is CanvasItem:
+		(n as CanvasItem).z_index = 0
+		(n as CanvasItem).z_as_relative = true
+	for c in n.get_children():
+		_flatten_draw(c)
 
 
 func _stall() -> void:

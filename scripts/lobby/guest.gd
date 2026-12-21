@@ -15,8 +15,8 @@ func setup(color: Color, wander_center: Vector2) -> void:
 
 func _ready() -> void:
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
-	collision_layer = 0
-	collision_mask = 1
+	collision_layer = 1
+	collision_mask = 1 | 2
 	var shape := CircleShape2D.new()
 	shape.radius = 8.0
 	var col := CollisionShape2D.new()
@@ -41,7 +41,7 @@ func _ready() -> void:
 		Vector2(-5, 2), Vector2(5, 2), Vector2(4, 7), Vector2(-4, 7)
 	])
 	scarf.color = tint.darkened(0.35)
-	scarf.z_index = 1
+	scarf.z_index = 0
 	add_child(scarf)
 
 

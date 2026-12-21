@@ -25,6 +25,15 @@ func _ready() -> void:
 		add_child(step)
 		steps.append(step)
 	modulate = Color(0.45, 0.45, 0.5)
+	var blocker := StaticBody2D.new()
+	blocker.collision_layer = 1
+	blocker.collision_mask = 0
+	var shape := CircleShape2D.new()
+	shape.radius = 12.0
+	var col := CollisionShape2D.new()
+	col.shape = shape
+	blocker.add_child(col)
+	add_child(blocker)
 
 
 func unlock() -> void:

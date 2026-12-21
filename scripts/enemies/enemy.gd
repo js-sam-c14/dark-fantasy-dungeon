@@ -150,7 +150,7 @@ func _row(id: String) -> Dictionary:
 func _build() -> void:
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	collision_layer = 4
-	collision_mask = 1
+	collision_mask = 1 | 2 | 4
 	var shape := CircleShape2D.new()
 	shape.radius = body_radius
 	var col := CollisionShape2D.new()
@@ -578,9 +578,7 @@ func _die() -> void:
 	if p and p.has_method("add_spirit_from_kill"):
 		p.add_spirit_from_kill(spirit_drop)
 	if p and p.has_method("add_diamonds"):
-		var gems: int = maxi(1, int(round(spirit_drop / 4.0)))
-		if is_boss:
-			gems = 12
+		var gems: int = _diamond_drop()
 		p.add_diamonds(gems)
 		Vfx.number(get_tree().current_scene, global_position + Vector2(16, -10), float(gems), Color(0.75, 0.92, 1.0))
 	if not is_boss and randf() < 0.16 and get_parent():
@@ -591,6 +589,24 @@ func _die() -> void:
 	var tw := create_tween()
 	tw.tween_property(self, "modulate:a", 0.0, 0.28)
 	tw.finished.connect(queue_free)
+
+
+func _diamond_drop() -> int:
+	if is_boss:
+		var rank: int = maxi(1, int(floor_index / 5.0))
+		return 10 + rank * 4
+	var gems: int = 2
+	if max_health >= 200.0:
+		gems = 8
+	elif max_health >= 120.0:
+		gems = 6
+	elif max_health >= 70.0:
+		gems = 4
+	elif max_health >= 40.0:
+		gems = 3
+	if elite:
+		gems += 3
+	return gems
 
 
 func silence() -> void:

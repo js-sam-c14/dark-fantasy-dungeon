@@ -209,6 +209,7 @@ func _build() -> void:
 		rooms_root.add_child(room)
 		room.position = Vector2(c.x * ROOM_W, c.y * ROOM_H)
 		room.build()
+		_lift_sorted(room)
 		room_by[c] = room
 	var start_room: Room = room_by[Vector2i.ZERO]
 	player.global_position = start_room.center()
@@ -487,6 +488,7 @@ func _build_lobby() -> void:
 	rooms_root.add_child(room)
 	room.position = Vector2.ZERO
 	room.build()
+	_lift_sorted(room)
 	room_by[Vector2i.ZERO] = room
 	player.global_position = room.global_position + Vector2(420, 450)
 	player.snap_camera()
@@ -501,13 +503,35 @@ func _build_lobby() -> void:
 	door.setup(self)
 	actors.add_child(door)
 	door.global_position = room.global_position + Vector2(420, 534)
-	var spots: Array[Vector2] = [Vector2(200, 360), Vector2(560, 400), Vector2(400, 190)]
+	var spots: Array[Vector2] = [Vector2(170, 410), Vector2(560, 400), Vector2(400, 190)]
 	var colors: Array[Color] = [Color(0.46, 0.48, 0.54), Color(0.52, 0.42, 0.34), Color(0.4, 0.46, 0.4)]
 	for i in 3:
 		var guest := HearthGuest.new()
 		guest.setup(colors[i], room.global_position + spots[i])
 		actors.add_child(guest)
 		guest.global_position = room.global_position + spots[i]
+
+
+func _lift_sorted(root: Node) -> void:
+	var pending: Array[Node2D] = []
+	_gather_sorted(root, pending)
+	for node in pending:
+		var parked: Vector2 = node.global_position
+		var parent := node.get_parent()
+		if parent:
+			parent.remove_child(node)
+		actors.add_child(node)
+		node.global_position = parked
+		node.z_index = 0
+		node.z_as_relative = true
+
+
+func _gather_sorted(n: Node, out: Array[Node2D]) -> void:
+	for c in n.get_children():
+		if c.is_in_group("sort_props") and c is Node2D:
+			out.append(c as Node2D)
+		else:
+			_gather_sorted(c, out)
 
 
 func _crypt_skirt(room_size: Vector2) -> void:

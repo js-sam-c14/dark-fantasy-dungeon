@@ -10,7 +10,7 @@ func setup(generator) -> void:
 
 func _ready() -> void:
 	add_to_group("interactable")
-	z_index = 4
+	z_index = 0
 	var mat := Polygon2D.new()
 	mat.polygon = PackedVector2Array([
 		Vector2(-22, -36), Vector2(22, -36), Vector2(18, -16), Vector2(-18, -16)
@@ -59,6 +59,28 @@ func _ready() -> void:
 	light.set_meta("phase", 1.2)
 	light.add_to_group("torches")
 	add_child(light)
+	_pin_feet(Vector2(0, -36))
+
+
+func _pin_feet(foot: Vector2) -> void:
+	var kids: Array[Node] = []
+	for c in get_children():
+		kids.append(c)
+	for c in kids:
+		if c is Node2D:
+			(c as Node2D).position -= foot
+		elif c is Control:
+			(c as Control).position -= foot
+		_flatten_draw(c)
+	position += foot
+
+
+func _flatten_draw(n: Node) -> void:
+	if n is CanvasItem:
+		(n as CanvasItem).z_index = 0
+		(n as CanvasItem).z_as_relative = true
+	for c in n.get_children():
+		_flatten_draw(c)
 
 
 func can_interact() -> bool:

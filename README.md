@@ -7,8 +7,8 @@ Godot 4.7 top-down roguelike. Open `project.godot` and press F5.
 Open the Controls menu from the title, pause, or death screen.
 
 - WASD or the arrow keys move. Shift sprints. Space dodges.
-- Mouse aim. A short, wide light sits on you and follows the cursor. Left click attacks. C is the heavy swing.
-- Right click uses the selected item. R switches stimpack and spirit vial.
+- Mouse aim. A short, wide light sits on you and follows the cursor. Left click attacks. Pressing the scroll wheel is the heavy swing.
+- Right click uses the selected item. R switches stimpack and spirit vial. Items cannot be used in the guild hall.
 - Scroll wheel or 1 / 2 / 3 changes weapon
 - E interact, F inventory, T talisman, G drop, Esc pause
 

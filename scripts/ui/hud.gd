@@ -687,7 +687,7 @@ func _build_controls() -> void:
 	_chip(Vector2(36, 168), "Shift", "Sprint")
 	_chip(Vector2(36, 208), "Space", "Dodge")
 	_chip(Vector2(268, 128), "LMB", "Attack")
-	_chip(Vector2(268, 168), "C", "Heavy")
+	_chip(Vector2(268, 168), "Wheel Click", "Heavy")
 	_chip(Vector2(268, 208), "Wheel", "Swap weapon")
 	_chip(Vector2(268, 248), "1 2 3", "Weapon slot")
 	_chip(Vector2(268, 328), "Esc", "Pause")
@@ -1608,10 +1608,10 @@ func _fade_done(done: Callable) -> void:
 func _build_shop() -> void:
 	shop_root = Panel.new()
 	shop_root.set_anchors_preset(Control.PRESET_CENTER)
-	shop_root.offset_left = -290
-	shop_root.offset_top = -230
-	shop_root.offset_right = 290
-	shop_root.offset_bottom = 230
+	shop_root.offset_left = -300
+	shop_root.offset_top = -280
+	shop_root.offset_right = 300
+	shop_root.offset_bottom = 280
 	shop_root.visible = false
 	shop_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	shop_root.add_theme_stylebox_override("panel", _box(Color(0.06, 0.045, 0.035, 0.98), Color(0.82, 0.66, 0.32), 2))
@@ -1619,7 +1619,7 @@ func _build_shop() -> void:
 	var title := Label.new()
 	title.text = "Hearth Merchant"
 	title.position = Vector2(0, 12)
-	title.size = Vector2(580, 28)
+	title.size = Vector2(600, 28)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 20)
 	title.add_theme_color_override("font_color", Color(0.95, 0.88, 0.7))
@@ -1627,7 +1627,7 @@ func _build_shop() -> void:
 	shop_root.add_child(title)
 	shop_gems = Label.new()
 	shop_gems.position = Vector2(0, 42)
-	shop_gems.size = Vector2(580, 22)
+	shop_gems.size = Vector2(600, 22)
 	shop_gems.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	shop_gems.add_theme_font_size_override("font_size", 14)
 	shop_gems.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
@@ -1635,8 +1635,9 @@ func _build_shop() -> void:
 	shop_root.add_child(shop_gems)
 	for i in 3:
 		var button := Button.new()
-		button.position = Vector2(24, 66 + i * 46)
-		button.custom_minimum_size = Vector2(532, 42)
+		button.position = Vector2(28, 78 + i * 54)
+		button.size = Vector2(544, 46)
+		button.custom_minimum_size = Vector2(544, 46)
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.pressed.connect(_buy_upgrade.bind(i))
@@ -1645,8 +1646,9 @@ func _build_shop() -> void:
 		shop_weapon_buttons.append(button)
 	for i in 2:
 		var armor_button := Button.new()
-		armor_button.position = Vector2(24, 208 + i * 46)
-		armor_button.custom_minimum_size = Vector2(532, 42)
+		armor_button.position = Vector2(28, 252 + i * 54)
+		armor_button.size = Vector2(544, 46)
+		armor_button.custom_minimum_size = Vector2(544, 46)
 		armor_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		armor_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		armor_button.pressed.connect(_buy_armor.bind(i))
@@ -1654,30 +1656,33 @@ func _build_shop() -> void:
 		shop_root.add_child(armor_button)
 		shop_armor_buttons.append(armor_button)
 	shop_hp_button = Button.new()
-	shop_hp_button.position = Vector2(24, 304)
-	shop_hp_button.custom_minimum_size = Vector2(258, 56)
+	shop_hp_button.position = Vector2(28, 372)
+	shop_hp_button.size = Vector2(264, 58)
+	shop_hp_button.custom_minimum_size = Vector2(264, 58)
 	shop_hp_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	shop_hp_button.pressed.connect(_buy_health)
 	_style_button(shop_hp_button)
 	shop_root.add_child(shop_hp_button)
 	shop_sp_button = Button.new()
-	shop_sp_button.position = Vector2(298, 304)
-	shop_sp_button.custom_minimum_size = Vector2(258, 56)
+	shop_sp_button.position = Vector2(308, 372)
+	shop_sp_button.size = Vector2(264, 58)
+	shop_sp_button.custom_minimum_size = Vector2(264, 58)
 	shop_sp_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	shop_sp_button.pressed.connect(_buy_spirit)
 	_style_button(shop_sp_button)
 	shop_root.add_child(shop_sp_button)
 	var close := Button.new()
 	close.text = "Close"
-	close.position = Vector2(200, 370)
+	close.position = Vector2(210, 446)
+	close.size = Vector2(180, 36)
 	close.custom_minimum_size = Vector2(180, 36)
 	close.pressed.connect(_close_shop)
 	_style_button(close)
 	shop_root.add_child(close)
 	var note := Label.new()
 	note.text = "Weapons and armour start at level 1 and stop at level 3."
-	note.position = Vector2(0, 414)
-	note.size = Vector2(580, 20)
+	note.position = Vector2(0, 496)
+	note.size = Vector2(600, 22)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.add_theme_font_size_override("font_size", 12)
 	note.add_theme_color_override("font_color", Color(0.7, 0.64, 0.54))

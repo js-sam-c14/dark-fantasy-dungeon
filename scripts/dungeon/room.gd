@@ -293,10 +293,13 @@ func _rubble(host: Node2D, p: Vector2) -> void:
 
 
 func _banner(host: Node2D) -> void:
+	var bucket := _bucket(host)
+	host = bucket
 	var p := Vector2(randf_range(90, size.x - 90), 42.0)
 	if _near_door(p):
 		p = Vector2(size.x * 0.22, size.y - 40.0)
 		if _near_door(p):
+			bucket.queue_free()
 			return
 	var rod := Polygon2D.new()
 	rod.polygon = PackedVector2Array([
@@ -319,17 +322,22 @@ func _banner(host: Node2D) -> void:
 	cloth.position = p + Vector2(0, 2)
 	cloth.z_index = 3
 	host.add_child(cloth)
+	_seal(bucket, p + Vector2(0, 34))
 
 
 func _urn(host: Node2D) -> void:
+	var bucket := _bucket(host)
+	host = bucket
 	var p := Vector2(size.x - 58.0, 78.0)
 	if _near_door(p):
 		p = Vector2(58.0, size.y - 78.0)
 		if _near_door(p):
+			bucket.queue_free()
 			return
 	_disc(host, p, 10.0, Color(0.28, 0.2, 0.16), 3)
 	_disc(host, p, 7.0, Color(0.5, 0.36, 0.26), 4)
 	_disc(host, p, 3.2, Color(0.16, 0.11, 0.09), 5)
+	_seal(bucket, p + Vector2(0, 10))
 
 
 func _cracks(host: Node2D) -> void:
@@ -410,6 +418,7 @@ func _door_anchor(dir: String) -> Vector2:
 
 
 func _pillar(p: Vector2) -> void:
+	var bucket := _bucket(self)
 	var block := Polygon2D.new()
 	block.polygon = PackedVector2Array([
 		Vector2(-12, -16), Vector2(12, -16), Vector2(12, 16), Vector2(-12, 16)
@@ -417,7 +426,7 @@ func _pillar(p: Vector2) -> void:
 	block.color = Color(0.18, 0.17, 0.2)
 	block.position = p
 	block.z_index = 2
-	add_child(block)
+	bucket.add_child(block)
 	var cap := Polygon2D.new()
 	cap.polygon = PackedVector2Array([
 		Vector2(-14, -18), Vector2(14, -18), Vector2(14, -12), Vector2(-14, -12)
@@ -425,7 +434,8 @@ func _pillar(p: Vector2) -> void:
 	cap.color = Color(0.3, 0.28, 0.32)
 	cap.position = p
 	cap.z_index = 3
-	add_child(cap)
+	bucket.add_child(cap)
+	_seal(bucket, p + Vector2(0, 16))
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2(22, 28)
 	var col := CollisionShape2D.new()
@@ -873,6 +883,8 @@ func _painting(host: Node, at: Vector2, tone: Color) -> void:
 
 
 func _barrel(host: Node, at: Vector2) -> void:
+	var bucket := _bucket(host)
+	host = bucket
 	_solid(Rect2(at.x - 14, at.y - 14, 28, 28))
 	_disc(host, at, 16.0, Color(0.36, 0.22, 0.12), 3)
 	_disc(host, at, 12.0, Color(0.48, 0.3, 0.16), 4)
@@ -884,6 +896,7 @@ func _barrel(host: Node, at: Vector2) -> void:
 	band.position = at
 	band.z_index = 5
 	host.add_child(band)
+	_seal(bucket, at + Vector2(0, 16))
 
 
 func _basket(host: Node, at: Vector2) -> void:
@@ -908,6 +921,34 @@ func _floor_lamp(host: Node, at: Vector2) -> void:
 	light.set_meta("phase", at.x * 0.02)
 	light.add_to_group("torches")
 	root.add_child(light)
+
+
+func _seal(node: Node2D, foot: Vector2) -> void:
+	node.name = "SortProp"
+	node.add_to_group("sort_props")
+	node.z_index = 0
+	node.z_as_relative = true
+	for c in node.get_children():
+		if c is Node2D:
+			(c as Node2D).position -= foot
+		elif c is Control:
+			(c as Control).position -= foot
+		_zero_draw(c)
+	node.position = foot
+
+
+func _zero_draw(n: Node) -> void:
+	if n is CanvasItem:
+		(n as CanvasItem).z_index = 0
+		(n as CanvasItem).z_as_relative = true
+	for c in n.get_children():
+		_zero_draw(c)
+
+
+func _bucket(host: Node) -> Node2D:
+	var node := Node2D.new()
+	host.add_child(node)
+	return node
 
 
 func _solid(rect: Rect2) -> void:
@@ -939,6 +980,8 @@ func _guild_rug(host: Node, at: Vector2) -> void:
 
 
 func _guild_banner(host: Node, at: Vector2, cloth: Color) -> void:
+	var bucket := _bucket(host)
+	host = bucket
 	var rod := Polygon2D.new()
 	rod.polygon = PackedVector2Array([
 		Vector2(-16, 0), Vector2(16, 0), Vector2(16, 4), Vector2(-16, 4)
@@ -963,9 +1006,12 @@ func _guild_banner(host: Node, at: Vector2, cloth: Color) -> void:
 	mark.position = at
 	mark.z_index = 4
 	host.add_child(mark)
+	_seal(bucket, at + Vector2(0, 56))
 
 
 func _guild_fire(host: Node, at: Vector2) -> void:
+	var bucket := _bucket(host)
+	host = bucket
 	_solid(Rect2(at.x, at.y, 150, 48))
 	var stone := Polygon2D.new()
 	stone.polygon = PackedVector2Array([
@@ -1008,9 +1054,12 @@ func _guild_fire(host: Node, at: Vector2) -> void:
 	light.set_meta("phase", 0.3)
 	light.add_to_group("torches")
 	host.add_child(light)
+	_seal(bucket, at + Vector2(75, 58))
 
 
 func _weapon_rack(host: Node, at: Vector2) -> void:
+	var bucket := _bucket(host)
+	host = bucket
 	_solid(Rect2(at.x - 8, at.y, 18, 72))
 	var post := Polygon2D.new()
 	post.polygon = PackedVector2Array([
@@ -1052,9 +1101,12 @@ func _weapon_rack(host: Node, at: Vector2) -> void:
 	head.position = at
 	head.z_index = 6
 	host.add_child(head)
+	_seal(bucket, at + Vector2(0, 86))
 
 
 func _shield_row(host: Node, at: Vector2) -> void:
+	var bucket := _bucket(host)
+	host = bucket
 	var tones: Array[Color] = [
 		Color(0.32, 0.12, 0.11),
 		Color(0.18, 0.2, 0.28),
@@ -1066,9 +1118,12 @@ func _shield_row(host: Node, at: Vector2) -> void:
 		_disc(host, p, 16.0, Color(0.14, 0.12, 0.12), 3)
 		_disc(host, p, 12.5, tones[i], 4)
 		_disc(host, p, 3.0, Color(0.48, 0.38, 0.18), 5)
+	_seal(bucket, at + Vector2(0, 160))
 
 
 func _guild_table(host: Node, at: Vector2) -> void:
+	var bucket := _bucket(host)
+	host = bucket
 	_solid(Rect2(at.x + 10, at.y + 8, 248, 72))
 	var top := Polygon2D.new()
 	top.polygon = PackedVector2Array([
@@ -1107,6 +1162,7 @@ func _guild_table(host: Node, at: Vector2) -> void:
 	_disc(host, at + Vector2(214, 32), 5.0, Color(0.14, 0.1, 0.08), 5)
 	_hall_candle(host, at + Vector2(150, 62))
 	_hall_candle(host, at + Vector2(232, 40))
+	_seal(bucket, at + Vector2(134, 90))
 
 
 func _hall_candle(host: Node, at: Vector2) -> void:
@@ -1129,6 +1185,9 @@ func _hall_candle(host: Node, at: Vector2) -> void:
 
 
 func _bench(host: Node, at: Vector2) -> void:
+	var bucket := _bucket(host)
+	host = bucket
+	_solid(Rect2(at.x + 6, at.y, 208, 16))
 	var plank := Polygon2D.new()
 	plank.polygon = PackedVector2Array([
 		Vector2(0, 0), Vector2(220, 0), Vector2(220, 14), Vector2(0, 14)
@@ -1153,9 +1212,12 @@ func _bench(host: Node, at: Vector2) -> void:
 	leg_b.position = at
 	leg_b.z_index = 2
 	host.add_child(leg_b)
+	_seal(bucket, at + Vector2(110, 24))
 
 
 func _hall_pillar(host: Node, at: Vector2) -> void:
+	var bucket := _bucket(host)
+	host = bucket
 	_solid(Rect2(at.x - 12, at.y - 14, 24, 30))
 	var shaft := Polygon2D.new()
 	shaft.polygon = PackedVector2Array([
@@ -1173,9 +1235,12 @@ func _hall_pillar(host: Node, at: Vector2) -> void:
 	cap.position = at
 	cap.z_index = 4
 	host.add_child(cap)
+	_seal(bucket, at + Vector2(0, 16))
 
 
 func _dummy(host: Node, at: Vector2) -> void:
+	var bucket := _bucket(host)
+	host = bucket
 	_solid(Rect2(at.x - 10, at.y - 6, 20, 34))
 	var post := Polygon2D.new()
 	post.polygon = PackedVector2Array([
@@ -1195,9 +1260,12 @@ func _dummy(host: Node, at: Vector2) -> void:
 	host.add_child(arm)
 	_disc(host, at + Vector2(0, 0), 10.0, Color(0.28, 0.1, 0.09), 5)
 	_disc(host, at + Vector2(0, 0), 3.0, Color(0.46, 0.36, 0.16), 6)
+	_seal(bucket, at + Vector2(0, 34))
 
 
 func _notice(host: Node, at: Vector2) -> void:
+	var bucket := _bucket(host)
+	host = bucket
 	var board := Polygon2D.new()
 	board.polygon = PackedVector2Array([
 		Vector2(0, 0), Vector2(72, 0), Vector2(72, 46), Vector2(0, 46)
@@ -1216,9 +1284,12 @@ func _notice(host: Node, at: Vector2) -> void:
 		slip.position = at + Vector2(8 + float(i) * 20, 8)
 		slip.z_index = 5
 		host.add_child(slip)
+	_seal(bucket, at + Vector2(36, 46))
 
 
 func _trophy(host: Node, at: Vector2) -> void:
+	var bucket := _bucket(host)
+	host = bucket
 	var plate := Polygon2D.new()
 	plate.polygon = PackedVector2Array([
 		Vector2(0, 0), Vector2(52, 0), Vector2(52, 36), Vector2(0, 36)
@@ -1243,9 +1314,12 @@ func _trophy(host: Node, at: Vector2) -> void:
 	slit.position = at
 	slit.z_index = 6
 	host.add_child(slit)
+	_seal(bucket, at + Vector2(26, 36))
 
 
 func _hall_chains(host: Node, at: Vector2) -> void:
+	var bucket := _bucket(host)
+	host = bucket
 	for i in 5:
 		var link := Polygon2D.new()
 		link.polygon = PackedVector2Array([
@@ -1255,9 +1329,12 @@ func _hall_chains(host: Node, at: Vector2) -> void:
 		link.position = at + Vector2(0, float(i) * 10)
 		link.z_index = 4
 		host.add_child(link)
+	_seal(bucket, at + Vector2(0, 50))
 
 
 func _crate(host: Node, at: Vector2) -> void:
+	var bucket := _bucket(host)
+	host = bucket
 	_solid(Rect2(at.x, at.y, 34, 26))
 	var box := Polygon2D.new()
 	box.polygon = PackedVector2Array([
@@ -1275,9 +1352,12 @@ func _crate(host: Node, at: Vector2) -> void:
 	band.position = at
 	band.z_index = 4
 	host.add_child(band)
+	_seal(bucket, at + Vector2(17, 26))
 
 
 func _guild_sign(host: Node, at: Vector2) -> void:
+	var bucket := _bucket(host)
+	host = bucket
 	var board := Polygon2D.new()
 	board.polygon = PackedVector2Array([
 		Vector2(-8, -4), Vector2(132, -4), Vector2(132, 22), Vector2(-8, 22)
@@ -1296,4 +1376,5 @@ func _guild_sign(host: Node, at: Vector2) -> void:
 	sign.z_index = 6
 	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.add_child(sign)
+	_seal(bucket, at + Vector2(62, 22))
 

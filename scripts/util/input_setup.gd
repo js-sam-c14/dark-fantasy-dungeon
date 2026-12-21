@@ -22,7 +22,7 @@ static func install() -> void:
 	_key("pause", KEY_ESCAPE)
 	_key("sprint", KEY_SHIFT)
 	_key("inventory", KEY_F)
-	_key("heavy_attack", KEY_C)
+	_mouse("heavy_attack", MOUSE_BUTTON_MIDDLE)
 	_mouse("quick_attack", MOUSE_BUTTON_LEFT)
 	_mouse("use_consumable", MOUSE_BUTTON_RIGHT)
 	_mouse("weapon_next", MOUSE_BUTTON_WHEEL_UP)
