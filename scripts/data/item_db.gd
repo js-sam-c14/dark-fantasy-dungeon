@@ -67,6 +67,21 @@ static func weapon_stats(w: Dictionary) -> Dictionary:
 		elif style == "nova":
 			life = 1.25
 			sweep = 5.2
+		elif style == "bone":
+			life = 0.9
+			sweep = 4.4
+		elif style == "cinder":
+			life = 0.32
+			sweep = 7.6
+		elif style == "frost":
+			life = 0.9
+			sweep = 2.2
+		elif style == "hex":
+			life = 1.35
+			sweep = 3.6
+		elif style == "star":
+			life = 1.0
+			sweep = 6.4
 		else:
 			sweep = 3.1
 		var travel := float(w.get("shot_speed", 300.0)) * life
@@ -163,6 +178,17 @@ static func _wrap_weapon(w: Dictionary) -> Dictionary:
 		blurb += "Melee  Cost %d" % int(w["spirit"])
 	else:
 		blurb += "Melee"
+	match str(w.get("style", "")):
+		"bone":
+			blurb += "\nSplinters on hit"
+		"cinder":
+			blurb += "\nSets a burn"
+		"frost":
+			blurb += "\nChills movement"
+		"hex":
+			blurb += "\nHomes toward foes"
+		"star":
+			blurb += "\nDrops a starfall"
 	return {
 		"kind": "weapon",
 		"rarity": w["rarity"],
@@ -206,17 +232,17 @@ static func _weapons() -> Array:
 		_w("soul_cleaver", "Soul Cleaver", "normal", "melee", "greatsword", "legendary", 48, 0.55, 120, 0.12, 210, 0, 1.8, 0),
 		_w("ember_brand", "Ember Brand", "magical", "melee", "sword", "uncommon", 16, 1.12, 100, 0.34, 90, 4, 1.45, 0, "blaze"),
 		_w("blaze_sword", "Blaze Sword", "magical", "melee", "sword", "epic", 22, 0.9, 136, 0.32, 120, 7, 1.6, 0, "blaze"),
-		_w("bone_wand", "Bone Wand", "magical", "magic", "wand", "common", 12, 1.35, 0, 0.0, 30, 8, 1.4, 420, "bolt", 1),
+		_w("bone_wand", "Bone Wand", "magical", "magic", "wand_bone", "common", 12, 1.35, 0, 0.0, 30, 8, 1.4, 420, "bone", 1),
 		_w("ash_staff", "Ash Staff", "magical", "magic", "staff", "uncommon", 20, 0.9, 0, 0.0, 40, 11, 1.5, 340, "bolt", 1),
-		_w("cinder_spit", "Cinder Spit", "magical", "magic", "wand", "uncommon", 12, 1.3, 0, 0.0, 24, 7, 1.3, 240, "flames", 1),
-		_w("frost_needle", "Frost Needle", "magical", "magic", "wand", "rare", 16, 1.7, 0, 0.0, 36, 9, 1.35, 540, "shard", 2),
+		_w("cinder_spit", "Cinder Spit", "magical", "magic", "wand_cinder", "uncommon", 12, 1.3, 0, 0.0, 24, 7, 1.3, 240, "cinder", 1),
+		_w("frost_needle", "Frost Needle", "magical", "magic", "wand_frost", "rare", 16, 1.7, 0, 0.0, 36, 9, 1.35, 540, "frost", 2),
 		_w("void_sceptre", "Void Sceptre", "magical", "magic", "staff", "rare", 28, 0.85, 0, 0.0, 55, 14, 1.55, 320, "bolt", 2),
-		_w("hex_lance", "Hex Lance", "magical", "magic", "wand", "epic", 18, 1.15, 0, 0.0, 40, 12, 1.4, 500, "shard", 3),
+		_w("hex_lance", "Hex Lance", "magical", "magic", "wand_hex", "epic", 18, 1.15, 0, 0.0, 40, 12, 1.4, 460, "hex", 1),
 		_w("soul_orb", "Soul Orb", "magical", "magic", "staff", "epic", 32, 0.72, 0, 0.0, 48, 16, 1.65, 200, "orb", 1),
 		_w("eclipse_staff", "Eclipse Staff", "magical", "magic", "staff", "epic", 36, 0.95, 0, 0.0, 70, 16, 1.6, 380, "bolt", 2),
 		_w("choir_orb", "Choir Orb", "magical", "magic", "staff", "legendary", 40, 0.7, 0, 0.0, 60, 18, 1.7, 180, "orb", 2),
 		_w("pyre_fan", "Pyre Fan", "magical", "magic", "staff", "legendary", 24, 0.88, 0, 0.0, 40, 18, 1.45, 250, "flames", 1),
-		_w("starfall_wand", "Starfall Wand", "magical", "magic", "wand", "legendary", 22, 1.4, 0, 0.0, 50, 14, 1.45, 460, "shard", 3),
+		_w("starfall_wand", "Starfall Wand", "magical", "magic", "wand_star", "legendary", 22, 1.4, 0, 0.0, 50, 14, 1.45, 380, "star", 1),
 		_w("void_fang", "Void Fang", "magical", "melee", "dagger", "rare", 13, 1.85, 62, 0.5, 70, 5, 1.4, 0, "void"),
 		_w("grave_hook", "Grave Hook", "normal", "melee", "axe", "epic", 24, 0.72, 98, 0.2, 260, 0, 1.7, 0, "hook"),
 		_w("rift_brand", "Rift Brand", "magical", "melee", "sword", "legendary", 26, 1.05, 108, 0.28, 150, 6, 1.55, 0, "void"),

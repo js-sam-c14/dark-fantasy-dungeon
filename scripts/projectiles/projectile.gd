@@ -13,6 +13,7 @@ var style := "bolt"
 var pierce_left := 1
 var hit_ids: Dictionary = {}
 var hit_kind := "magic"
+var child_shot := false
 var visual: Node2D
 
 static func spawn(parent: Node, pos: Vector2, dir: Vector2, dmg: float, friendly: bool, spd: float, radius: float, color: Color, shot_style: String = "bolt", lifetime: float = 1.35, pierce_hits: int = 1, kind: String = "magic") -> Projectile:
@@ -45,20 +46,39 @@ func _ready() -> void:
 	_build_visual()
 	rotation = direction.angle()
 	body_entered.connect(_on_body_entered)
-	if from_player or style == "flames":
+	if from_player or style == "flames" or style == "cinder" or style == "star" or style == "hex":
 		var light := PointLight2D.new()
-		Art.configure_light(light, tint, 0.45 if style != "orb" else 0.7, 0.55 if style != "orb" else 0.85)
+		var energy := 0.45
+		var scale := 0.5
+		if style == "orb" or style == "star":
+			energy = 0.7
+			scale = 0.8
+		Art.configure_light(light, tint, energy, scale)
 		add_child(light)
 
 
 func _build_visual() -> void:
 	visual = Node2D.new()
 	add_child(visual)
-	if style == "flames":
+	if style == "flames" or style == "cinder":
 		_poly(PackedVector2Array([Vector2(8, 0), Vector2(-2, 4), Vector2(-2, -4)]), tint)
 		_poly(PackedVector2Array([Vector2(4, 0), Vector2(-6, 3), Vector2(-6, -3)]), tint.lightened(0.25))
-	elif style == "shard":
-		_poly(PackedVector2Array([Vector2(12, 0), Vector2(-8, 2.2), Vector2(-8, -2.2)]), tint)
+	elif style == "shard" or style == "frost":
+		_poly(PackedVector2Array([Vector2(14, 0), Vector2(-10, 1.4), Vector2(-10, -1.4)]), tint)
+		_poly(PackedVector2Array([Vector2(6, 0), Vector2(2, 2.6), Vector2(2, -2.6)]), tint.lightened(0.28))
+	elif style == "bone":
+		_poly(PackedVector2Array([Vector2(9, 1.3), Vector2(-7, 1.3), Vector2(-7, -1.3), Vector2(9, -1.3)]), tint)
+		_poly(PackedVector2Array([Vector2(11, 0), Vector2(7, 3.2), Vector2(5, 0), Vector2(7, -3.2)]), tint.lightened(0.18))
+		_poly(PackedVector2Array([Vector2(-5, 0), Vector2(-9, 2.6), Vector2(-12, 0), Vector2(-9, -2.6)]), tint.darkened(0.1))
+	elif style == "hex":
+		_poly(PackedVector2Array([Vector2(10, 0), Vector2(3, 4), Vector2(-7, 2.2), Vector2(-3, 0), Vector2(-7, -2.2), Vector2(3, -4)]), tint)
+		_poly(PackedVector2Array([Vector2(3, 0), Vector2(1, 1.6), Vector2(-1.2, 0), Vector2(1, -1.6)]), Color(0.95, 0.75, 1.0))
+	elif style == "star":
+		_poly(PackedVector2Array([
+			Vector2(8, 0), Vector2(1.4, 1.4), Vector2(0, 8), Vector2(-1.4, 1.4),
+			Vector2(-8, 0), Vector2(-1.4, -1.4), Vector2(0, -8), Vector2(1.4, -1.4)
+		]), tint)
+		_poly(PackedVector2Array([Vector2(3, 0), Vector2(0, 3), Vector2(-3, 0), Vector2(0, -3)]), tint.lightened(0.25))
 	elif style == "orb":
 		_poly(_ngon(8, hit_radius), tint.darkened(0.15))
 		_poly(_ngon(8, hit_radius * 0.55), tint.lightened(0.2))
@@ -84,6 +104,7 @@ func _ngon(n: int, radius: float) -> PackedVector2Array:
 func _physics_process(delta: float) -> void:
 	if spent:
 		return
+	_steer_hex()
 	var motion := direction * speed * delta
 	var space := get_world_2d().direct_space_state
 	if space != null:
@@ -121,6 +142,12 @@ func _on_body_entered(body: Node) -> void:
 			return
 		hit_ids[id] = true
 		body.take_damage(damage, direction, 50.0, false)
+		if style == "cinder" and body.has_method("apply_burn"):
+			body.apply_burn(damage * 0.45)
+		elif style == "frost" and body.has_method("apply_chill"):
+			body.apply_chill(1.8)
+		elif style == "bone":
+			_splinter()
 		pierce_left -= 1
 		if pierce_left <= 0:
 			_pop()
@@ -129,6 +156,41 @@ func _on_body_entered(body: Node) -> void:
 	elif (not from_player) and body.is_in_group("player") and body.has_method("take_damage"):
 		body.take_damage(damage, hit_kind)
 		_pop()
+
+
+func _steer_hex() -> void:
+	if style != "hex" or not from_player:
+		return
+	var best: Node2D = null
+	var best_d := 210.0
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(node) or not bool(node.get("alive")):
+			continue
+		var body := node as Node2D
+		if body == null:
+			continue
+		var dist: float = global_position.distance_to(body.global_position)
+		if dist < best_d:
+			best_d = dist
+			best = body
+	if best == null:
+		return
+	var want := best.global_position - global_position
+	if want.length() < 1.0:
+		return
+	direction = direction.lerp(want.normalized(), 0.14).normalized()
+	rotation = direction.angle()
+
+
+func _splinter() -> void:
+	if child_shot or get_parent() == null:
+		return
+	var sides: Array[float] = [-0.5, 0.5]
+	for side in sides:
+		var ang: float = direction.angle() + side
+		var dir := Vector2.from_angle(ang)
+		var chip := Projectile.spawn(get_parent(), global_position + dir * 8.0, dir, damage * 0.42, true, speed * 0.7, 3.4, Color(0.92, 0.84, 0.66), "bone", 0.28, 1)
+		chip.child_shot = true
 
 
 func _pop() -> void:

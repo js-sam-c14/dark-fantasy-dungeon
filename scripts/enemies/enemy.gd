@@ -47,6 +47,10 @@ var hp_root: Node2D
 var hp_fill: Polygon2D
 var bar_half := 11.0
 var step_wait := 0.0
+var chill_left := 0.0
+var burn_left := 0.0
+var burn_tick := 0.0
+var burn_dmg := 0.0
 
 
 func _ready() -> void:
@@ -190,12 +194,21 @@ func _physics_process(delta: float) -> void:
 		return
 	flash = maxf(flash - delta, 0.0)
 	hit_cd = maxf(hit_cd - delta, 0.0)
+	chill_left = maxf(chill_left - delta, 0.0)
+	if burn_left > 0.0:
+		burn_left = maxf(burn_left - delta, 0.0)
+		burn_tick -= delta
+		if burn_tick <= 0.0:
+			burn_tick = 0.42
+			_tick_burn()
 	_ai(delta)
 	if knockback_time > 0.0:
 		velocity = knockback_velocity
 		knockback_time -= delta
 	elif wants_separate:
 		_separate()
+	if chill_left > 0.0 and knockback_time <= 0.0:
+		velocity *= 0.45
 	move_and_slide()
 	_footsteps(delta)
 	_animate(delta)
@@ -485,6 +498,10 @@ func _animate(_delta: float) -> void:
 		sprite.modulate = Color(2.2, 2.2, 2.2)
 	elif warning:
 		sprite.modulate = Color(1.4, 0.55, 0.45)
+	elif chill_left > 0.0:
+		sprite.modulate = Color(0.62, 0.84, 1.25)
+	elif burn_left > 0.0:
+		sprite.modulate = Color(1.35, 0.52, 0.24)
 	else:
 		sprite.modulate = Color.WHITE
 	var p = _player()
@@ -496,6 +513,29 @@ func _animate(_delta: float) -> void:
 	if hit_scale > 1.0:
 		hit_scale = move_toward(hit_scale, 1.0, _delta * 2.4)
 	sprite.scale = base_scale * hit_scale
+
+
+func apply_chill(seconds: float) -> void:
+	chill_left = maxf(chill_left, seconds)
+
+
+func apply_burn(amount: float) -> void:
+	burn_dmg = maxf(1.0, amount)
+	burn_left = 1.6
+	if burn_tick <= 0.0:
+		burn_tick = 0.32
+
+
+func _tick_burn() -> void:
+	if not alive:
+		return
+	health = maxf(0.0, health - burn_dmg)
+	flash = 0.05
+	health_changed.emit(health, max_health)
+	Vfx.number(get_tree().current_scene, global_position + Vector2(0, -24), burn_dmg, Color(1.0, 0.46, 0.16))
+	_sync_hp_bar()
+	if health <= 0.0:
+		_die()
 
 
 func take_damage(amount: float, hit_dir: Vector2 = Vector2.ZERO, knock: float = 70.0, crit: bool = false) -> void:

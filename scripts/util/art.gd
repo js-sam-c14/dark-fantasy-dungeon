@@ -131,8 +131,8 @@ static func apply_weapon(sprite: Sprite2D, key: String, height: float, tint: Col
 	sprite.modulate = tint
 
 
-static func armor_texture(slot: String, color: Color) -> Texture2D:
-	var key := "arm_%s_%d_%d_%d" % [slot, int(color.r * 255.0), int(color.g * 255.0), int(color.b * 255.0)]
+static func armor_texture(slot: String, color: Color, piece_id: String = "") -> Texture2D:
+	var key := "arm_%s_%s_%d_%d_%d" % [slot, piece_id, int(color.r * 255.0), int(color.g * 255.0), int(color.b * 255.0)]
 	if _marks.has(key):
 		return _marks[key]
 	var img := Image.create(48, 48, false, Image.FORMAT_RGBA8)
@@ -152,6 +152,25 @@ static func armor_texture(slot: String, color: Color) -> Texture2D:
 		_fill_rect(img, 22, 16, 4, 16, edge)
 		_fill_poly(img, PackedVector2Array([Vector2(4, 14), Vector2(14, 12), Vector2(10, 30)]), edge)
 		_fill_poly(img, PackedVector2Array([Vector2(44, 14), Vector2(34, 12), Vector2(38, 30)]), edge)
+	if piece_id == "iron_cap" or piece_id == "warden_helm":
+		_fill_rect(img, 14, 26, 20, 3, lit)
+	elif piece_id == "hex_visor":
+		_fill_rect(img, 16, 22, 16, 3, Color(0.75, 0.35, 1.0))
+	elif piece_id == "crown_ash":
+		_fill_poly(img, PackedVector2Array([Vector2(16, 16), Vector2(20, 6), Vector2(24, 16), Vector2(28, 6), Vector2(32, 16)]), lit)
+	elif piece_id == "grave_sallet":
+		_fill_poly(img, PackedVector2Array([Vector2(24, 10), Vector2(34, 28), Vector2(14, 28)]), edge)
+	elif piece_id == "bone_mail":
+		_fill_rect(img, 14, 16, 20, 2, Color(0.95, 0.9, 0.75))
+		_fill_rect(img, 14, 22, 20, 2, Color(0.95, 0.9, 0.75))
+		_fill_rect(img, 14, 28, 20, 2, Color(0.95, 0.9, 0.75))
+	elif piece_id == "spellward":
+		_fill_circle(img, 24, 24, 6, Color(0.45, 0.7, 1.0))
+	elif piece_id == "void_harness":
+		_fill_poly(img, PackedVector2Array([Vector2(12, 14), Vector2(18, 14), Vector2(36, 34), Vector2(30, 34)]), Color(0.55, 0.25, 0.85))
+	elif piece_id == "titan_shell":
+		_fill_rect(img, 6, 12, 8, 10, edge)
+		_fill_rect(img, 34, 12, 8, 10, edge)
 	var tex := ImageTexture.create_from_image(img)
 	_marks[key] = tex
 	return tex
@@ -168,6 +187,34 @@ static func _weapon_mark(key: String) -> Texture2D:
 		_fill_rect(img, 22, 14, 4, 28, wood)
 		_fill_poly(img, PackedVector2Array([Vector2(24, 2), Vector2(34, 18), Vector2(14, 18)]), metal)
 		_fill_rect(img, 16, 16, 16, 3, metal.darkened(0.2))
+	elif key == "wand_bone":
+		_fill_rect(img, 22, 16, 4, 26, Color(0.86, 0.8, 0.66))
+		_fill_circle(img, 24, 14, 5, Color(0.93, 0.88, 0.74))
+		_fill_circle(img, 24, 40, 4, Color(0.7, 0.62, 0.48))
+		_fill_rect(img, 18, 22, 3, 8, Color(0.78, 0.72, 0.58))
+		_fill_rect(img, 27, 28, 3, 8, Color(0.78, 0.72, 0.58))
+	elif key == "wand_cinder":
+		_fill_rect(img, 22, 22, 4, 22, wood)
+		_fill_poly(img, PackedVector2Array([Vector2(24, 2), Vector2(34, 18), Vector2(24, 14), Vector2(14, 20)]), Color(1.0, 0.42, 0.12))
+		_fill_poly(img, PackedVector2Array([Vector2(24, 6), Vector2(29, 16), Vector2(19, 16)]), Color(1.0, 0.78, 0.28))
+	elif key == "wand_frost":
+		_fill_rect(img, 23, 18, 2, 24, Color(0.55, 0.72, 0.82))
+		_fill_poly(img, PackedVector2Array([Vector2(24, 2), Vector2(30, 16), Vector2(18, 16)]), Color(0.78, 0.95, 1.0))
+		_fill_poly(img, PackedVector2Array([Vector2(24, 8), Vector2(27, 15), Vector2(21, 15)]), Color(0.95, 1.0, 1.0))
+		_fill_rect(img, 16, 34, 16, 3, Color(0.45, 0.7, 0.9))
+	elif key == "wand_hex":
+		_fill_rect(img, 22, 18, 4, 24, Color(0.35, 0.22, 0.42))
+		_fill_poly(img, PackedVector2Array([Vector2(24, 6), Vector2(34, 16), Vector2(24, 22), Vector2(14, 16)]), Color(0.62, 0.28, 0.9))
+		_fill_circle(img, 24, 15, 3, Color(0.9, 0.55, 1.0))
+		_fill_rect(img, 14, 26, 6, 2, Color(0.55, 0.3, 0.7))
+		_fill_rect(img, 28, 32, 6, 2, Color(0.55, 0.3, 0.7))
+	elif key == "wand_star":
+		_fill_rect(img, 22, 22, 4, 20, Color(0.55, 0.42, 0.22))
+		_fill_poly(img, PackedVector2Array([
+			Vector2(24, 2), Vector2(27, 12), Vector2(38, 12), Vector2(29, 18),
+			Vector2(32, 28), Vector2(24, 22), Vector2(16, 28), Vector2(19, 18),
+			Vector2(10, 12), Vector2(21, 12)
+		]), Color(1.0, 0.86, 0.42))
 	else:
 		_fill_rect(img, 20, 8, 8, 30, metal)
 	var tex := ImageTexture.create_from_image(img)

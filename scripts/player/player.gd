@@ -35,6 +35,8 @@ var active_talisman := 0
 var armor: Array = [null, null]
 var melee_resist := 0.0
 var magic_resist := 0.0
+var gear: Node2D
+var gear_sig := ""
 
 var dead := false
 var attack_cd := 0.0
@@ -146,15 +148,15 @@ func _physics_process(delta: float) -> void:
 	sprinting = sprint
 	velocity = input * BASE_SPEED * speed_mult * (1.55 if sprint else 1.0)
 	if sprint:
-		stamina = maxf(0.0, stamina - 32.0 * delta)
+		stamina = maxf(0.0, stamina - 16.0 * delta)
 		stamina_delay = 0.4
 	else:
 		stamina_delay = maxf(0.0, stamina_delay - delta)
 		if stamina_delay <= 0.0:
 			stamina = minf(max_stamina, stamina + 24.0 * delta)
 	stamina_changed.emit(stamina, max_stamina)
-	if Input.is_action_just_pressed("dodge") and dodge_cd <= 0.0 and input.length() > 0.1 and stamina >= 18.0:
-		stamina = maxf(0.0, stamina - 18.0)
+	if Input.is_action_just_pressed("dodge") and dodge_cd <= 0.0 and input.length() > 0.1 and stamina >= 12.0:
+		stamina = maxf(0.0, stamina - 12.0)
 		stamina_delay = 0.45
 		stamina_changed.emit(stamina, max_stamina)
 		velocity = input.normalized() * 640.0
@@ -266,6 +268,9 @@ func _cast_magic(w: Dictionary, aim: Vector2, dmg: float, heavy: bool) -> void:
 			Projectile.spawn(get_parent(), global_position + dir * 14.0, dir, dmg * 0.42, true, base_spd, 4.2, Color(0.7, 0.9, 1.3), "shard", 0.85, pierce)
 		add_shake(4.0 if not heavy else 6.0)
 		return
+	if style == "bone" or style == "cinder" or style == "frost" or style == "hex" or style == "star":
+		_cast_wand(style, aim, dmg, heavy, base_spd, pierce)
+		return
 	var radius := 6.5
 	var life := 1.15
 	var col := Color(0.62, 0.82, 1.5)
@@ -285,6 +290,47 @@ func _cast_magic(w: Dictionary, aim: Vector2, dmg: float, heavy: bool) -> void:
 		spd *= 0.84
 	Projectile.spawn(get_parent(), global_position + aim * 16.0, aim, dmg, true, spd, radius, col, style, life, pierce)
 	add_shake(3.5 if not heavy else 6.0)
+
+
+func _cast_wand(style: String, aim: Vector2, dmg: float, heavy: bool, base_spd: float, pierce: int) -> void:
+	if style == "bone":
+		var count: int = 2 if heavy else 1
+		var spread: float = 0.16
+		for i in count:
+			var t: float = 0.5 if count <= 1 else float(i) / float(count - 1)
+			var ang: float = aim.angle() + lerpf(-spread, spread, t)
+			var dir := Vector2.from_angle(ang)
+			Projectile.spawn(get_parent(), global_position + dir * 14.0, dir, dmg, true, base_spd, 4.5, Color(0.93, 0.86, 0.68), "bone", 0.9, pierce)
+	elif style == "cinder":
+		var count: int = 5 if heavy else 3
+		var spread: float = 0.58 if heavy else 0.36
+		var each := dmg * (0.42 if heavy else 0.38)
+		for i in count:
+			var t: float = 0.5 if count <= 1 else float(i) / float(count - 1)
+			var ang: float = aim.angle() + lerpf(-spread, spread, t)
+			var dir := Vector2.from_angle(ang)
+			Projectile.spawn(get_parent(), global_position + dir * 14.0, dir, each, true, base_spd, 5.2, Color(1.25, 0.42, 0.1), "cinder", 0.32, pierce)
+	elif style == "frost":
+		Projectile.spawn(get_parent(), global_position + aim * 16.0, aim, dmg, true, base_spd * 1.15, 3.6, Color(0.62, 0.92, 1.35), "frost", 0.9, pierce)
+		if heavy:
+			var side := aim.rotated(0.12)
+			Projectile.spawn(get_parent(), global_position + side * 14.0, side, dmg * 0.55, true, base_spd, 3.2, Color(0.75, 0.95, 1.2), "frost", 0.7, pierce)
+	elif style == "hex":
+		Projectile.spawn(get_parent(), global_position + aim * 16.0, aim, dmg, true, base_spd, 6.5, Color(0.7, 0.32, 1.15), "hex", 1.4, pierce)
+		if heavy:
+			var off := aim.rotated(-0.28)
+			Projectile.spawn(get_parent(), global_position + off * 14.0, off, dmg * 0.6, true, base_spd * 0.9, 5.5, Color(0.55, 0.22, 0.95), "hex", 1.2, pierce)
+	else:
+		Projectile.spawn(get_parent(), global_position + aim * 18.0, aim, dmg * 0.7, true, base_spd * 0.85, 6.0, Color(1.05, 0.86, 0.42), "star", 1.05, pierce)
+		var extra: int = 4 if heavy else 2
+		var side := Vector2(-aim.y, aim.x)
+		for i in extra:
+			var sign: float = -1.0 if i % 2 == 0 else 1.0
+			var slot: float = float(int(i / 2) + 1)
+			var origin := global_position + side * (22.0 * slot * sign) + aim * 6.0
+			var dir := (aim + side * sign * 0.22).normalized()
+			Projectile.spawn(get_parent(), origin, dir, dmg * 0.38, true, base_spd * 0.72, 4.0, Color(1.0, 0.78, 0.32), "star", 0.95, 1)
+	add_shake(3.2 if not heavy else 5.5)
 
 
 func _melee(w: Dictionary, aim: Vector2, dmg: float, heavy: bool, crit: bool) -> void:
@@ -647,6 +693,16 @@ func _sync_held() -> void:
 		tint = tint.lerp(Color(0.55, 0.28, 1.0), 0.55)
 	elif str(w.get("style", "")) == "hook":
 		tint = tint.lerp(Color(0.9, 0.66, 0.28), 0.4)
+	elif str(w.get("style", "")) == "bone":
+		tint = Color(0.93, 0.86, 0.7)
+	elif str(w.get("style", "")) == "cinder":
+		tint = Color(1.15, 0.48, 0.16)
+	elif str(w.get("style", "")) == "frost":
+		tint = Color(0.72, 0.92, 1.15)
+	elif str(w.get("style", "")) == "hex":
+		tint = Color(0.72, 0.38, 1.05)
+	elif str(w.get("style", "")) == "star":
+		tint = Color(1.05, 0.84, 0.38)
 	elif ItemDB.is_magic(w):
 		tint = tint.lerp(Color(0.62, 0.5, 1.0), 0.35)
 	Art.apply_weapon(held, key, 32.0, tint)
@@ -670,36 +726,113 @@ func _sync_glow(w: Dictionary) -> void:
 		col = Color(0.55, 0.22, 1.35)
 	elif str(w.get("style", "")) == "hook":
 		col = Color(1.0, 0.62, 0.22)
-	elif str(w.get("style", "")) == "nova":
+	elif str(w.get("style", "")) == "nova" or str(w.get("style", "")) == "star":
 		col = Color(1.05, 0.78, 0.32)
+	elif str(w.get("style", "")) == "cinder":
+		col = Color(1.25, 0.42, 0.12)
+	elif str(w.get("style", "")) == "frost":
+		col = Color(0.55, 0.85, 1.2)
+	elif str(w.get("style", "")) == "hex":
+		col = Color(0.62, 0.28, 1.15)
+	elif str(w.get("style", "")) == "bone":
+		col = Color(0.9, 0.78, 0.5)
 	Art.configure_light(weapon_glow, col, 0.48, 0.38)
 
 
 func _sync_armor() -> void:
 	if figure == null:
 		return
-	if helm_mark == null:
-		helm_mark = Polygon2D.new()
-		helm_mark.z_index = 3
-		helm_mark.polygon = PackedVector2Array([
-			Vector2(-7, -11), Vector2(-3, -18), Vector2(3, -18), Vector2(7, -11), Vector2(5, -8), Vector2(-5, -8)
-		])
-		figure.add_child(helm_mark)
-	if plate_mark == null:
-		plate_mark = Polygon2D.new()
-		plate_mark.z_index = 1
-		plate_mark.polygon = PackedVector2Array([
-			Vector2(-8, -1), Vector2(8, -1), Vector2(7, 8), Vector2(-7, 8)
-		])
-		figure.add_child(plate_mark)
-	var helm = armor[0]
-	helm_mark.visible = helm != null
-	if helm != null:
-		helm_mark.color = ItemDB.rarity_color(str(helm.get("rarity", "common")))
-	var plate = armor[1]
-	plate_mark.visible = plate != null
-	if plate != null:
-		plate_mark.color = ItemDB.rarity_color(str(plate.get("rarity", "common"))).darkened(0.2)
+	var helm_id := ""
+	var plate_id := ""
+	if armor[0] != null:
+		helm_id = str(armor[0].get("id", ""))
+	if armor[1] != null:
+		plate_id = str(armor[1].get("id", ""))
+	var sig := helm_id + "|" + plate_id
+	if gear != null and sig == gear_sig:
+		return
+	gear_sig = sig
+	if gear != null:
+		gear.queue_free()
+		gear = null
+	if helm_id == "" and plate_id == "":
+		return
+	gear = Node2D.new()
+	gear.z_index = 4
+	figure.add_child(gear)
+	if plate_id != "":
+		_paint_plate(plate_id)
+	if helm_id != "":
+		_paint_helm(helm_id)
+
+
+func _bit(pts: PackedVector2Array, color: Color) -> void:
+	var poly := Polygon2D.new()
+	poly.polygon = pts
+	poly.color = color
+	gear.add_child(poly)
+
+
+func _paint_helm(id: String) -> void:
+	if id == "iron_cap":
+		_bit(PackedVector2Array([Vector2(-7, -6), Vector2(-5, -14), Vector2(5, -14), Vector2(7, -6), Vector2(5, -3), Vector2(-5, -3)]), Color(0.62, 0.64, 0.68))
+		_bit(PackedVector2Array([Vector2(-8, -6), Vector2(8, -6), Vector2(7, -4), Vector2(-7, -4)]), Color(0.42, 0.44, 0.48))
+		_bit(PackedVector2Array([Vector2(-2, -12), Vector2(2, -12), Vector2(2, -10), Vector2(-2, -10)]), Color(0.85, 0.78, 0.45))
+	elif id == "warden_helm":
+		_bit(PackedVector2Array([Vector2(-8, -5), Vector2(-4, -15), Vector2(4, -15), Vector2(8, -5)]), Color(0.45, 0.48, 0.52))
+		_bit(PackedVector2Array([Vector2(-1.2, -13), Vector2(1.2, -13), Vector2(1.2, -1), Vector2(-1.2, -1)]), Color(0.78, 0.66, 0.32))
+		_bit(PackedVector2Array([Vector2(-8, -6), Vector2(-5, -6), Vector2(-6, 1), Vector2(-9, 0)]), Color(0.32, 0.34, 0.38))
+		_bit(PackedVector2Array([Vector2(8, -6), Vector2(5, -6), Vector2(6, 1), Vector2(9, 0)]), Color(0.32, 0.34, 0.38))
+	elif id == "hex_visor":
+		_bit(PackedVector2Array([Vector2(-8, -2), Vector2(-6, -15), Vector2(6, -15), Vector2(8, -2), Vector2(5, 2), Vector2(-5, 2)]), Color(0.22, 0.14, 0.28))
+		_bit(PackedVector2Array([Vector2(-5, -8), Vector2(5, -8), Vector2(4, -6), Vector2(-4, -6)]), Color(0.72, 0.32, 1.0))
+		_bit(PackedVector2Array([Vector2(0, -14), Vector2(2, -11), Vector2(0, -9), Vector2(-2, -11)]), Color(0.85, 0.55, 1.0))
+	elif id == "crown_ash":
+		_bit(PackedVector2Array([Vector2(-7, -6), Vector2(7, -6), Vector2(6, -4), Vector2(-6, -4)]), Color(0.28, 0.16, 0.12))
+		_bit(PackedVector2Array([Vector2(-6, -6), Vector2(-4, -16), Vector2(-1, -7)]), Color(0.82, 0.62, 0.28))
+		_bit(PackedVector2Array([Vector2(-1, -7), Vector2(0, -18), Vector2(1, -7)]), Color(0.95, 0.78, 0.36))
+		_bit(PackedVector2Array([Vector2(1, -7), Vector2(4, -16), Vector2(6, -6)]), Color(0.82, 0.62, 0.28))
+		_bit(PackedVector2Array([Vector2(-1.4, -8), Vector2(1.4, -8), Vector2(0, -5)]), Color(1.0, 0.42, 0.14))
+	elif id == "grave_sallet":
+		_bit(PackedVector2Array([Vector2(-7, -4), Vector2(0, -16), Vector2(7, -4), Vector2(6, 1), Vector2(-6, 1)]), Color(0.72, 0.7, 0.64))
+		_bit(PackedVector2Array([Vector2(-5, -2), Vector2(5, -2), Vector2(6, 4), Vector2(-6, 4)]), Color(0.48, 0.46, 0.42))
+		_bit(PackedVector2Array([Vector2(-3, -8), Vector2(3, -8), Vector2(2, -5), Vector2(-2, -5)]), Color(0.12, 0.1, 0.1))
+	else:
+		_bit(PackedVector2Array([Vector2(-9, -3), Vector2(-5, -15), Vector2(0, -17), Vector2(5, -15), Vector2(9, -3), Vector2(6, 3), Vector2(-6, 3)]), Color(0.32, 0.24, 0.2))
+		_bit(PackedVector2Array([Vector2(-3, 1), Vector2(-1, 6), Vector2(-4, 7)]), Color(0.24, 0.16, 0.14))
+		_bit(PackedVector2Array([Vector2(3, 1), Vector2(1, 6), Vector2(4, 7)]), Color(0.24, 0.16, 0.14))
+		_bit(PackedVector2Array([Vector2(-3, -8), Vector2(3, -8), Vector2(2, -5), Vector2(-2, -5)]), Color(0.16, 0.12, 0.1))
+
+
+func _paint_plate(id: String) -> void:
+	if id == "bone_mail":
+		_bit(PackedVector2Array([Vector2(-7, -2), Vector2(7, -2), Vector2(6, 8), Vector2(-6, 8)]), Color(0.86, 0.8, 0.66))
+		_bit(PackedVector2Array([Vector2(-6, 0), Vector2(6, 0), Vector2(6, 1.2), Vector2(-6, 1.2)]), Color(0.62, 0.56, 0.44))
+		_bit(PackedVector2Array([Vector2(-6, 3), Vector2(6, 3), Vector2(6, 4.2), Vector2(-6, 4.2)]), Color(0.62, 0.56, 0.44))
+		_bit(PackedVector2Array([Vector2(-6, 6), Vector2(6, 6), Vector2(6, 7.2), Vector2(-6, 7.2)]), Color(0.62, 0.56, 0.44))
+		_bit(PackedVector2Array([Vector2(-9, -3), Vector2(-5, -3), Vector2(-6, 1), Vector2(-10, 0)]), Color(0.9, 0.84, 0.7))
+		_bit(PackedVector2Array([Vector2(9, -3), Vector2(5, -3), Vector2(6, 1), Vector2(10, 0)]), Color(0.9, 0.84, 0.7))
+	elif id == "spellward":
+		_bit(PackedVector2Array([Vector2(-8, -2), Vector2(8, -2), Vector2(7, 8), Vector2(-7, 8)]), Color(0.28, 0.36, 0.5))
+		_bit(PackedVector2Array([Vector2(-3, 1), Vector2(0, -1), Vector2(3, 1), Vector2(2, 4), Vector2(0, 6), Vector2(-2, 4)]), Color(0.45, 0.72, 1.05))
+		_bit(PackedVector2Array([Vector2(-1, 2), Vector2(1, 2), Vector2(1, 4), Vector2(-1, 4)]), Color(0.85, 0.95, 1.0))
+	elif id == "crypt_cuirass":
+		_bit(PackedVector2Array([Vector2(-9, -3), Vector2(9, -3), Vector2(7, 9), Vector2(-7, 9)]), Color(0.28, 0.26, 0.3))
+		_bit(PackedVector2Array([Vector2(-1.2, -2), Vector2(1.2, -2), Vector2(1.2, 8), Vector2(-1.2, 8)]), Color(0.82, 0.66, 0.28))
+		_bit(PackedVector2Array([Vector2(-4, 0), Vector2(-2, 0), Vector2(-2, 2), Vector2(-4, 2)]), Color(0.7, 0.58, 0.28))
+		_bit(PackedVector2Array([Vector2(4, 0), Vector2(2, 0), Vector2(2, 2), Vector2(4, 2)]), Color(0.7, 0.58, 0.28))
+	elif id == "void_harness":
+		_bit(PackedVector2Array([Vector2(-2, -2), Vector2(2, -2), Vector2(7, 8), Vector2(4, 8)]), Color(0.18, 0.1, 0.22))
+		_bit(PackedVector2Array([Vector2(2, -2), Vector2(-2, -2), Vector2(-7, 8), Vector2(-4, 8)]), Color(0.18, 0.1, 0.22))
+		_bit(PackedVector2Array([Vector2(-2, 2), Vector2(2, 2), Vector2(2, 5), Vector2(-2, 5)]), Color(0.55, 0.22, 0.9))
+	elif id == "titan_shell":
+		_bit(PackedVector2Array([Vector2(-8, 0), Vector2(8, 0), Vector2(7, 9), Vector2(-7, 9)]), Color(0.4, 0.42, 0.46))
+		_bit(PackedVector2Array([Vector2(-12, -4), Vector2(-6, -4), Vector2(-5, 2), Vector2(-11, 2)]), Color(0.55, 0.56, 0.6))
+		_bit(PackedVector2Array([Vector2(12, -4), Vector2(6, -4), Vector2(5, 2), Vector2(11, 2)]), Color(0.55, 0.56, 0.6))
+		_bit(PackedVector2Array([Vector2(-1, 1), Vector2(1, 1), Vector2(1, 7), Vector2(-1, 7)]), Color(0.25, 0.26, 0.28))
+	else:
+		_bit(PackedVector2Array([Vector2(-8, -1), Vector2(-2, -3), Vector2(3, -1), Vector2(8, 1), Vector2(6, 8), Vector2(-7, 7)]), Color(0.36, 0.26, 0.2))
+		_bit(PackedVector2Array([Vector2(-2, -1), Vector2(2, -1), Vector2(2, 7), Vector2(-2, 7)]), Color(0.28, 0.18, 0.12))
 
 
 func _animate() -> void:

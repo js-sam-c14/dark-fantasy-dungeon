@@ -5,6 +5,8 @@ extends Node2D
 @onready var dungeon: DungeonGenerator = $DungeonGenerator
 
 func _ready() -> void:
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	var audio := Sfx.new()
 	add_child(audio)
 	randomize()

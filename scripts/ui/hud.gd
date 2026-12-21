@@ -122,11 +122,22 @@ func _build() -> void:
 	hp_label = _label(Vector2(250, 14), 11, Color(0.95, 0.86, 0.84))
 	sp_label = _label(Vector2(206, 28), 11, Color(0.8, 0.88, 1.0))
 	st_label = _label(Vector2(170, 41), 11, Color(0.78, 0.95, 0.78))
-	depth_label = _anchored_label(Control.PRESET_CENTER_TOP, Vector2(-300, 4), Vector2(300, 40), 26)
+	depth_label = _anchored_label(Control.PRESET_CENTER_TOP, Vector2(-180, 10), Vector2(180, 32), 15)
 	depth_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	depth_label.add_theme_color_override("font_color", Color(0.96, 0.82, 0.42))
-	depth_label.add_theme_constant_override("outline_size", 6)
+	depth_label.add_theme_color_override("font_color", Color(0.72, 0.64, 0.5))
+	depth_label.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.03, 0.45))
+	depth_label.add_theme_constant_override("outline_size", 2)
+	depth_label.modulate = Color(1, 1, 1, 0.72)
 	depth_label.text = "LEVEL 1"
+	var depth_rule := ColorRect.new()
+	depth_rule.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	depth_rule.offset_left = -28
+	depth_rule.offset_top = 30
+	depth_rule.offset_right = 28
+	depth_rule.offset_bottom = 31
+	depth_rule.color = Color(0.62, 0.5, 0.28, 0.35)
+	depth_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(depth_rule)
 
 	_build_hotbar()
 	_build_consumable()
@@ -1335,7 +1346,7 @@ func _paint_armor() -> void:
 		var border := Color(0.42, 0.34, 0.2)
 		if item != null:
 			border = ItemDB.rarity_color(str(item.get("rarity", "common")))
-			icon.texture = Art.armor_texture(str(item.get("slot", "helm")), border)
+			icon.texture = Art.armor_texture(str(item.get("slot", "helm")), border, str(item.get("id", "")))
 			icon.modulate = Color.WHITE
 			lab.text = "%s\n%s" % [str(item.get("name", "Armour")), str(item.get("blurb", ""))]
 			lab.add_theme_color_override("font_color", border)
@@ -1378,11 +1389,8 @@ func _tick(panel: Control, preset: int, ox: float, oy: float, w: float, h: float
 	panel.add_child(mark)
 
 
-func set_depth(value: int, mood_name: String = "") -> void:
-	if mood_name == "":
-		depth_label.text = "LEVEL %d" % value
-	else:
-		depth_label.text = "LEVEL %d     ·     %s" % [value, mood_name.to_upper()]
+func set_depth(value: int, _mood_name: String = "") -> void:
+	depth_label.text = "LEVEL %d" % value
 
 
 func toast(text: String) -> void:

@@ -101,7 +101,7 @@ func _atmosphere() -> void:
 		return
 	atmosphere_done = true
 	var ambient_node := CanvasModulate.new()
-	ambient_node.color = Color(0.09, 0.08, 0.11)
+	ambient_node.color = Color(0.16, 0.145, 0.2)
 	ambient_node.name = "AmbientDark"
 	ambient = ambient_node
 	add_child(ambient_node)
@@ -524,19 +524,19 @@ func _apply_mood() -> void:
 	if ambient == null:
 		return
 	if mood == "cursed":
-		ambient.color = Color(0.08, 0.05, 0.1)
+		ambient.color = Color(0.15, 0.125, 0.17)
 	elif mood == "rich":
-		ambient.color = Color(0.13, 0.11, 0.08)
+		ambient.color = Color(0.18, 0.155, 0.13)
 	else:
-		ambient.color = Color(0.045, 0.04, 0.055)
+		ambient.color = Color(0.16, 0.145, 0.2)
 
 
 func _mood_tint(base: Color) -> Color:
 	if mood == "cursed":
-		return base.lerp(Color(0.58, 0.42, 0.78), 0.38)
+		return base.lerp(Color(0.72, 0.58, 0.86), 0.18)
 	if mood == "rich":
-		return base.lerp(Color(1.0, 0.84, 0.46), 0.24)
-	return base.darkened(0.22)
+		return base.lerp(Color(1.0, 0.88, 0.55), 0.12)
+	return base
 
 
 func _tint(kind: String) -> Color:

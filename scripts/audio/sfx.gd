@@ -181,7 +181,7 @@ func _beds() -> void:
 	bed = _loop_player("ambience", "Ambient", bed_db)
 	torch = _loop_player("torch", "Ambient", -23.0)
 	tension = _loop_player("tension", "Ambient", -20.0)
-	music = _loop_player("music", "Ambient", -26.0)
+	music = _loop_player("music", "Ambient", -13.0)
 	heartbeat = _loop_player("heartbeat", "Ambient", -22.0)
 	if bed:
 		bed.play()
