@@ -60,20 +60,20 @@ static func roll_reward(depth: int, luck: int) -> Dictionary:
 
 
 static func _roll_rarity(depth: int, luck: int) -> String:
-	var tiers := ["common", "uncommon", "rare", "epic", "legendary"]
-	var weights := [48, 28, 14, 7, 3]
-	var bonus := (depth - 1) * 4 + luck * 6
-	weights[0] = max(6, weights[0] - bonus)
-	weights[2] += max(0, int(bonus * 0.35))
-	weights[3] += max(0, int(bonus * 0.22))
-	weights[4] += max(0, int(bonus * 0.12))
-	var total := 0
+	var tiers: Array[String] = ["common", "uncommon", "rare", "epic", "legendary"]
+	var weights: Array[int] = [48, 28, 14, 7, 3]
+	var bonus: int = (depth - 1) * 4 + luck * 6
+	weights[0] = maxi(6, weights[0] - bonus)
+	weights[2] += maxi(0, int(bonus * 0.35))
+	weights[3] += maxi(0, int(bonus * 0.22))
+	weights[4] += maxi(0, int(bonus * 0.12))
+	var total: int = 0
 	for w in weights:
-		total += w
-	var pick := randi() % max(1, total)
-	var acc := 0
+		total += int(w)
+	var pick: int = randi() % maxi(1, total)
+	var acc: int = 0
 	for i in tiers.size():
-		acc += weights[i]
+		acc += int(weights[i])
 		if pick < acc:
 			return tiers[i]
 	return "common"
