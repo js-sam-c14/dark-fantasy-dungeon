@@ -238,7 +238,7 @@ func _populate(built: Dictionary) -> void:
 
 
 func _enemy_count() -> int:
-	return mini(1 + int(depth / 2), 3)
+	return mini(1 + int((depth + 1) / 2), 4)
 
 
 func _random_enemy() -> String:

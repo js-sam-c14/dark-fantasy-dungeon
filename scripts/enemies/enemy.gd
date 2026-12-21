@@ -56,18 +56,18 @@ func _load_stats() -> void:
 	display_name = row["name"]
 	shape_kind = str(row["shape"])
 	tint = row["tint"] as Color
-	var hp_m := 1.0 + float(floor_index - 1) * 0.22
-	var dmg_m := 1.0 + float(floor_index - 1) * 0.14
+	var hp_m := 1.0 + float(floor_index - 1) * 0.3
+	var dmg_m := 1.0 + float(floor_index - 1) * 0.18
 	if elite:
-		hp_m *= 1.4
-		dmg_m *= 1.18
+		hp_m *= 1.45
+		dmg_m *= 1.22
 		display_name = "Elite " + display_name
 	max_health = float(row["hp"]) * hp_m
 	health = max_health
 	damage = float(row["dmg"]) * dmg_m
 	speed = float(row["speed"])
 	attack_range = float(row["range"])
-	attack_cooldown = float(row["cd"])
+	attack_cooldown = float(row["cd"]) * 0.9
 	windup = float(row["windup"])
 	spirit_drop = float(row["spirit"])
 	sprite_height = float(row["height"])
@@ -107,21 +107,21 @@ func _apply_variant() -> void:
 func _row(id: String) -> Dictionary:
 	match id:
 		"archer":
-			return {"name": "Archer", "hp": 28.0, "dmg": 8.0, "speed": 78.0, "range": 220.0, "cd": 1.25, "windup": 0.32, "spirit": 5.0, "height": 58.0, "radius": 11.0, "ranged": true, "shape": "triangle", "tint": Color(0.72, 0.66, 0.5), "shot": 300.0, "shot_r": 4.5, "shot_c": Color(0.95, 0.78, 0.4)}
+			return {"name": "Archer", "hp": 32.0, "dmg": 10.0, "speed": 76.0, "range": 255.0, "cd": 1.2, "windup": 0.32, "spirit": 8.0, "height": 58.0, "radius": 11.0, "ranged": true, "shape": "triangle", "tint": Color(0.72, 0.66, 0.5), "shot": 310.0, "shot_r": 4.5, "shot_c": Color(0.95, 0.78, 0.4)}
 		"demon":
-			return {"name": "Demon", "hp": 50.0, "dmg": 13.0, "speed": 138.0, "range": 42.0, "cd": 0.7, "windup": 0.2, "spirit": 6.0, "height": 62.0, "radius": 13.0, "ranged": false, "shape": "diamond", "tint": Color(0.78, 0.22, 0.18), "shot": 280.0, "shot_r": 6.0, "shot_c": Color(1.0, 0.3, 0.2)}
+			return {"name": "Demon", "hp": 58.0, "dmg": 16.0, "speed": 136.0, "range": 54.0, "cd": 0.68, "windup": 0.2, "spirit": 9.0, "height": 62.0, "radius": 13.0, "ranged": false, "shape": "diamond", "tint": Color(0.78, 0.22, 0.18), "shot": 280.0, "shot_r": 6.0, "shot_c": Color(1.0, 0.3, 0.2)}
 		"mage":
-			return {"name": "Mage", "hp": 32.0, "dmg": 11.0, "speed": 72.0, "range": 210.0, "cd": 1.4, "windup": 0.4, "spirit": 6.0, "height": 60.0, "radius": 12.0, "ranged": true, "shape": "circle", "tint": Color(0.5, 0.38, 0.82), "shot": 280.0, "shot_r": 7.0, "shot_c": Color(0.6, 0.45, 1.2)}
+			return {"name": "Mage", "hp": 36.0, "dmg": 13.0, "speed": 70.0, "range": 245.0, "cd": 1.3, "windup": 0.4, "spirit": 9.0, "height": 60.0, "radius": 12.0, "ranged": true, "shape": "circle", "tint": Color(0.5, 0.38, 0.82), "shot": 290.0, "shot_r": 7.0, "shot_c": Color(0.6, 0.45, 1.2)}
 		"brute":
-			return {"name": "Brute", "hp": 100.0, "dmg": 18.0, "speed": 58.0, "range": 54.0, "cd": 1.5, "windup": 0.58, "spirit": 8.0, "height": 78.0, "radius": 18.0, "ranged": false, "shape": "square", "tint": Color(0.45, 0.32, 0.28), "shot": 240.0, "shot_r": 6.0, "shot_c": Color(1, 0.4, 0.3)}
+			return {"name": "Brute", "hp": 118.0, "dmg": 22.0, "speed": 56.0, "range": 68.0, "cd": 1.4, "windup": 0.58, "spirit": 12.0, "height": 78.0, "radius": 18.0, "ranged": false, "shape": "square", "tint": Color(0.45, 0.32, 0.28), "shot": 240.0, "shot_r": 6.0, "shot_c": Color(1, 0.4, 0.3)}
 		"crawler":
-			return {"name": "Crawler", "hp": 20.0, "dmg": 7.0, "speed": 165.0, "range": 34.0, "cd": 0.62, "windup": 0.16, "spirit": 4.0, "height": 42.0, "radius": 9.0, "ranged": false, "shape": "triangle", "tint": Color(0.55, 0.62, 0.38), "shot": 240.0, "shot_r": 4.0, "shot_c": Color(0.7, 0.8, 0.4)}
+			return {"name": "Crawler", "hp": 24.0, "dmg": 9.0, "speed": 168.0, "range": 44.0, "cd": 0.58, "windup": 0.16, "spirit": 7.0, "height": 42.0, "radius": 9.0, "ranged": false, "shape": "triangle", "tint": Color(0.55, 0.62, 0.38), "shot": 240.0, "shot_r": 4.0, "shot_c": Color(0.7, 0.8, 0.4)}
 		"wraith":
-			return {"name": "Wraith", "hp": 26.0, "dmg": 10.0, "speed": 118.0, "range": 190.0, "cd": 1.15, "windup": 0.28, "spirit": 6.0, "height": 56.0, "radius": 11.0, "ranged": true, "shape": "diamond", "tint": Color(0.62, 0.72, 0.9), "shot": 340.0, "shot_r": 5.0, "shot_c": Color(0.7, 0.85, 1.3)}
+			return {"name": "Wraith", "hp": 30.0, "dmg": 12.0, "speed": 120.0, "range": 225.0, "cd": 1.05, "windup": 0.28, "spirit": 9.0, "height": 56.0, "radius": 11.0, "ranged": true, "shape": "diamond", "tint": Color(0.62, 0.72, 0.9), "shot": 350.0, "shot_r": 5.0, "shot_c": Color(0.7, 0.85, 1.3)}
 		"knight":
-			return {"name": "Knight", "hp": 78.0, "dmg": 14.0, "speed": 64.0, "range": 50.0, "cd": 1.2, "windup": 0.42, "spirit": 7.0, "height": 70.0, "radius": 15.0, "ranged": false, "shape": "square", "tint": Color(0.35, 0.4, 0.5), "shot": 240.0, "shot_r": 5.0, "shot_c": Color(0.7, 0.75, 0.9)}
+			return {"name": "Knight", "hp": 90.0, "dmg": 17.0, "speed": 62.0, "range": 64.0, "cd": 1.1, "windup": 0.42, "spirit": 11.0, "height": 70.0, "radius": 15.0, "ranged": false, "shape": "square", "tint": Color(0.35, 0.4, 0.5), "shot": 240.0, "shot_r": 5.0, "shot_c": Color(0.7, 0.75, 0.9)}
 		_:
-			return {"name": "Skeleton", "hp": 36.0, "dmg": 9.0, "speed": 100.0, "range": 44.0, "cd": 0.95, "windup": 0.28, "spirit": 4.0, "height": 60.0, "radius": 12.0, "ranged": false, "shape": "square", "tint": Color(0.78, 0.74, 0.64), "shot": 260.0, "shot_r": 5.0, "shot_c": Color(0.9, 0.8, 0.5)}
+			return {"name": "Skeleton", "hp": 42.0, "dmg": 11.0, "speed": 98.0, "range": 56.0, "cd": 0.9, "windup": 0.28, "spirit": 7.0, "height": 60.0, "radius": 12.0, "ranged": false, "shape": "square", "tint": Color(0.78, 0.74, 0.64), "shot": 260.0, "shot_r": 5.0, "shot_c": Color(0.9, 0.8, 0.5)}
 
 
 func _build() -> void:

@@ -24,7 +24,7 @@ var speed_mult := 1.0
 var damage_mult := 1.0
 var reduction := 0.0
 var crit_chance := 0.05
-var spirit_on_kill := 5.0
+var spirit_on_kill := 8.0
 
 var weapons: Array = [null, null, null]
 var current_weapon_slot := 0
@@ -48,6 +48,9 @@ var sprinting := false
 var figure: Node2D
 var held: Sprite2D
 var camera: Camera2D
+var aim_light: PointLight2D
+var shown_aim := Vector2.DOWN
+var held_len := 22.0
 
 
 func _ready() -> void:
@@ -57,7 +60,7 @@ func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1
 	var shape := CircleShape2D.new()
-	shape.radius = 12.0
+	shape.radius = 9.0
 	var col := CollisionShape2D.new()
 	col.shape = shape
 	add_child(col)
@@ -68,7 +71,7 @@ func _ready() -> void:
 	body.texture = Art.shape_texture("player", Color.WHITE)
 	body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	body.centered = true
-	body.scale = Vector2(1.7, 1.7)
+	body.scale = Vector2(0.62, 0.62)
 	figure.add_child(body)
 	held = Sprite2D.new()
 	held.z_index = 2
@@ -93,7 +96,7 @@ func _ready() -> void:
 func _add_shadow() -> void:
 	var shadow := Polygon2D.new()
 	shadow.polygon = PackedVector2Array([
-		Vector2(-12, 8), Vector2(12, 8), Vector2(8, 13), Vector2(-8, 13)
+		Vector2(-8, 6), Vector2(8, 6), Vector2(5, 9), Vector2(-5, 9)
 	])
 	shadow.color = Color(0, 0, 0, 0.4)
 	shadow.z_index = -2
@@ -102,8 +105,17 @@ func _add_shadow() -> void:
 
 func _add_player_light() -> void:
 	var light := PointLight2D.new()
-	Art.configure_light(light, Color(0.74, 0.82, 1.0), 0.58, 1.35)
+	Art.configure_light(light, Color(0.7, 0.76, 0.9), 0.32, 0.72)
 	add_child(light)
+	aim_light = PointLight2D.new()
+	aim_light.texture = Art.cone_texture()
+	aim_light.texture_scale = 2.15
+	aim_light.color = Color(1.0, 0.84, 0.58)
+	aim_light.energy = 1.05
+	aim_light.shadow_enabled = true
+	aim_light.shadow_filter = Light2D.SHADOW_FILTER_PCF5
+	aim_light.shadow_color = Color(0, 0, 0, 1)
+	add_child(aim_light)
 
 
 func _physics_process(delta: float) -> void:
@@ -192,8 +204,8 @@ func _attack(heavy: bool) -> void:
 	if cost > 0.0:
 		spirit = maxf(0.0, spirit - cost)
 		spirit_changed.emit(spirit, max_spirit)
-	var spd := maxf(0.25, float(w.get("speed", 1.0)))
-	attack_cd = (0.46 if heavy else 0.24) / spd
+	var spd := maxf(0.35, float(w.get("speed", 1.0)))
+	attack_cd = (0.66 if heavy else 0.38) / spd
 	var dmg := float(w.get("damage", 10.0)) * damage_mult
 	var magic: bool = str(w.get("attack", "melee")) == "magic"
 	if magic:
@@ -204,7 +216,7 @@ func _attack(heavy: bool) -> void:
 	if crit:
 		dmg *= 1.85
 	var aim := _aim_dir()
-	lunge = aim * (18.0 if heavy else 10.0)
+	lunge = aim * (8.0 if heavy else 5.0)
 	if magic:
 		_cast_magic(w, aim, dmg, heavy)
 	else:
@@ -214,6 +226,7 @@ func _attack(heavy: bool) -> void:
 func _cast_magic(w: Dictionary, aim: Vector2, dmg: float, heavy: bool) -> void:
 	var style := str(w.get("style", "bolt"))
 	var base_spd := float(w.get("shot_speed", 360.0))
+	var pierce := int(w.get("pierce", 1))
 	if style == "flames":
 		var count: int = 5 if heavy else 3
 		var spread: float = 0.58 if heavy else 0.34
@@ -222,7 +235,7 @@ func _cast_magic(w: Dictionary, aim: Vector2, dmg: float, heavy: bool) -> void:
 			var t: float = 0.5 if count <= 1 else float(i) / float(count - 1)
 			var ang: float = aim.angle() + lerpf(-spread, spread, t)
 			var dir := Vector2.from_angle(ang)
-			Projectile.spawn(get_parent(), global_position + dir * 14.0, dir, each, true, base_spd, 5.2, Color(1.3, 0.46, 0.12), "flames", 0.32)
+			Projectile.spawn(get_parent(), global_position + dir * 14.0, dir, each, true, base_spd, 5.2, Color(1.3, 0.46, 0.12), "flames", 0.32, pierce)
 		add_shake(3.0 if not heavy else 5.0)
 		return
 	var radius := 6.5
@@ -242,7 +255,7 @@ func _cast_magic(w: Dictionary, aim: Vector2, dmg: float, heavy: bool) -> void:
 	if heavy:
 		radius *= 1.3
 		spd *= 0.84
-	Projectile.spawn(get_parent(), global_position + aim * 16.0, aim, dmg, true, spd, radius, col, style, life)
+	Projectile.spawn(get_parent(), global_position + aim * 16.0, aim, dmg, true, spd, radius, col, style, life, pierce)
 	add_shake(3.5 if not heavy else 6.0)
 
 
@@ -251,7 +264,14 @@ func _melee(w: Dictionary, aim: Vector2, dmg: float, heavy: bool, crit: bool) ->
 	var arc := float(w.get("arc", 0.3))
 	if heavy:
 		arc = maxf(-0.2, arc - 0.16)
-	Vfx.slash(get_tree().current_scene, global_position, aim, reach * 0.85, heavy)
+	var style := str(w.get("style", ""))
+	var tint := Color(0.9, 0.94, 1.0)
+	if style == "blaze":
+		tint = Color(1.45, 0.46, 0.14)
+		Vfx.slash(get_tree().current_scene, global_position, aim, reach, heavy, tint)
+		Vfx.slash(get_tree().current_scene, global_position, aim, reach * 0.62, heavy, Color(1.6, 0.9, 0.45))
+	else:
+		Vfx.slash(get_tree().current_scene, global_position, aim, reach * 0.85, heavy, tint)
 	add_shake(2.4 if not heavy else 5.0)
 	var knock := float(w.get("knock", 90.0)) * (1.25 if heavy else 1.0)
 	for node in get_tree().get_nodes_in_group("enemies"):
@@ -426,7 +446,7 @@ func _recompute() -> void:
 	speed_mult = 1.0
 	reduction = 0.0
 	crit_chance = 0.05
-	spirit_on_kill = 5.0
+	spirit_on_kill = 8.0
 	max_health = BASE_HP
 	var t = talismans[active_talisman]
 	if t != null:
@@ -454,7 +474,7 @@ func _recompute() -> void:
 func add_spirit_from_kill(amount: float) -> void:
 	if dead:
 		return
-	var bonus := maxf(0.0, spirit_on_kill - 5.0)
+	var bonus := maxf(0.0, spirit_on_kill - 8.0)
 	spirit = minf(max_spirit, spirit + amount + bonus)
 	spirit_changed.emit(spirit, max_spirit)
 
@@ -528,23 +548,39 @@ func _sync_held() -> void:
 		held.visible = false
 		return
 	held.visible = true
-	var path := ItemDB.icon_path(str(w.get("icon", "sword")))
-	Art.apply(held, path, 28.0, ItemDB.rarity_color(str(w.get("rarity", "common"))), false)
-	held.modulate = ItemDB.rarity_color(str(w.get("rarity", "common")))
+	var key := str(w.get("icon", "sword"))
+	var tint := ItemDB.rarity_color(str(w.get("rarity", "common")))
+	if str(w.get("style", "")) == "blaze":
+		tint = tint.lerp(Color(1.0, 0.42, 0.12), 0.5)
+	elif ItemDB.is_magic(w):
+		tint = tint.lerp(Color(0.62, 0.5, 1.0), 0.35)
+	Art.apply_weapon(held, key, 48.0, tint)
+	held_len = 24.0
 
 
 func _animate() -> void:
 	if figure == null:
 		return
 	var aim := _aim_dir()
+	shown_aim = shown_aim.lerp(aim, 0.42)
+	if shown_aim.length() > 0.01:
+		shown_aim = shown_aim.normalized()
+	else:
+		shown_aim = aim
+	if aim_light:
+		aim_light.rotation = aim.angle()
+		aim_light.position = aim * 4.0
 	var moving := velocity.length() > 20.0 and dodge_left <= 0.0
 	var rate := 90.0 if sprinting else (140.0 if moving else 420.0)
-	var bob := sin(float(Time.get_ticks_msec()) / rate) * (2.2 if moving else 0.7)
-	figure.position = Vector2(lunge.x * 0.3, bob + lunge.y * 0.15)
+	var bob := sin(float(Time.get_ticks_msec()) / rate) * (1.2 if moving else 0.4)
+	figure.position = Vector2(lunge.x * 0.25, bob + lunge.y * 0.12)
 	if held and held.visible:
-		held.rotation = aim.angle() + PI * 0.5
-		held.position = aim * 16.0 + Vector2(0, -6)
-		held.flip_v = aim.x < 0.0
+		var side := Vector2(-shown_aim.y, shown_aim.x)
+		var grip := side * 14.0 + shown_aim * 6.0
+		held.position = grip + shown_aim * held_len
+		held.rotation = shown_aim.angle() + PI * 0.5
+		held.flip_h = false
+		held.flip_v = false
 	if hit_flash > 0.0:
 		figure.modulate = Color(2.2, 2.2, 2.2, 1)
 	elif invuln > 0.0:

@@ -121,21 +121,8 @@ func _wall(rect: Rect2) -> void:
 	col.shape = shape
 	col.position = rect.position + rect.size * 0.5
 	wall_body.add_child(col)
-	_rect(rect, Color(0.13, 0.12, 0.16), 2)
-	var lip := rect
-	if rect.size.x > rect.size.y:
-		lip.size.y = 4.0
-		if rect.position.y < size.y * 0.5:
-			lip.position.y = rect.position.y + rect.size.y - 4.0
-		else:
-			lip.position.y = rect.position.y
-	else:
-		lip.size.x = 4.0
-		if rect.position.x < size.x * 0.5:
-			lip.position.x = rect.position.x + rect.size.x - 4.0
-		else:
-			lip.position.x = rect.position.x
-	_rect(lip, Color(0.26, 0.24, 0.3), 3)
+	_rect(rect, Color(0.24, 0.22, 0.26), 2)
+	_bricks(rect)
 	var occ := LightOccluder2D.new()
 	var poly := OccluderPolygon2D.new()
 	poly.cull_mode = OccluderPolygon2D.CULL_DISABLED
@@ -147,6 +134,39 @@ func _wall(rect: Rect2) -> void:
 	])
 	occ.occluder = poly
 	add_child(occ)
+
+
+func _bricks(rect: Rect2) -> void:
+	var brick := Color(0.4, 0.36, 0.38)
+	var alt := Color(0.33, 0.3, 0.34)
+	var span := 18.0
+	var thick := 8.0
+	if rect.size.x > rect.size.y:
+		var y0 := rect.position.y
+		if rect.position.y < size.y * 0.5:
+			y0 = rect.position.y + rect.size.y - thick
+		var x := rect.position.x + 3.0
+		var i := 0
+		var limit := rect.position.x + rect.size.x - 3.0
+		while x < limit:
+			var w := minf(span - 3.0, limit - x)
+			if w > 3.0:
+				_rect(Rect2(x, y0 + 1.0, w, thick - 2.0), brick if i % 2 == 0 else alt, 4)
+			x += span
+			i += 1
+	else:
+		var x0 := rect.position.x
+		if rect.position.x < size.x * 0.5:
+			x0 = rect.position.x + rect.size.x - thick
+		var y := rect.position.y + 3.0
+		var i := 0
+		var limit := rect.position.y + rect.size.y - 3.0
+		while y < limit:
+			var h := minf(span - 3.0, limit - y)
+			if h > 3.0:
+				_rect(Rect2(x0 + 1.0, y, thick - 2.0, h), brick if i % 2 == 0 else alt, 4)
+			y += span
+			i += 1
 
 
 func _rect(rect: Rect2, color: Color, z: int) -> void:

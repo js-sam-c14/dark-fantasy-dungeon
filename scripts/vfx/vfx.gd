@@ -44,14 +44,16 @@ static func burst(host: Node, pos: Vector2, color: Color) -> void:
 	particles.finished.connect(particles.queue_free)
 
 
-static func slash(host: Node, origin: Vector2, dir: Vector2, reach: float, heavy: bool) -> void:
+static func slash(host: Node, origin: Vector2, dir: Vector2, reach: float, heavy: bool, tint: Color = Color(0.9, 0.94, 1.0)) -> void:
 	if host == null:
 		return
 	var spread := 0.95 if heavy else 0.7
 	var glow := _arc(origin, dir, reach, spread, 10)
-	_line(host, glow, 8.0 if heavy else 5.0, Color(1.0, 0.78, 0.45, 0.28) if heavy else Color(0.85, 0.9, 1.0, 0.22), 0.16)
-	var core := _arc(origin, dir, reach * 0.9, spread * 0.72, 9)
-	_line(host, core, 2.2 if heavy else 1.6, Color(1.0, 0.97, 0.9, 0.95), 0.11)
+	var glow_col := Color(tint.r, tint.g, tint.b, 0.26)
+	_line(host, glow, 7.0 if heavy else 4.2, glow_col, 0.16)
+	var core := _arc(origin, dir, reach * 0.92, spread * 0.7, 9)
+	var core_col := Color(minf(tint.r + 0.25, 1.6), minf(tint.g + 0.18, 1.4), minf(tint.b + 0.12, 1.3), 0.95)
+	_line(host, core, 2.0 if heavy else 1.45, core_col, 0.12)
 
 
 static func _arc(origin: Vector2, dir: Vector2, reach: float, spread: float, steps: int) -> PackedVector2Array:

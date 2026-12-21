@@ -4,22 +4,18 @@ Godot 4.7 top-down roguelike. Open `project.godot` and press F5.
 
 ## Controls
 
+Open the Controls menu from the title, pause, or death screen.
+
 - WASD move, Shift sprint, Space dodge
-- Mouse aim, left click quick attack, right click heavy attack
-- Scroll wheel or 1 / 2 / 3 to change weapon
-- E interact (chests, loot, stairs)
-- F inventory (drag weapons and talismans to swap, click a weapon to hold it)
-- Q use the selected consumable, R switch stimpack / spirit vial
-- T swap the active talisman with the backup
-- G drop the current weapon
-- Esc pause
+- Mouse aim. A spotlight follows the cursor. Left click attacks. C is the heavy swing.
+- Right click uses the selected item. R switches stimpack and spirit vial.
+- Scroll wheel or 1 / 2 / 3 changes weapon
+- E interact, F inventory, T talisman, G drop, Esc pause
 
 ## Run
 
-Each floor is a small 2x2 set of rooms. Clear the enemies and the stairs unlock. A boss only waits on every 5th floor. Deeper floors add tougher enemy types and colored variants (swift, brutal, warded, hexed). Death ends the run and reloads floor 1, so every foe is back.
+Each floor is a small 2x2 set of rooms. Clear the enemies and the stairs unlock. A boss only waits on every 5th floor. Deeper floors hit harder and add new enemy types. Death ends the run and reloads floor 1.
 
-You begin with a Rusty Sword, 2 stimpacks, and 1 spirit vial. Spirit does not regenerate. Magic spends it and hits a little harder. Stamina is the green bar: sprint and dodge spend it.
+You begin with a Rusty Sword, 2 stimpacks, and 1 spirit vial. Attack speed, reach, and arc match the stat bars. Magic and blaze weapons spend spirit. Projectiles list a pierce count: that is how many enemies a shot passes through before it stops. Walls still stop everything.
 
-Chests offer two rewards and change shape once opened. A full weapon slot drops the weapon you replaced.
-
-The crypt, the player, and the enemies are simple shapes. Weapon and item icons stay as they are. Torches and the player light stop at the walls.
+The player is a small shape. Weapons are drawn beside them, not through the body.

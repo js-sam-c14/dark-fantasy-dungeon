@@ -10,9 +10,11 @@ var tint := Color(0.7, 0.85, 2.0)
 var life := 1.5
 var spent := false
 var style := "bolt"
+var pierce_left := 1
+var hit_ids: Dictionary = {}
 var visual: Node2D
 
-static func spawn(parent: Node, pos: Vector2, dir: Vector2, dmg: float, friendly: bool, spd: float, radius: float, color: Color, shot_style: String = "bolt", lifetime: float = 1.35) -> Projectile:
+static func spawn(parent: Node, pos: Vector2, dir: Vector2, dmg: float, friendly: bool, spd: float, radius: float, color: Color, shot_style: String = "bolt", lifetime: float = 1.35, pierce_hits: int = 1) -> Projectile:
 	var shot := Projectile.new()
 	shot.direction = dir.normalized() if dir.length() > 0.01 else Vector2.RIGHT
 	shot.damage = dmg
@@ -22,6 +24,7 @@ static func spawn(parent: Node, pos: Vector2, dir: Vector2, dmg: float, friendly
 	shot.tint = color
 	shot.style = shot_style
 	shot.life = lifetime
+	shot.pierce_left = maxi(1, pierce_hits)
 	parent.add_child(shot)
 	shot.global_position = pos
 	return shot
@@ -109,8 +112,16 @@ func _on_body_entered(body: Node) -> void:
 		_pop()
 		return
 	if from_player and body.is_in_group("enemies") and body.has_method("take_damage"):
+		var id := body.get_instance_id()
+		if hit_ids.has(id):
+			return
+		hit_ids[id] = true
 		body.take_damage(damage, direction, 50.0, false)
-		_pop()
+		pierce_left -= 1
+		if pierce_left <= 0:
+			_pop()
+		else:
+			Vfx.burst(get_tree().current_scene, global_position, tint)
 	elif (not from_player) and body.is_in_group("player") and body.has_method("take_damage"):
 		body.take_damage(damage)
 		_pop()

@@ -46,6 +46,11 @@ var inv_weapon_panels: Array = []
 var inv_weapon_icons: Array = []
 var inv_weapon_names: Array = []
 var inv_pips: Array = []
+var inv_magic: Array = []
+var inv_cost_labels: Array = []
+var inv_cost_pips: Array = []
+var inv_pierce_labels: Array = []
+var inv_pierce_pips: Array = []
 var inv_tali_panels: Array = []
 var inv_tali_icons: Array = []
 var inv_tali_names: Array = []
@@ -57,6 +62,8 @@ var drag_label: Label
 var drag_kind := ""
 var drag_index := -1
 var mode := "play"
+var return_mode := "play"
+var controls_root: Control
 
 const STATS := ["sweep", "range", "strength", "speed"]
 const STAT_NAMES := ["Sweep", "Range", "Strength", "Speed"]
@@ -125,6 +132,7 @@ func _build() -> void:
 	_build_pause()
 	_build_death()
 	_build_title()
+	_build_controls()
 	_build_inventory()
 
 
@@ -365,31 +373,20 @@ func _menu_panel(wide: float, tall: float) -> Panel:
 
 
 func _build_pause() -> void:
-	pause_root = _menu_panel(360, 280)
-	var title := _center_title(pause_root, "Paused", 22, 16)
+	pause_root = _menu_panel(340, 250)
+	var title := _center_title(pause_root, "Paused", 22, 18)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var body := Label.new()
-	body.text = "WASD move   Shift sprint   Space dodge\nLMB / RMB attack   Wheel weapons\nE use   F inventory   Q item   T talisman"
-	body.position = Vector2(28, 58)
-	body.size = Vector2(304, 70)
+	body.text = "The crypt holds."
+	body.position = Vector2(20, 58)
+	body.size = Vector2(300, 24)
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_theme_font_size_override("font_size", 13)
-	body.add_theme_color_override("font_color", Color(0.8, 0.76, 0.68))
+	body.add_theme_color_override("font_color", Color(0.7, 0.66, 0.58))
 	pause_root.add_child(body)
-	var resume := Button.new()
-	resume.text = "Resume"
-	resume.position = Vector2(90, 150)
-	resume.custom_minimum_size = Vector2(180, 36)
-	resume.pressed.connect(_resume)
-	_style_button(resume)
-	pause_root.add_child(resume)
-	var restart := Button.new()
-	restart.text = "New run"
-	restart.position = Vector2(90, 198)
-	restart.custom_minimum_size = Vector2(180, 36)
-	restart.pressed.connect(_restart)
-	_style_button(restart)
-	pause_root.add_child(restart)
+	_menu_button(pause_root, "Resume", Vector2(80, 100), _resume)
+	_menu_button(pause_root, "Controls", Vector2(80, 146), _open_controls)
+	_menu_button(pause_root, "New run", Vector2(80, 192), _restart)
 
 
 func _build_death() -> void:
@@ -423,23 +420,26 @@ func _build_death() -> void:
 	death_floor.add_theme_font_size_override("font_size", 16)
 	death_floor.add_theme_color_override("font_color", Color(0.9, 0.82, 0.76))
 	death_root.add_child(death_floor)
-	var controls := _controls_label()
-	controls.set_anchors_preset(Control.PRESET_CENTER)
-	controls.offset_left = -250
-	controls.offset_top = -20
-	controls.offset_right = 250
-	controls.offset_bottom = 90
-	death_root.add_child(controls)
 	var again := Button.new()
 	again.text = "New run"
 	again.set_anchors_preset(Control.PRESET_CENTER)
-	again.offset_left = -80
-	again.offset_top = 110
-	again.offset_right = 80
-	again.offset_bottom = 148
+	again.offset_left = -190
+	again.offset_top = 40
+	again.offset_right = -10
+	again.offset_bottom = 80
 	again.pressed.connect(_restart)
 	_style_button(again)
 	death_root.add_child(again)
+	var controls := Button.new()
+	controls.text = "Controls"
+	controls.set_anchors_preset(Control.PRESET_CENTER)
+	controls.offset_left = 10
+	controls.offset_top = 40
+	controls.offset_right = 190
+	controls.offset_bottom = 80
+	controls.pressed.connect(_open_controls)
+	_style_button(controls)
+	death_root.add_child(controls)
 
 
 func _build_title() -> void:
@@ -474,32 +474,26 @@ func _build_title() -> void:
 	bio.add_theme_font_size_override("font_size", 15)
 	bio.add_theme_color_override("font_color", Color(0.82, 0.78, 0.7))
 	title_root.add_child(bio)
-	var controls := _controls_label()
-	controls.set_anchors_preset(Control.PRESET_CENTER)
-	controls.offset_left = -280
-	controls.offset_top = -60
-	controls.offset_right = 280
-	controls.offset_bottom = 70
-	title_root.add_child(controls)
 	var begin := Button.new()
 	begin.text = "Descend"
 	begin.set_anchors_preset(Control.PRESET_CENTER)
-	begin.offset_left = -90
-	begin.offset_top = 90
-	begin.offset_right = 90
-	begin.offset_bottom = 132
+	begin.offset_left = -200
+	begin.offset_top = 20
+	begin.offset_right = -16
+	begin.offset_bottom = 64
 	begin.pressed.connect(_begin)
 	_style_button(begin)
 	title_root.add_child(begin)
-
-
-func _controls_label() -> Label:
-	var label := Label.new()
-	label.text = "WASD move    Shift sprint    Space dodge\nMouse aim    LMB quick    RMB heavy\nWheel or 1 2 3 weapons    E interact\nF inventory    Q item    R switch item\nT talisman    G drop    Esc pause"
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 14)
-	label.add_theme_color_override("font_color", Color(0.78, 0.74, 0.66))
-	return label
+	var controls := Button.new()
+	controls.text = "Controls"
+	controls.set_anchors_preset(Control.PRESET_CENTER)
+	controls.offset_left = 16
+	controls.offset_top = 20
+	controls.offset_right = 200
+	controls.offset_bottom = 64
+	controls.pressed.connect(_open_controls)
+	_style_button(controls)
+	title_root.add_child(controls)
 
 
 func _center_title(parent: Control, text: String, size: int, y: float) -> Label:
@@ -511,6 +505,114 @@ func _center_title(parent: Control, text: String, size: int, y: float) -> Label:
 	label.add_theme_color_override("font_color", Color(0.94, 0.88, 0.74))
 	parent.add_child(label)
 	return label
+
+
+func _menu_button(parent: Control, text: String, at: Vector2, callback: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.position = at
+	button.custom_minimum_size = Vector2(180, 36)
+	button.pressed.connect(callback)
+	_style_button(button)
+	parent.add_child(button)
+	return button
+
+
+func _build_controls() -> void:
+	controls_root = Panel.new()
+	controls_root.set_anchors_preset(Control.PRESET_CENTER)
+	controls_root.offset_left = -370
+	controls_root.offset_top = -250
+	controls_root.offset_right = 370
+	controls_root.offset_bottom = 250
+	controls_root.visible = false
+	controls_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	controls_root.add_theme_stylebox_override("panel", _box(Color(0.035, 0.028, 0.04, 0.98), Color(0.75, 0.6, 0.32), 1))
+	add_child(controls_root)
+	var title := Label.new()
+	title.text = "CONTROLS"
+	title.position = Vector2(0, 18)
+	title.size = Vector2(740, 32)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", Color(0.93, 0.82, 0.55))
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	controls_root.add_child(title)
+	var rule := ColorRect.new()
+	rule.position = Vector2(180, 54)
+	rule.size = Vector2(380, 1)
+	rule.color = Color(0.62, 0.5, 0.28, 0.9)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	controls_root.add_child(rule)
+	var quote := Label.new()
+	quote.text = "Learn the crypt. Then put the page down."
+	quote.position = Vector2(0, 62)
+	quote.size = Vector2(740, 22)
+	quote.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	quote.add_theme_font_size_override("font_size", 12)
+	quote.add_theme_color_override("font_color", Color(0.62, 0.56, 0.48))
+	quote.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	controls_root.add_child(quote)
+	_control_head(Vector2(36, 96), "Move")
+	_control_head(Vector2(268, 96), "Fight")
+	_control_head(Vector2(500, 96), "Gear")
+	_chip(Vector2(36, 128), "WASD", "Move")
+	_chip(Vector2(36, 168), "Shift", "Sprint")
+	_chip(Vector2(36, 208), "Space", "Dodge")
+	_chip(Vector2(268, 128), "LMB", "Attack")
+	_chip(Vector2(268, 168), "C", "Heavy")
+	_chip(Vector2(268, 208), "Wheel", "Swap weapon")
+	_chip(Vector2(268, 248), "1 2 3", "Weapon slot")
+	_chip(Vector2(268, 328), "Esc", "Pause")
+	_chip(Vector2(500, 128), "RMB", "Use item")
+	_chip(Vector2(500, 168), "R", "Switch item")
+	_chip(Vector2(500, 208), "F", "Inventory")
+	_chip(Vector2(500, 248), "T", "Talisman")
+	_chip(Vector2(500, 288), "G", "Drop")
+	_chip(Vector2(500, 328), "E", "Interact")
+	var back := Button.new()
+	back.text = "Back"
+	back.position = Vector2(280, 400)
+	back.custom_minimum_size = Vector2(180, 36)
+	back.pressed.connect(_close_controls)
+	_style_button(back)
+	controls_root.add_child(back)
+
+
+func _control_head(at: Vector2, text: String) -> void:
+	var label := Label.new()
+	label.text = text.to_upper()
+	label.position = at
+	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_color_override("font_color", Color(0.78, 0.64, 0.38))
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	controls_root.add_child(label)
+
+
+func _chip(at: Vector2, key: String, desc: String) -> void:
+	var chip := Panel.new()
+	chip.position = at
+	chip.size = Vector2(64, 26)
+	chip.custom_minimum_size = Vector2(64, 26)
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_theme_stylebox_override("panel", _box(Color(0.12, 0.09, 0.07), Color(0.78, 0.64, 0.36), 1))
+	controls_root.add_child(chip)
+	var k := Label.new()
+	k.text = key
+	k.position = Vector2(0, 2)
+	k.size = Vector2(64, 22)
+	k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	k.add_theme_font_size_override("font_size", 12)
+	k.add_theme_color_override("font_color", Color(0.96, 0.9, 0.74))
+	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_child(k)
+	var d := Label.new()
+	d.text = desc
+	d.position = at + Vector2(72, 3)
+	d.add_theme_font_size_override("font_size", 14)
+	d.add_theme_color_override("font_color", Color(0.82, 0.78, 0.7))
+	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	controls_root.add_child(d)
 
 
 func _build_inventory() -> void:
@@ -536,7 +638,7 @@ func _build_inventory() -> void:
 	hint.add_theme_color_override("font_color", Color(0.7, 0.66, 0.58))
 	inventory_root.add_child(hint)
 	for i in 3:
-		var y := 56 + i * 128
+		var y := 44 + i * 158
 		var panel := Panel.new()
 		panel.position = Vector2(24, y)
 		panel.size = Vector2(72, 72)
@@ -554,32 +656,81 @@ func _build_inventory() -> void:
 		panel.add_child(icon)
 		var name := Label.new()
 		name.position = Vector2(108, y)
-		name.size = Vector2(360, 22)
+		name.size = Vector2(210, 22)
 		name.add_theme_font_size_override("font_size", 15)
 		name.add_theme_color_override("font_color", Color(0.92, 0.88, 0.8))
 		inventory_root.add_child(name)
+		var magic := Label.new()
+		magic.text = "MAGIC"
+		magic.position = Vector2(320, y + 2)
+		magic.visible = false
+		magic.add_theme_font_size_override("font_size", 11)
+		magic.add_theme_color_override("font_color", Color(0.75, 0.6, 1.0))
+		magic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inventory_root.add_child(magic)
 		var pip_rows: Array = []
 		for s in 4:
 			var lab := Label.new()
 			lab.text = STAT_NAMES[s]
-			lab.position = Vector2(108, y + 24 + s * 16)
+			lab.position = Vector2(108, y + 24 + s * 15)
 			lab.add_theme_font_size_override("font_size", 11)
 			lab.add_theme_color_override("font_color", Color(0.62, 0.58, 0.52))
 			inventory_root.add_child(lab)
 			var row: Array = []
 			for p in 10:
 				var pip := ColorRect.new()
-				pip.position = Vector2(188 + p * 14, y + 28 + s * 16)
+				pip.position = Vector2(188 + p * 14, y + 27 + s * 15)
 				pip.size = Vector2(10, 8)
 				pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				pip.color = Color(0.16, 0.14, 0.14)
 				inventory_root.add_child(pip)
 				row.append(pip)
 			pip_rows.append(row)
+		var cost_y := y + 24 + 4 * 15
+		var cost_lab := Label.new()
+		cost_lab.text = "Cost"
+		cost_lab.position = Vector2(108, cost_y)
+		cost_lab.visible = false
+		cost_lab.add_theme_font_size_override("font_size", 11)
+		cost_lab.add_theme_color_override("font_color", Color(0.55, 0.7, 0.95))
+		inventory_root.add_child(cost_lab)
+		var cost_row: Array = []
+		for p in 10:
+			var pip := ColorRect.new()
+			pip.position = Vector2(188 + p * 14, cost_y + 3)
+			pip.size = Vector2(10, 8)
+			pip.visible = false
+			pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pip.color = Color(0.16, 0.14, 0.18)
+			inventory_root.add_child(pip)
+			cost_row.append(pip)
+		var pierce_y := cost_y + 15
+		var pierce_lab := Label.new()
+		pierce_lab.text = "Pierce"
+		pierce_lab.position = Vector2(108, pierce_y)
+		pierce_lab.visible = false
+		pierce_lab.add_theme_font_size_override("font_size", 11)
+		pierce_lab.add_theme_color_override("font_color", Color(0.78, 0.62, 0.95))
+		inventory_root.add_child(pierce_lab)
+		var pierce_row: Array = []
+		for p in 4:
+			var pip := ColorRect.new()
+			pip.position = Vector2(188 + p * 16, pierce_y + 3)
+			pip.size = Vector2(12, 8)
+			pip.visible = false
+			pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pip.color = Color(0.16, 0.14, 0.18)
+			inventory_root.add_child(pip)
+			pierce_row.append(pip)
 		inv_weapon_panels.append(panel)
 		inv_weapon_icons.append(icon)
 		inv_weapon_names.append(name)
 		inv_pips.append(pip_rows)
+		inv_magic.append(magic)
+		inv_cost_labels.append(cost_lab)
+		inv_cost_pips.append(cost_row)
+		inv_pierce_labels.append(pierce_lab)
+		inv_pierce_pips.append(pierce_row)
 	var active_l := Label.new()
 	active_l.text = "Talisman"
 	active_l.position = Vector2(620, 56)
@@ -723,6 +874,8 @@ func _input(event: InputEvent) -> void:
 			_set_mode("pause")
 		elif mode == "pause":
 			_set_mode("play")
+		elif mode == "controls":
+			_set_mode(return_mode)
 		get_viewport().set_input_as_handled()
 
 
@@ -752,20 +905,76 @@ func _tali_real(ui_index: int) -> int:
 
 
 func _set_mode(next: String) -> void:
+	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root]
+	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls"]
 	mode = next
-	if title_root:
-		title_root.visible = next == "title"
-	if pause_root:
-		pause_root.visible = next == "pause"
-	if death_root:
-		death_root.visible = next == "dead"
-	if chest_root:
-		chest_root.visible = next == "chest"
-	if inventory_root:
-		inventory_root.visible = next == "inventory"
+	for i in panels.size():
+		var node: Control = panels[i]
+		if node == null:
+			continue
+		_animate_panel(node, names[i] == next)
 	if next != "inventory":
 		drag_kind = ""
 	get_tree().paused = next != "play"
+
+
+func _animate_panel(node: Control, opening: bool) -> void:
+	if node.has_meta("pop"):
+		var old: Tween = node.get_meta("pop")
+		if old != null and is_instance_valid(old):
+			old.kill()
+	var fullscreen: bool = node == title_root or node == death_root
+	if opening:
+		node.visible = true
+		node.modulate = Color(1, 1, 1, 0)
+		if not fullscreen:
+			_set_pivot(node)
+			node.scale = Vector2(0.94, 0.94)
+		var tw := create_tween()
+		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		tw.set_parallel(true)
+		tw.tween_property(node, "modulate:a", 1.0, 0.18)
+		if not fullscreen:
+			tw.tween_property(node, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		node.set_meta("pop", tw)
+		return
+	if not node.visible:
+		node.scale = Vector2.ONE
+		node.modulate = Color.WHITE
+		return
+	if not fullscreen:
+		_set_pivot(node)
+	var close := create_tween()
+	close.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	close.set_parallel(true)
+	close.tween_property(node, "modulate:a", 0.0, 0.14)
+	if not fullscreen:
+		close.tween_property(node, "scale", Vector2(0.96, 0.96), 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	close.chain().tween_callback(_hide_panel.bind(node))
+	node.set_meta("pop", close)
+
+
+func _hide_panel(node: Control) -> void:
+	node.visible = false
+	node.scale = Vector2.ONE
+	node.modulate = Color.WHITE
+
+
+func _set_pivot(node: Control) -> void:
+	var sz := node.size
+	if sz.x < 2.0:
+		sz = Vector2(absf(node.offset_right - node.offset_left), absf(node.offset_bottom - node.offset_top))
+	node.pivot_offset = sz * 0.5
+
+
+func _open_controls() -> void:
+	if mode != "controls":
+		return_mode = mode
+	_set_mode("controls")
+
+
+func _close_controls() -> void:
+	_set_mode(return_mode)
 
 
 func _on_health(current: float, maximum: float) -> void:
@@ -823,11 +1032,32 @@ func _refresh_inventory() -> void:
 			iname.add_theme_color_override("font_color", ItemDB.rarity_color(str(w.get("rarity", "common"))))
 			var stats: Dictionary = ItemDB.weapon_stats(w)
 			for s in 4:
-				var score := int(round(float(stats.get(STATS[s], 0.0))))
+				var score: int = int(round(float(stats.get(STATS[s], 0.0))))
 				var row: Array = inv_pips[i][s]
 				for p in 10:
 					var pip: ColorRect = row[p]
 					pip.color = Color(0.78, 0.62, 0.32) if p < score else Color(0.16, 0.14, 0.15)
+			var magic_l: Label = inv_magic[i]
+			magic_l.visible = ItemDB.is_magic(w)
+			var show_cost: bool = float(w.get("spirit", 0.0)) > 0.0
+			var cost_l: Label = inv_cost_labels[i]
+			cost_l.visible = show_cost
+			var cost_score: int = int(round(float(stats.get("cost", 0.0))))
+			var cost_row: Array = inv_cost_pips[i]
+			for p in 10:
+				var cp: ColorRect = cost_row[p]
+				cp.visible = show_cost
+				cp.color = Color(0.45, 0.72, 1.0) if p < cost_score else Color(0.14, 0.16, 0.22)
+			var show_pierce: bool = str(w.get("attack", "")) == "magic"
+			var pierce_n: int = int(w.get("pierce", 1))
+			var pierce_l: Label = inv_pierce_labels[i]
+			pierce_l.visible = show_pierce
+			pierce_l.text = "Pierce %d" % pierce_n
+			var pierce_row: Array = inv_pierce_pips[i]
+			for p in 4:
+				var pp: ColorRect = pierce_row[p]
+				pp.visible = show_pierce and p < pierce_n
+				pp.color = Color(0.74, 0.52, 1.0)
 		else:
 			iname.text = "Empty"
 			iname.add_theme_color_override("font_color", Color(0.55, 0.52, 0.48))
@@ -836,6 +1066,20 @@ func _refresh_inventory() -> void:
 				for p in 10:
 					var pip: ColorRect = row[p]
 					pip.color = Color(0.16, 0.14, 0.15)
+			var magic_l: Label = inv_magic[i]
+			magic_l.visible = false
+			var cost_l: Label = inv_cost_labels[i]
+			cost_l.visible = false
+			var pierce_l: Label = inv_pierce_labels[i]
+			pierce_l.visible = false
+			var cost_row: Array = inv_cost_pips[i]
+			for p in 10:
+				var cp: ColorRect = cost_row[p]
+				cp.visible = false
+			var pierce_row: Array = inv_pierce_pips[i]
+			for p in 4:
+				var pp: ColorRect = pierce_row[p]
+				pp.visible = false
 	_paint_talisman(0, true)
 	_paint_talisman(1, false)
 	var item_id := player.selected_item
@@ -844,7 +1088,7 @@ func _refresh_inventory() -> void:
 	var ipath := ItemDB.icon_path(icon_key)
 	consumable_icon.texture = load(ipath) if ResourceLoader.exists(ipath) else null
 	var pretty := "Stim" if item_id == "stimpack" else "Vial"
-	consumable_label.text = "Q  %s  x%d" % [pretty, count]
+	consumable_label.text = "RMB  %s  x%d" % [pretty, count]
 	if stim_label:
 		stim_label.text = "x%d" % int(player.consumables.get("stimpack", 0))
 	if vial_label:
@@ -860,9 +1104,18 @@ func _paint_weapon(panel: Panel, icon: TextureRect, w, selected: bool, base_w: i
 	var rarity := "common"
 	if w != null:
 		rarity = str(w.get("rarity", "common"))
-		var path := ItemDB.icon_path(str(w.get("icon", "sword")))
-		icon.texture = load(path) if ResourceLoader.exists(path) else null
-		icon.modulate = ItemDB.rarity_color(rarity)
+		var key := str(w.get("icon", "sword"))
+		var path := ItemDB.icon_path(key)
+		if ResourceLoader.exists(path):
+			icon.texture = load(path)
+		else:
+			icon.texture = Art._weapon_mark(key)
+		var tint := ItemDB.rarity_color(rarity)
+		if str(w.get("style", "")) == "blaze":
+			tint = tint.lerp(Color(1.0, 0.42, 0.12), 0.45)
+		elif ItemDB.is_magic(w):
+			tint = tint.lerp(Color(0.62, 0.48, 1.0), 0.35)
+		icon.modulate = tint
 	else:
 		icon.texture = null
 	var border := ItemDB.rarity_color(rarity) if w != null else Color(0.28, 0.26, 0.24)
@@ -883,12 +1136,11 @@ func _paint_talisman(ui_index: int, active: bool) -> void:
 	var border := Color(0.28, 0.26, 0.24)
 	if item != null:
 		border = ItemDB.rarity_color(str(item.get("rarity", "common")))
-		var path := ItemDB.icon_path("talisman")
-		var tex: Texture2D = load(path) if ResourceLoader.exists(path) else null
+		var tex := Art.talisman_texture(str(item.get("effect", "damage")), border)
 		hud_icon.texture = tex
 		inv_icon.texture = tex
-		hud_icon.modulate = border
-		inv_icon.modulate = border
+		hud_icon.modulate = Color.WHITE
+		inv_icon.modulate = Color.WHITE
 		inv_tali_names[ui_index].text = str(item.get("name", "Talisman"))
 	else:
 		hud_icon.texture = null

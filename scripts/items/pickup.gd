@@ -35,9 +35,16 @@ func _ready() -> void:
 
 
 func _refresh_visual() -> void:
+	var tint := ItemDB.rarity_color(str(data.get("rarity", "common")))
+	if kind == "talisman":
+		sprite.texture = Art.talisman_texture(str(data.get("effect", "damage")), tint)
+		sprite.centered = true
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sprite.scale = Vector2.ONE * (40.0 / 48.0)
+		sprite.modulate = Color.WHITE
+		return
 	var key := str(data.get("icon", "sword"))
-	Art.apply(sprite, ItemDB.icon_path(key), 40.0, ItemDB.rarity_color(str(data.get("rarity", "common"))), true)
-	sprite.modulate = ItemDB.rarity_color(str(data.get("rarity", "common")))
+	Art.apply_weapon(sprite, key, 40.0, tint)
 
 
 func _process(delta: float) -> void:
