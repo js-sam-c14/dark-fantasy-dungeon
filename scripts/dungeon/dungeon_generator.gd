@@ -196,7 +196,7 @@ func _build() -> void:
 		for dir in DIRS.keys():
 			var nb: Vector2i = c + DIRS[dir]
 			if (links[c] as Array).has(nb):
-				var narrow := types[c] == "secret" or str(types.get(nb, "")) == "secret"
+				var narrow: bool = str(types.get(c, "")) == "secret" or str(types.get(nb, "")) == "secret"
 				room.doors[dir] = 64.0 if narrow else 128.0
 		rooms_root.add_child(room)
 		room.position = Vector2(c.x * ROOM_W, c.y * ROOM_H)
