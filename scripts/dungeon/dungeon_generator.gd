@@ -23,6 +23,7 @@ var stairs_node: Stairway
 var room_by: Dictionary = {}
 var links: Dictionary = {}
 var in_lobby := false
+var traveling := false
 
 
 func setup(p: Player, h: GameHUD) -> void:
@@ -410,22 +411,69 @@ func _on_boss_died() -> void:
 	boss_node = null
 	if hud:
 		hud.reveal_boss(false)
-	call_deferred("enter_lobby")
+	travel_to_lobby()
+
+
+func travel_to_lobby() -> void:
+	if traveling:
+		return
+	traveling = true
+	if player and player.has_method("begin_travel"):
+		player.begin_travel()
+	if player:
+		Sfx.world("descend", player.global_position, -4.0, 0.68)
+	if hud and hud.has_method("fade_through"):
+		hud.fade_through(0.72, 0.98, _arrive_lobby, _opened_hearth)
+	else:
+		_arrive_lobby()
+		_opened_hearth()
+
+
+func _opened_hearth() -> void:
+	if hud:
+		hud.toast("The hearth is open")
+	_finish_travel()
+
+
+func _finish_travel() -> void:
+	traveling = false
+	if player and player.has_method("end_travel"):
+		player.end_travel()
 
 
 func enter_lobby() -> void:
+	_arrive_lobby()
+
+
+func _arrive_lobby() -> void:
 	in_lobby = true
 	Sfx.set_tension(false)
 	_wipe()
-	if ambient:
-		ambient.color = Color(0.85, 0.78, 0.68)
+	_apply_mood()
 	_build_lobby()
 	if hud:
 		hud.reveal_boss(false)
-		hud.toast("The hearth is open")
+	if player:
+		Sfx.world("level", player.global_position, -6.0, 0.82)
+		Sfx.world("unlock", player.global_position, -8.0, 0.74)
 
 
 func leave_lobby() -> void:
+	if traveling:
+		return
+	traveling = true
+	if player and player.has_method("begin_travel"):
+		player.begin_travel()
+	if player:
+		Sfx.world("descend", player.global_position, -5.0, 0.9)
+	if hud and hud.has_method("fade_through"):
+		hud.fade_through(0.5, 0.72, _depart_lobby, _finish_travel)
+	else:
+		_depart_lobby()
+		_finish_travel()
+
+
+func _depart_lobby() -> void:
 	in_lobby = false
 	var next: int = depth + 1
 	generate(next)
@@ -437,27 +485,63 @@ func _build_lobby() -> void:
 	room.size = Vector2(840, 560)
 	room.cell = Vector2i.ZERO
 	room.tint = Color(1, 0.97, 0.9)
+	_crypt_skirt(room.size)
 	rooms_root.add_child(room)
 	room.position = Vector2.ZERO
 	room.build()
 	room_by[Vector2i.ZERO] = room
-	player.global_position = room.global_position + Vector2(400, 360)
+	player.global_position = room.global_position + Vector2(400, 400)
 	player.snap_camera()
 	var keeper := Shopkeeper.new()
 	keeper.setup(hud)
 	actors.add_child(keeper)
-	keeper.global_position = room.global_position + Vector2(650, 168)
+	keeper.global_position = room.global_position + Vector2(640, 188)
 	var door := HearthDoor.new()
 	door.setup(self)
 	actors.add_child(door)
-	door.global_position = room.global_position + Vector2(420, 512)
-	var spots: Array[Vector2] = [Vector2(230, 168), Vector2(280, 300), Vector2(190, 450)]
+	door.global_position = room.global_position + Vector2(420, 534)
+	var spots: Array[Vector2] = [Vector2(250, 160), Vector2(470, 400), Vector2(200, 300)]
 	var colors: Array[Color] = [Color(0.78, 0.84, 0.96), Color(0.96, 0.82, 0.68), Color(0.74, 0.9, 0.74)]
 	for i in 3:
 		var guest := HearthGuest.new()
 		guest.setup(colors[i], room.global_position + spots[i])
 		actors.add_child(guest)
 		guest.global_position = room.global_position + spots[i]
+
+
+func _crypt_skirt(room_size: Vector2) -> void:
+	var skirt := Node2D.new()
+	skirt.name = "CryptOutside"
+	skirt.z_index = -8
+	rooms_root.add_child(skirt)
+	var pad := 700.0
+	var origin := Vector2(-pad, -pad)
+	var wide := room_size.x + pad * 2.0
+	var tall := room_size.y + pad * 2.0
+	var base := ColorRect.new()
+	base.position = origin
+	base.size = Vector2(wide, tall)
+	base.color = Color(0.045, 0.04, 0.05)
+	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skirt.add_child(base)
+	var step := 96.0
+	var y := origin.y
+	var row := 0
+	while y < origin.y + tall - 1.0:
+		var x := origin.x
+		var col := 0
+		while x < origin.x + wide - 1.0:
+			if (row + col) % 2 == 0:
+				var tile := ColorRect.new()
+				tile.position = Vector2(x + 3.0, y + 3.0)
+				tile.size = Vector2(step - 6.0, step - 6.0)
+				tile.color = Color(0.07, 0.064, 0.078)
+				tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				skirt.add_child(tile)
+			x += step
+			col += 1
+		y += step
+		row += 1
 
 
 func _on_minion_died() -> void:

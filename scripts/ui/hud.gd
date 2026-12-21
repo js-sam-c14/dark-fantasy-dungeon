@@ -70,6 +70,15 @@ var drag_index := -1
 var mode := "play"
 var return_mode := "play"
 var controls_root: Control
+var veil: ColorRect
+var veil_mat: ShaderMaterial
+var iris := 0.0
+var iris_phase := ""
+var iris_t := 0.0
+var iris_out := 0.7
+var iris_in := 0.9
+var iris_mid: Callable = Callable()
+var iris_done: Callable = Callable()
 var shop_root: Panel
 var shop_gems: Label
 var shop_weapon_buttons: Array = []
@@ -171,6 +180,7 @@ func _build() -> void:
 	_build_controls()
 	_build_inventory()
 	_build_shop()
+	_build_veil()
 
 
 func _soul(fill: Color, hi: Color, pos: Vector2, sz: Vector2) -> SoulBar:
@@ -964,6 +974,7 @@ func _item_card(pos: Vector2, title: String, hint: String) -> Panel:
 
 
 func _process(delta: float) -> void:
+	_advance_iris(delta)
 	hp_shown = lerpf(hp_shown, hp_target, 1.0 - exp(-8.0 * delta))
 	sp_shown = lerpf(sp_shown, sp_target, 1.0 - exp(-8.0 * delta))
 	st_shown = lerpf(st_shown, st_target, 1.0 - exp(-8.0 * delta))
@@ -1501,6 +1512,76 @@ func _pick_reward(index: int) -> void:
 	pending_chest = null
 	if mode == "chest":
 		_set_mode("play")
+
+
+func _build_veil() -> void:
+	veil = ColorRect.new()
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	veil.color = Color(0.012, 0.008, 0.012, 0.0)
+	veil.z_index = 40
+	if ResourceLoader.exists("res://assets/shaders/iris.gdshader"):
+		veil_mat = ShaderMaterial.new()
+		veil_mat.shader = load("res://assets/shaders/iris.gdshader")
+		veil_mat.set_shader_parameter("progress", 0.0)
+		veil.material = veil_mat
+	add_child(veil)
+
+
+func fade_through(out_s: float, in_s: float, mid: Callable, done: Callable = Callable()) -> void:
+	iris_out = maxf(0.05, out_s)
+	iris_in = maxf(0.05, in_s)
+	iris_mid = mid
+	iris_done = done
+	iris_t = 0.0
+	iris_phase = "out"
+	if veil:
+		veil.mouse_filter = Control.MOUSE_FILTER_STOP
+	_set_iris(0.0)
+
+
+func _advance_iris(delta: float) -> void:
+	if iris_phase == "":
+		return
+	iris_t += delta
+	if iris_phase == "out":
+		var u: float = clampf(iris_t / iris_out, 0.0, 1.0)
+		var eased: float = u * u * u
+		_set_iris(eased * 1.25)
+		if u >= 1.0:
+			iris_phase = "hold"
+			iris_t = 0.0
+			if iris_mid.is_valid():
+				iris_mid.call()
+	elif iris_phase == "hold":
+		_set_iris(1.25)
+		if iris_t >= 0.18:
+			iris_phase = "in"
+			iris_t = 0.0
+	elif iris_phase == "in":
+		var u2: float = clampf(iris_t / iris_in, 0.0, 1.0)
+		var eased2: float = 1.0 - (1.0 - u2) * (1.0 - u2)
+		_set_iris((1.0 - eased2) * 1.25)
+		if u2 >= 1.0:
+			iris_phase = ""
+			_set_iris(0.0)
+			_fade_done(iris_done)
+
+
+func _set_iris(value: float) -> void:
+	iris = value
+	if veil_mat:
+		veil_mat.set_shader_parameter("progress", value)
+	elif veil:
+		var c := Color(0.012, 0.008, 0.012, clampf(value / 1.25, 0.0, 1.0))
+		veil.color = c
+
+
+func _fade_done(done: Callable) -> void:
+	if veil:
+		veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if done.is_valid():
+		done.call()
 
 
 func _build_shop() -> void:

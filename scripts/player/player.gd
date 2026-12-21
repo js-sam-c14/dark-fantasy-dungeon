@@ -66,6 +66,7 @@ var aim_light: PointLight2D
 var step_t := 0.0
 var shown_aim := Vector2.DOWN
 var held_len := 22.0
+var traveling := false
 
 
 func _ready() -> void:
@@ -966,6 +967,19 @@ func _shake(delta: float) -> void:
 		shake = move_toward(shake, 0.0, delta * 28.0)
 	else:
 		camera.offset = Vector2.ZERO
+
+
+func begin_travel() -> void:
+	traveling = true
+	velocity = Vector2.ZERO
+	set_physics_process(false)
+
+
+func end_travel() -> void:
+	traveling = false
+	velocity = Vector2.ZERO
+	if not dead:
+		set_physics_process(true)
 
 
 func snap_camera() -> void:
