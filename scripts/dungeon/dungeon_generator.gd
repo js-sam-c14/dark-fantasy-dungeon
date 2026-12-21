@@ -22,6 +22,7 @@ var boss_node: Enemy
 var stairs_node: Stairway
 var room_by: Dictionary = {}
 var links: Dictionary = {}
+var in_lobby := false
 
 
 func setup(p: Player, h: GameHUD) -> void:
@@ -44,6 +45,7 @@ func setup(p: Player, h: GameHUD) -> void:
 
 
 func generate(which: int) -> void:
+	in_lobby = false
 	if rooms_root != null and rooms_root.get_child_count() > 0:
 		_wipe()
 	depth = which
@@ -55,7 +57,7 @@ func descend() -> void:
 
 
 func is_boss_floor() -> bool:
-	return depth > 0 and depth % 8 == 0
+	return depth > 0 and depth % 5 == 0
 
 
 func _wipe() -> void:
@@ -188,9 +190,9 @@ func _build() -> void:
 			rest.append(c)
 	if not rest.is_empty():
 		var special: Vector2i = rest[0] as Vector2i
-		if depth % 3 == 0:
+		if depth > 1 and depth % 2 == 0:
 			types[special] = "treasure"
-		elif depth >= 4 and depth % 2 == 0:
+		elif depth >= 5 and depth % 2 == 1:
 			types[special] = "elite"
 	for c in cells:
 		var room := Room.new()
@@ -405,12 +407,57 @@ func _chest(room: Room, luck: int) -> TreasureChest:
 
 
 func _on_boss_died() -> void:
-	if stairs_node and is_instance_valid(stairs_node):
-		stairs_node.unlock()
-	if hud:
-		hud.toast("The stairway opens")
-		hud.reveal_boss(false)
 	boss_node = null
+	if hud:
+		hud.reveal_boss(false)
+	call_deferred("enter_lobby")
+
+
+func enter_lobby() -> void:
+	in_lobby = true
+	Sfx.set_tension(false)
+	_wipe()
+	if ambient:
+		ambient.color = Color(0.85, 0.78, 0.68)
+	_build_lobby()
+	if hud:
+		hud.reveal_boss(false)
+		hud.toast("The hearth is open")
+
+
+func leave_lobby() -> void:
+	in_lobby = false
+	var next: int = depth + 1
+	generate(next)
+
+
+func _build_lobby() -> void:
+	var room := Room.new()
+	room.room_type = "lobby"
+	room.size = Vector2(840, 560)
+	room.cell = Vector2i.ZERO
+	room.tint = Color(1, 0.97, 0.9)
+	rooms_root.add_child(room)
+	room.position = Vector2.ZERO
+	room.build()
+	room_by[Vector2i.ZERO] = room
+	player.global_position = room.global_position + Vector2(400, 360)
+	player.snap_camera()
+	var keeper := Shopkeeper.new()
+	keeper.setup(hud)
+	actors.add_child(keeper)
+	keeper.global_position = room.global_position + Vector2(650, 168)
+	var door := HearthDoor.new()
+	door.setup(self)
+	actors.add_child(door)
+	door.global_position = room.global_position + Vector2(420, 512)
+	var spots: Array[Vector2] = [Vector2(230, 168), Vector2(280, 300), Vector2(190, 450)]
+	var colors: Array[Color] = [Color(0.78, 0.84, 0.96), Color(0.96, 0.82, 0.68), Color(0.74, 0.9, 0.74)]
+	for i in 3:
+		var guest := HearthGuest.new()
+		guest.setup(colors[i], room.global_position + spots[i])
+		actors.add_child(guest)
+		guest.global_position = room.global_position + spots[i]
 
 
 func _on_minion_died() -> void:

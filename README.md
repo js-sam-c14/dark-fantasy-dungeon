@@ -14,9 +14,11 @@ Open the Controls menu from the title, pause, or death screen.
 
 ## Run
 
-Each level is a small 2x2 set of rooms with a mood: dark, cursed, or rich. A gold sigil marks where you arrive. Clear the enemies and the stairs unlock. A different boss waits on every 8th level. Deeper levels field fewer, harder shapes instead of crowds. Death ends the run and reloads level 1. Quit is on the title, pause, and death menus.
+Each level is a small 2x2 set of rooms with a mood: dark, cursed, or rich. A gold sigil marks where you arrive. Clear the enemies and the stairs unlock. A different boss waits on every 5th level. When the warden falls you are taken to a bright hearth: guests, a fire, and a merchant. Deeper levels field fewer, harder shapes instead of crowds. Death ends the run and reloads level 1, diamonds included. Quit is on the title, pause, and death menus.
 
-Chests are uncommon. The first level has one. Later, a treasure room shows up every third level. Helms and chestplates from those chests resist melee hits or magic shots, not both at once, and not arrows.
+Chests are uncommon, but a little less so. The first level has one. Later, even levels keep a treasure room, and from level 5 the odd levels keep an elite room instead. Helms and chestplates from those chests resist melee hits or magic shots, not both at once, and not arrows.
+
+Killing an enemy drops diamonds as well as spirit. At the hearth stall, press E and spend them. Each weapon starts at level 1 and can be raised to level 3, which raises its damage. The merchant also sells extra maximum health and extra maximum spirit. Those bonuses last for the run.
 
 The crypt has its own sound: a cave bed, a quiet melody under it, dripping stone, footsteps, and a voice for every swing. Low health adds a heartbeat.
 

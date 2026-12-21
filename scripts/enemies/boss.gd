@@ -21,7 +21,7 @@ func _init() -> void:
 func _load_stats() -> void:
 	is_boss = true
 	is_ranged = false
-	var rank := maxi(1, int(floor_index / 8.0))
+	var rank := maxi(1, int(floor_index / 5.0))
 	boss_kind = (rank - 1) % 3
 	var hp_m := 1.0 + float(rank - 1) * 0.42
 	var dmg_m := 1.0 + float(rank - 1) * 0.2

@@ -577,6 +577,12 @@ func _die() -> void:
 	var p = _player()
 	if p and p.has_method("add_spirit_from_kill"):
 		p.add_spirit_from_kill(spirit_drop)
+	if p and p.has_method("add_diamonds"):
+		var gems: int = maxi(1, int(round(spirit_drop / 4.0)))
+		if is_boss:
+			gems = 12
+		p.add_diamonds(gems)
+		Vfx.number(get_tree().current_scene, global_position + Vector2(16, -10), float(gems), Color(0.75, 0.92, 1.0))
 	if not is_boss and randf() < 0.16 and get_parent():
 		var cid := "stimpack" if randf() < 0.62 else "spirit_vial"
 		WorldPickup.spawn(get_parent(), global_position + Vector2(randf_range(-8, 8), 6), "consumable", ItemDB.consumable(cid, 1))

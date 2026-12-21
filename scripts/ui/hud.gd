@@ -60,6 +60,7 @@ var stim_panel: Panel
 var vial_panel: Panel
 var stim_label: Label
 var vial_label: Label
+var gem_label: Label
 var armor_panels: Array = []
 var armor_icons: Array = []
 var armor_labels: Array = []
@@ -69,6 +70,11 @@ var drag_index := -1
 var mode := "play"
 var return_mode := "play"
 var controls_root: Control
+var shop_root: Panel
+var shop_gems: Label
+var shop_weapon_buttons: Array = []
+var shop_hp_button: Button
+var shop_sp_button: Button
 
 const STATS := ["sweep", "range", "strength", "speed"]
 const STAT_NAMES := ["Sweep", "Range", "Strength", "Speed"]
@@ -90,9 +96,11 @@ func setup(p: Player) -> void:
 		player.died.connect(_on_died)
 		player.hurt.connect(_on_hurt)
 		player.interact_prompt.connect(_on_prompt)
+		player.diamonds_changed.connect(_on_diamonds)
 	_on_health(player.health, player.max_health)
 	_on_spirit(player.spirit, player.max_spirit)
 	_on_stamina(player.stamina, player.max_stamina)
+	_on_diamonds(player.diamonds)
 	_refresh_inventory()
 
 
@@ -122,6 +130,15 @@ func _build() -> void:
 	hp_label = _label(Vector2(250, 14), 11, Color(0.95, 0.86, 0.84))
 	sp_label = _label(Vector2(206, 28), 11, Color(0.8, 0.88, 1.0))
 	st_label = _label(Vector2(170, 41), 11, Color(0.78, 0.95, 0.78))
+	var gem_mark := Polygon2D.new()
+	gem_mark.polygon = PackedVector2Array([
+		Vector2(0, -6), Vector2(5, 0), Vector2(0, 6), Vector2(-5, 0)
+	])
+	gem_mark.color = Color(0.72, 0.9, 1.0)
+	gem_mark.position = Vector2(30, 66)
+	add_child(gem_mark)
+	gem_label = _label(Vector2(40, 56), 13, Color(0.78, 0.92, 1.0))
+	gem_label.text = "0"
 	depth_label = _anchored_label(Control.PRESET_CENTER_TOP, Vector2(-180, 10), Vector2(180, 32), 15)
 	depth_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	depth_label.add_theme_color_override("font_color", Color(0.72, 0.64, 0.5))
@@ -153,6 +170,7 @@ func _build() -> void:
 	_build_title()
 	_build_controls()
 	_build_inventory()
+	_build_shop()
 
 
 func _soul(fill: Color, hi: Color, pos: Vector2, sz: Vector2) -> SoulBar:
@@ -215,8 +233,10 @@ func _style_button(button: Button) -> void:
 	button.add_theme_stylebox_override("normal", _box(Color(0.1, 0.09, 0.12), Color(0.55, 0.44, 0.26), 1))
 	button.add_theme_stylebox_override("hover", _box(Color(0.18, 0.14, 0.16), Color(0.82, 0.68, 0.38), 1))
 	button.add_theme_stylebox_override("pressed", _box(Color(0.08, 0.07, 0.09), Color(0.7, 0.56, 0.3), 1))
+	button.add_theme_stylebox_override("disabled", _box(Color(0.07, 0.06, 0.07), Color(0.28, 0.26, 0.24), 1))
 	button.add_theme_color_override("font_color", Color(0.94, 0.9, 0.82))
 	button.add_theme_color_override("font_hover_color", Color(1, 0.96, 0.88))
+	button.add_theme_color_override("font_disabled_color", Color(0.5, 0.48, 0.46))
 
 
 func _label(pos: Vector2, size: int, color: Color) -> Label:
@@ -540,7 +560,7 @@ func _build_title() -> void:
 	title.add_theme_constant_override("outline_size", 6)
 	title_root.add_child(title)
 	var bio := Label.new()
-	bio.text = "Shapes move in the dark under a dead chapel. Take a weapon, wear a helm and a plate, and spend spirit on magic. Levels grow meaner. Every eighth level, a new warden guards the stair."
+	bio.text = "Shapes move in the dark under a dead chapel. Take a weapon, wear a helm and a plate, and spend spirit on magic. Every fifth level a warden falls, and a bright hearth opens."
 	bio.set_anchors_preset(Control.PRESET_CENTER)
 	bio.offset_left = -280
 	bio.offset_top = -150
@@ -652,7 +672,7 @@ func _build_controls() -> void:
 	_control_head(Vector2(36, 96), "Move")
 	_control_head(Vector2(268, 96), "Fight")
 	_control_head(Vector2(500, 96), "Gear")
-	_chip(Vector2(36, 128), "WASD", "Arrow keys")
+	_chip(Vector2(36, 128), "WASD Arrows", "Move")
 	_chip(Vector2(36, 168), "Shift", "Sprint")
 	_chip(Vector2(36, 208), "Space", "Dodge")
 	_chip(Vector2(268, 128), "LMB", "Attack")
@@ -687,25 +707,28 @@ func _control_head(at: Vector2, text: String) -> void:
 
 
 func _chip(at: Vector2, key: String, desc: String) -> void:
+	var wide := 64.0
+	if key.length() > 6:
+		wide = 132.0
 	var chip := Panel.new()
 	chip.position = at
-	chip.size = Vector2(64, 26)
-	chip.custom_minimum_size = Vector2(64, 26)
+	chip.size = Vector2(wide, 26)
+	chip.custom_minimum_size = Vector2(wide, 26)
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_theme_stylebox_override("panel", _box(Color(0.12, 0.09, 0.07), Color(0.78, 0.64, 0.36), 1))
 	controls_root.add_child(chip)
 	var k := Label.new()
 	k.text = key
 	k.position = Vector2(0, 2)
-	k.size = Vector2(64, 22)
+	k.size = Vector2(wide, 22)
 	k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	k.add_theme_font_size_override("font_size", 12)
+	k.add_theme_font_size_override("font_size", 11 if wide > 64.0 else 12)
 	k.add_theme_color_override("font_color", Color(0.96, 0.9, 0.74))
 	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_child(k)
 	var d := Label.new()
 	d.text = desc
-	d.position = at + Vector2(72, 3)
+	d.position = at + Vector2(wide + 8.0, 3)
 	d.add_theme_font_size_override("font_size", 14)
 	d.add_theme_color_override("font_color", Color(0.82, 0.78, 0.7))
 	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -863,13 +886,13 @@ func _build_inventory() -> void:
 	bn.add_theme_color_override("font_color", Color(0.7, 0.68, 0.64))
 	inventory_root.add_child(bn)
 	inv_tali_names = [an, bn]
-	stim_panel = _item_card(Vector2(620, 270), "Stimpack")
-	vial_panel = _item_card(Vector2(760, 270), "Vial")
+	stim_panel = _item_card(Vector2(620, 270), "Stimpack", "Raises health")
+	vial_panel = _item_card(Vector2(760, 270), "Vial", "Raises spirit")
 	stim_label = stim_panel.get_child(1)
 	vial_label = vial_panel.get_child(1)
 	var armor_head := Label.new()
 	armor_head.text = "Armour"
-	armor_head.position = Vector2(620, 346)
+	armor_head.position = Vector2(620, 364)
 	armor_head.add_theme_font_size_override("font_size", 13)
 	armor_head.add_theme_color_override("font_color", Color(0.86, 0.74, 0.46))
 	armor_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -879,16 +902,16 @@ func _build_inventory() -> void:
 		var px := 620 + i * 130
 		var slot_l := Label.new()
 		slot_l.text = slot_name
-		slot_l.position = Vector2(px, 368)
+		slot_l.position = Vector2(px, 386)
 		slot_l.add_theme_font_size_override("font_size", 11)
 		slot_l.add_theme_color_override("font_color", Color(0.7, 0.66, 0.58))
 		slot_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		inventory_root.add_child(slot_l)
-		var panel := _icon_panel(Vector2(px, 386), Vector2(72, 72))
+		var panel := _icon_panel(Vector2(px, 404), Vector2(72, 72))
 		inventory_root.add_child(panel)
 		var blurb := Label.new()
 		blurb.text = "Empty"
-		blurb.position = Vector2(px, 462)
+		blurb.position = Vector2(px, 480)
 		blurb.size = Vector2(120, 52)
 		blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		blurb.add_theme_font_size_override("font_size", 11)
@@ -907,25 +930,36 @@ func _build_inventory() -> void:
 	_trim(inventory_root)
 
 
-func _item_card(pos: Vector2, title: String) -> Panel:
+func _item_card(pos: Vector2, title: String, hint: String) -> Panel:
 	var panel := Panel.new()
 	panel.position = pos
-	panel.size = Vector2(120, 64)
-	panel.custom_minimum_size = Vector2(120, 64)
+	panel.size = Vector2(128, 76)
+	panel.custom_minimum_size = Vector2(128, 76)
 	inventory_root.add_child(panel)
 	var name := Label.new()
 	name.text = title
-	name.position = Vector2(8, 6)
+	name.position = Vector2(8, 4)
 	name.add_theme_font_size_override("font_size", 12)
 	name.add_theme_color_override("font_color", Color(0.9, 0.86, 0.76))
 	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(name)
 	var count := Label.new()
-	count.position = Vector2(8, 28)
+	count.position = Vector2(8, 22)
 	count.add_theme_font_size_override("font_size", 16)
 	count.add_theme_color_override("font_color", Color(0.95, 0.92, 0.85))
 	count.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(count)
+	var note := Label.new()
+	note.text = hint
+	note.position = Vector2(8, 50)
+	note.size = Vector2(112, 18)
+	note.add_theme_font_size_override("font_size", 11)
+	var note_col := Color(0.62, 0.86, 0.62)
+	if hint.contains("spirit"):
+		note_col = Color(0.62, 0.78, 1.0)
+	note.add_theme_color_override("font_color", note_col)
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(note)
 	return panel
 
 
@@ -974,15 +1008,20 @@ func _input(event: InputEvent) -> void:
 					player.inventory_changed.emit()
 				drag_kind = ""
 			elif kind == "weapon":
-				drag_kind = kind
-				drag_index = index
-				drag_label.text = "Swap"
-				if player:
+				if not _can_drag(kind, index):
+					drag_kind = ""
+				else:
+					drag_kind = kind
+					drag_index = index
+					drag_label.text = "Swap"
 					player.select_weapon(index)
 			elif kind == "talisman":
-				drag_kind = kind
-				drag_index = index
-				drag_label.text = "Swap"
+				if not _can_drag(kind, index):
+					drag_kind = ""
+				else:
+					drag_kind = kind
+					drag_index = index
+					drag_label.text = "Swap"
 		elif drag_kind != "":
 			var hit2 := _ui_hit()
 			var kind2 := str(hit2.get("kind", ""))
@@ -1011,6 +1050,8 @@ func _input(event: InputEvent) -> void:
 			_set_mode("play")
 		elif mode == "controls":
 			_set_mode(return_mode)
+		elif mode == "shop":
+			_set_mode("play")
 		get_viewport().set_input_as_handled()
 
 
@@ -1031,6 +1072,17 @@ func _ui_hit() -> Dictionary:
 	return {"kind": "", "index": -1}
 
 
+func _can_drag(kind: String, index: int) -> bool:
+	if player == null:
+		return false
+	if kind == "weapon":
+		return index >= 0 and index < player.weapons.size() and player.weapons[index] != null
+	if kind == "talisman":
+		var real := _tali_real(index)
+		return real >= 0 and real < player.talismans.size() and player.talismans[real] != null
+	return false
+
+
 func _tali_real(ui_index: int) -> int:
 	if player == null:
 		return ui_index
@@ -1047,8 +1099,8 @@ func _set_mode(next: String) -> void:
 			Sfx.ui("ui")
 		else:
 			Sfx.ui("ui_open")
-	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root]
-	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls"]
+	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root]
+	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop"]
 	mode = next
 	for i in panels.size():
 		var node: Control = panels[i]
@@ -1200,7 +1252,8 @@ func _refresh_inventory() -> void:
 		var iname: Label = inv_weapon_names[i]
 		_paint_weapon(ipanel, iicon, w, selected, 2)
 		if w != null:
-			iname.text = str(w.get("name", "Weapon"))
+			var lv: int = int(w.get("level", 1))
+			iname.text = "%s  Lv %d" % [str(w.get("name", "Weapon")), lv]
 			iname.add_theme_color_override("font_color", ItemDB.rarity_color(str(w.get("rarity", "common"))))
 			var stats: Dictionary = ItemDB.weapon_stats(w)
 			for s in 4:
@@ -1448,6 +1501,147 @@ func _pick_reward(index: int) -> void:
 	pending_chest = null
 	if mode == "chest":
 		_set_mode("play")
+
+
+func _build_shop() -> void:
+	shop_root = Panel.new()
+	shop_root.set_anchors_preset(Control.PRESET_CENTER)
+	shop_root.offset_left = -290
+	shop_root.offset_top = -230
+	shop_root.offset_right = 290
+	shop_root.offset_bottom = 230
+	shop_root.visible = false
+	shop_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	shop_root.add_theme_stylebox_override("panel", _box(Color(0.06, 0.045, 0.035, 0.98), Color(0.82, 0.66, 0.32), 2))
+	add_child(shop_root)
+	var title := Label.new()
+	title.text = "Hearth Merchant"
+	title.position = Vector2(0, 12)
+	title.size = Vector2(580, 28)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", Color(0.95, 0.88, 0.7))
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shop_root.add_child(title)
+	shop_gems = Label.new()
+	shop_gems.position = Vector2(0, 42)
+	shop_gems.size = Vector2(580, 22)
+	shop_gems.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shop_gems.add_theme_font_size_override("font_size", 14)
+	shop_gems.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
+	shop_gems.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shop_root.add_child(shop_gems)
+	for i in 3:
+		var button := Button.new()
+		button.position = Vector2(24, 74 + i * 58)
+		button.custom_minimum_size = Vector2(532, 52)
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.pressed.connect(_buy_upgrade.bind(i))
+		_style_button(button)
+		shop_root.add_child(button)
+		shop_weapon_buttons.append(button)
+	shop_hp_button = Button.new()
+	shop_hp_button.position = Vector2(24, 256)
+	shop_hp_button.custom_minimum_size = Vector2(258, 64)
+	shop_hp_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	shop_hp_button.pressed.connect(_buy_health)
+	_style_button(shop_hp_button)
+	shop_root.add_child(shop_hp_button)
+	shop_sp_button = Button.new()
+	shop_sp_button.position = Vector2(298, 256)
+	shop_sp_button.custom_minimum_size = Vector2(258, 64)
+	shop_sp_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	shop_sp_button.pressed.connect(_buy_spirit)
+	_style_button(shop_sp_button)
+	shop_root.add_child(shop_sp_button)
+	var close := Button.new()
+	close.text = "Close"
+	close.position = Vector2(200, 336)
+	close.custom_minimum_size = Vector2(180, 36)
+	close.pressed.connect(_close_shop)
+	_style_button(close)
+	shop_root.add_child(close)
+	var note := Label.new()
+	note.text = "Weapons start at level 1 and stop at level 3."
+	note.position = Vector2(0, 380)
+	note.size = Vector2(580, 20)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.add_theme_font_size_override("font_size", 12)
+	note.add_theme_color_override("font_color", Color(0.7, 0.64, 0.54))
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shop_root.add_child(note)
+	_trim(shop_root)
+
+
+func open_shop() -> void:
+	if mode != "play" or player == null:
+		return
+	_refresh_shop()
+	_set_mode("shop")
+
+
+func _close_shop() -> void:
+	if mode == "shop":
+		_set_mode("play")
+
+
+func _refresh_shop() -> void:
+	if player == null or shop_gems == null:
+		return
+	shop_gems.text = "Diamonds  %d" % player.diamonds
+	for i in shop_weapon_buttons.size():
+		var button: Button = shop_weapon_buttons[i]
+		var w = player.weapons[i]
+		if w == null:
+			button.visible = false
+			button.disabled = true
+			continue
+		button.visible = true
+		var lv: int = player.weapon_level(w)
+		var weapon_name := str(w.get("name", "Weapon"))
+		if lv >= Player.UPGRADE_CAP:
+			button.text = "%s\nLv %d   maxed" % [weapon_name, lv]
+			button.disabled = true
+		else:
+			var cost: int = player.upgrade_cost(lv)
+			var nxt: int = lv + 1
+			button.text = "%s\nLv %d → %d     %d diamonds" % [weapon_name, lv, nxt, cost]
+			button.disabled = player.diamonds < cost
+	if shop_hp_button:
+		shop_hp_button.text = "Max health +25\n10 diamonds"
+		shop_hp_button.disabled = player.diamonds < 10
+	if shop_sp_button:
+		shop_sp_button.text = "Max spirit +20\n10 diamonds"
+		shop_sp_button.disabled = player.diamonds < 10
+
+
+func _buy_upgrade(slot: int) -> void:
+	if player and player.try_upgrade(slot):
+		Sfx.ui("ui")
+		toast("The weapon deepens")
+	_refresh_shop()
+
+
+func _buy_health() -> void:
+	if player and player.buy_max_health():
+		Sfx.ui("ui")
+		toast("Your blood runs deeper")
+	_refresh_shop()
+
+
+func _buy_spirit() -> void:
+	if player and player.buy_max_spirit():
+		Sfx.ui("ui")
+		toast("Your spirit widens")
+	_refresh_shop()
+
+
+func _on_diamonds(amount: int) -> void:
+	if gem_label:
+		gem_label.text = "%d" % amount
+	if mode == "shop":
+		_refresh_shop()
 
 
 func _begin() -> void:

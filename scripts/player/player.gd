@@ -8,11 +8,13 @@ signal inventory_changed
 signal died
 signal hurt
 signal interact_prompt(text: String)
+signal diamonds_changed(amount: int)
 
 const BASE_HP := 100.0
 const BASE_SPIRIT := 100.0
 const BASE_STAMINA := 100.0
 const BASE_SPEED := 210.0
+const UPGRADE_CAP := 3
 
 var health := BASE_HP
 var max_health := BASE_HP
@@ -25,6 +27,9 @@ var damage_mult := 1.0
 var reduction := 0.0
 var crit_chance := 0.05
 var spirit_on_kill := 8.0
+var diamonds := 0
+var bonus_hp := 0.0
+var bonus_spirit := 0.0
 
 var weapons: Array = [null, null, null]
 var current_weapon_slot := 0
@@ -557,12 +562,13 @@ func receive_reward(reward: Dictionary) -> void:
 
 func _recompute() -> void:
 	var old_max := max_health
+	var old_spirit_max := max_spirit
 	damage_mult = 1.0
 	speed_mult = 1.0
 	reduction = 0.0
 	crit_chance = 0.05
 	spirit_on_kill = 8.0
-	max_health = BASE_HP
+	max_health = BASE_HP + bonus_hp
 	var t = talismans[active_talisman]
 	if t != null:
 		var v := float(t.get("value", 0.0))
@@ -590,11 +596,81 @@ func _recompute() -> void:
 		max_health += float(piece.get("hp", 0.0))
 	melee_resist = clampf(melee_resist, 0.0, 0.65)
 	magic_resist = clampf(magic_resist, 0.0, 0.65)
+	max_spirit = BASE_SPIRIT + bonus_spirit
 	if max_health > old_max:
 		health += max_health - old_max
 	health = minf(health, max_health)
+	if max_spirit > old_spirit_max:
+		spirit += max_spirit - old_spirit_max
+	spirit = minf(spirit, max_spirit)
 	health_changed.emit(health, max_health)
+	spirit_changed.emit(spirit, max_spirit)
 	_sync_armor()
+
+
+func add_diamonds(n: int) -> void:
+	if dead:
+		return
+	var gain: int = maxi(0, n)
+	if gain <= 0:
+		return
+	diamonds += gain
+	diamonds_changed.emit(diamonds)
+
+
+func weapon_level(w) -> int:
+	if w == null:
+		return 1
+	return clampi(int(w.get("level", 1)), 1, UPGRADE_CAP)
+
+
+func upgrade_cost(level: int) -> int:
+	if level <= 1:
+		return 12
+	return 20
+
+
+func try_upgrade(slot: int) -> bool:
+	if slot < 0 or slot > 2:
+		return false
+	var raw = weapons[slot]
+	if raw == null:
+		return false
+	var w: Dictionary = raw
+	var lv: int = weapon_level(w)
+	if lv >= UPGRADE_CAP:
+		return false
+	var cost: int = upgrade_cost(lv)
+	if diamonds < cost:
+		return false
+	diamonds -= cost
+	w["level"] = lv + 1
+	w["damage"] = float(w.get("damage", 8.0)) * 1.25
+	weapons[slot] = w
+	diamonds_changed.emit(diamonds)
+	inventory_changed.emit()
+	_sync_held()
+	return true
+
+
+func buy_max_health() -> bool:
+	if diamonds < 10:
+		return false
+	diamonds -= 10
+	bonus_hp += 25.0
+	diamonds_changed.emit(diamonds)
+	_recompute()
+	return true
+
+
+func buy_max_spirit() -> bool:
+	if diamonds < 10:
+		return false
+	diamonds -= 10
+	bonus_spirit += 20.0
+	diamonds_changed.emit(diamonds)
+	_recompute()
+	return true
 
 
 func add_spirit_from_kill(amount: float) -> void:
