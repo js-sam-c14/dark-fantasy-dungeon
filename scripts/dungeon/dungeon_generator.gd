@@ -11,11 +11,13 @@ const DIRS := {
 }
 
 var depth := 1
+var mood := "dark"
 var player: Player
 var hud: GameHUD
 var actors: Node2D
 var rooms_root: Node2D
 var atmosphere_done := false
+var ambient: CanvasModulate
 var boss_node: Enemy
 var stairs_node: Stairway
 var room_by: Dictionary = {}
@@ -53,7 +55,7 @@ func descend() -> void:
 
 
 func is_boss_floor() -> bool:
-	return depth > 0 and depth % 5 == 0
+	return depth > 0 and depth % 8 == 0
 
 
 func _wipe() -> void:
@@ -98,10 +100,11 @@ func _atmosphere() -> void:
 	if atmosphere_done:
 		return
 	atmosphere_done = true
-	var ambient := CanvasModulate.new()
-	ambient.color = Color(0.16, 0.145, 0.2)
-	ambient.name = "AmbientDark"
-	add_child(ambient)
+	var ambient_node := CanvasModulate.new()
+	ambient_node.color = Color(0.09, 0.08, 0.11)
+	ambient_node.name = "AmbientDark"
+	ambient = ambient_node
+	add_child(ambient_node)
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_CANVAS
@@ -139,6 +142,8 @@ func _process(_delta: float) -> void:
 
 
 func _build() -> void:
+	_roll_mood()
+	_apply_mood()
 	var cols := 2
 	var rows := 2
 	links = {}
@@ -183,13 +188,16 @@ func _build() -> void:
 			rest.append(c)
 	if not rest.is_empty():
 		var special: Vector2i = rest[0] as Vector2i
-		types[special] = "elite" if depth >= 3 and depth % 2 == 0 else "treasure"
+		if depth % 3 == 0:
+			types[special] = "treasure"
+		elif depth >= 4 and depth % 2 == 0:
+			types[special] = "elite"
 	for c in cells:
 		var room := Room.new()
 		room.room_type = str(types[c])
 		room.size = Vector2(ROOM_W, ROOM_H)
 		room.cell = c
-		room.tint = _tint(room.room_type)
+		room.tint = _mood_tint(_tint(room.room_type))
 		room.doors = {}
 		for dir in DIRS.keys():
 			var nb: Vector2i = c + DIRS[dir]
@@ -206,7 +214,7 @@ func _build() -> void:
 	if depth > 1:
 		player.heal(10.0)
 	_populate(room_by)
-	hud.set_depth(depth)
+	hud.set_depth(depth, mood)
 	hud.reveal_boss(false)
 	Sfx.set_tension(is_boss_floor())
 	if depth > 1:
@@ -221,18 +229,27 @@ func _populate(built: Dictionary) -> void:
 		var room: Room = built[c]
 		match room.room_type:
 			"start":
-				var chest := _chest(room, 0)
-				chest.global_position = room.center() + Vector2(90, 40)
+				if depth == 1:
+					var chest := _chest(room, 0)
+					chest.global_position = room.center() + Vector2(90, 40)
 			"combat":
 				for _i in _enemy_count():
 					_spawn_enemy(_random_enemy(), room, false)
 			"elite":
-				var big := "knight" if depth >= 8 else ("brute" if depth >= 5 else "demon")
+				var big := "demon"
+				if depth >= 16:
+					big = "colossus"
+				elif depth >= 12:
+					big = "revenant"
+				elif depth >= 8:
+					big = "knight"
+				elif depth >= 5:
+					big = "brute"
 				_spawn_enemy(big, room, true)
-				_spawn_enemy(_random_enemy(), room, false)
-				_chest(room, 1)
+				if depth < 8:
+					_spawn_enemy(_random_enemy(), room, false)
 			"treasure":
-				_chest(room, 1)
+				_chest(room, 2)
 			"boss":
 				_spawn_boss(room)
 				_spawn_stairs(room, true)
@@ -241,11 +258,15 @@ func _populate(built: Dictionary) -> void:
 
 
 func _enemy_count() -> int:
-	return mini(1 + int((depth + 1) / 2), 4)
+	if depth >= 8:
+		return 1
+	return 2
 
 
 func _random_enemy() -> String:
-	var pool: Array[String] = ["skeleton", "skeleton"]
+	var pool: Array[String] = ["skeleton"]
+	if depth < 8:
+		pool.append("skeleton")
 	if depth >= 2:
 		pool.append("archer")
 	if depth >= 3:
@@ -257,8 +278,26 @@ func _random_enemy() -> String:
 		pool.append("brute")
 	if depth >= 6:
 		pool.append("wraith")
+	if depth >= 7:
+		pool.append("imp")
+		pool.append("imp")
 	if depth >= 8:
 		pool.append("knight")
+	if depth >= 9:
+		pool.append("sentinel")
+		pool.append("sentinel")
+	if depth >= 10:
+		pool.append("hexer")
+		pool.append("hexer")
+	if depth >= 12:
+		pool.append("revenant")
+		pool.append("revenant")
+	if depth >= 14:
+		pool.append("lurker")
+		pool.append("lurker")
+	if depth >= 16:
+		pool.append("colossus")
+		pool.append("colossus")
 	var pick: int = randi() % pool.size()
 	return pool[pick]
 
@@ -286,7 +325,7 @@ func _spawn_enemy(kind: String, room: Room, elite: bool) -> void:
 	enemy.floor_index = depth
 	enemy.elite = elite
 	actors.add_child(enemy)
-	enemy.global_position = room.random_point(78.0)
+	enemy.global_position = room.random_point(96.0)
 	enemy.died.connect(_on_minion_died)
 
 
@@ -356,7 +395,10 @@ func _circle_line(radius: float, color: Color, width: float) -> Line2D:
 
 func _chest(room: Room, luck: int) -> TreasureChest:
 	var chest := TreasureChest.new()
-	chest.setup(depth, luck)
+	var bonus: int = luck
+	if mood == "rich":
+		bonus += 2
+	chest.setup(depth, bonus)
 	actors.add_child(chest)
 	chest.global_position = room.random_point(90.0)
 	return chest
@@ -470,6 +512,31 @@ func _dir_name(a: Vector2i, b: Vector2i) -> String:
 	if d == Vector2i(-1, 0):
 		return "w"
 	return "e"
+
+
+func _roll_mood() -> void:
+	var options: Array[String] = ["dark", "cursed", "rich"]
+	var pick: int = (depth - 1) % 3
+	mood = options[pick]
+
+
+func _apply_mood() -> void:
+	if ambient == null:
+		return
+	if mood == "cursed":
+		ambient.color = Color(0.08, 0.05, 0.1)
+	elif mood == "rich":
+		ambient.color = Color(0.13, 0.11, 0.08)
+	else:
+		ambient.color = Color(0.045, 0.04, 0.055)
+
+
+func _mood_tint(base: Color) -> Color:
+	if mood == "cursed":
+		return base.lerp(Color(0.58, 0.42, 0.78), 0.38)
+	if mood == "rich":
+		return base.lerp(Color(1.0, 0.84, 0.46), 0.24)
+	return base.darkened(0.22)
 
 
 func _tint(kind: String) -> Color:

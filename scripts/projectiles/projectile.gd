@@ -12,9 +12,10 @@ var spent := false
 var style := "bolt"
 var pierce_left := 1
 var hit_ids: Dictionary = {}
+var hit_kind := "magic"
 var visual: Node2D
 
-static func spawn(parent: Node, pos: Vector2, dir: Vector2, dmg: float, friendly: bool, spd: float, radius: float, color: Color, shot_style: String = "bolt", lifetime: float = 1.35, pierce_hits: int = 1) -> Projectile:
+static func spawn(parent: Node, pos: Vector2, dir: Vector2, dmg: float, friendly: bool, spd: float, radius: float, color: Color, shot_style: String = "bolt", lifetime: float = 1.35, pierce_hits: int = 1, kind: String = "magic") -> Projectile:
 	var shot := Projectile.new()
 	shot.direction = dir.normalized() if dir.length() > 0.01 else Vector2.RIGHT
 	shot.damage = dmg
@@ -25,6 +26,7 @@ static func spawn(parent: Node, pos: Vector2, dir: Vector2, dmg: float, friendly
 	shot.style = shot_style
 	shot.life = lifetime
 	shot.pierce_left = maxi(1, pierce_hits)
+	shot.hit_kind = kind
 	parent.add_child(shot)
 	shot.global_position = pos
 	return shot
@@ -125,7 +127,7 @@ func _on_body_entered(body: Node) -> void:
 		else:
 			Vfx.burst(get_tree().current_scene, global_position, tint)
 	elif (not from_player) and body.is_in_group("player") and body.has_method("take_damage"):
-		body.take_damage(damage)
+		body.take_damage(damage, hit_kind)
 		_pop()
 
 

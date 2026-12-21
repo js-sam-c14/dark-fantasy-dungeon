@@ -43,6 +43,13 @@ func _refresh_visual() -> void:
 		sprite.scale = Vector2.ONE * (40.0 / 48.0)
 		sprite.modulate = Color.WHITE
 		return
+	if kind == "armor":
+		sprite.texture = Art.armor_texture(str(data.get("slot", "helm")), tint)
+		sprite.centered = true
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sprite.scale = Vector2.ONE * (40.0 / 48.0)
+		sprite.modulate = Color.WHITE
+		return
 	var key := str(data.get("icon", "sword"))
 	Art.apply_weapon(sprite, key, 40.0, tint)
 
@@ -76,6 +83,8 @@ func interact(player) -> void:
 		displaced = player.equip_weapon(data)
 	elif kind == "talisman":
 		displaced = player.equip_talisman(data)
+	elif kind == "armor":
+		displaced = player.equip_armor(data)
 	else:
 		player.receive_reward({"kind": kind, "rarity": data.get("rarity", "common"), "item": data})
 		queue_free()
@@ -85,8 +94,17 @@ func interact(player) -> void:
 		queue_free()
 		return
 	data = displaced
-	kind = "weapon" if displaced.has("attack") else "talisman"
+	kind = _kind_of(displaced)
 	_refresh_visual()
+
+
+func _kind_of(item: Dictionary) -> String:
+	if item.has("attack"):
+		return "weapon"
+	var slot := str(item.get("slot", ""))
+	if slot == "helm" or slot == "chest":
+		return "armor"
+	return "talisman"
 
 
 func silence() -> void:

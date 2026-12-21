@@ -66,6 +66,9 @@ func _load_stats() -> void:
 		hp_m *= 1.45
 		dmg_m *= 1.22
 		display_name = "Elite " + display_name
+	var mood_m := _mood_scale()
+	hp_m *= mood_m
+	dmg_m *= mood_m
 	max_health = float(row["hp"]) * hp_m
 	health = max_health
 	damage = float(row["dmg"]) * dmg_m
@@ -124,6 +127,18 @@ func _row(id: String) -> Dictionary:
 			return {"name": "Wraith", "hp": 30.0, "dmg": 12.0, "speed": 120.0, "range": 225.0, "cd": 1.05, "windup": 0.28, "spirit": 9.0, "height": 56.0, "radius": 11.0, "ranged": true, "shape": "diamond", "tint": Color(0.62, 0.72, 0.9), "shot": 350.0, "shot_r": 5.0, "shot_c": Color(0.7, 0.85, 1.3)}
 		"knight":
 			return {"name": "Knight", "hp": 90.0, "dmg": 17.0, "speed": 62.0, "range": 64.0, "cd": 1.1, "windup": 0.42, "spirit": 11.0, "height": 70.0, "radius": 15.0, "ranged": false, "shape": "square", "tint": Color(0.35, 0.4, 0.5), "shot": 240.0, "shot_r": 5.0, "shot_c": Color(0.7, 0.75, 0.9)}
+		"imp":
+			return {"name": "Imp", "hp": 34.0, "dmg": 12.0, "speed": 186.0, "range": 42.0, "cd": 0.48, "windup": 0.12, "spirit": 8.0, "height": 40.0, "radius": 8.0, "ranged": false, "shape": "shard", "tint": Color(0.86, 0.32, 0.16), "shot": 240.0, "shot_r": 4.0, "shot_c": Color(1.0, 0.4, 0.2)}
+		"sentinel":
+			return {"name": "Sentinel", "hp": 168.0, "dmg": 22.0, "speed": 40.0, "range": 72.0, "cd": 1.28, "windup": 0.52, "spirit": 13.0, "height": 88.0, "radius": 16.0, "ranged": false, "shape": "pillar", "tint": Color(0.42, 0.48, 0.58), "shot": 220.0, "shot_r": 5.0, "shot_c": Color(0.7, 0.75, 0.85)}
+		"hexer":
+			return {"name": "Hexer", "hp": 52.0, "dmg": 17.0, "speed": 62.0, "range": 248.0, "cd": 1.12, "windup": 0.36, "spirit": 11.0, "height": 58.0, "radius": 11.0, "ranged": true, "shape": "eye", "tint": Color(0.48, 0.22, 0.62), "shot": 300.0, "shot_r": 6.5, "shot_c": Color(0.72, 0.32, 1.15)}
+		"revenant":
+			return {"name": "Revenant", "hp": 142.0, "dmg": 26.0, "speed": 74.0, "range": 64.0, "cd": 0.92, "windup": 0.34, "spirit": 14.0, "height": 74.0, "radius": 15.0, "ranged": false, "shape": "star", "tint": Color(0.78, 0.68, 0.42), "shot": 240.0, "shot_r": 5.0, "shot_c": Color(0.95, 0.8, 0.4)}
+		"lurker":
+			return {"name": "Lurker", "hp": 78.0, "dmg": 24.0, "speed": 164.0, "range": 46.0, "cd": 0.58, "windup": 0.14, "spirit": 12.0, "height": 50.0, "radius": 10.0, "ranged": false, "shape": "crescent", "tint": Color(0.18, 0.42, 0.4), "shot": 260.0, "shot_r": 4.0, "shot_c": Color(0.3, 0.8, 0.7)}
+		"colossus":
+			return {"name": "Colossus", "hp": 240.0, "dmg": 32.0, "speed": 38.0, "range": 82.0, "cd": 1.55, "windup": 0.7, "spirit": 16.0, "height": 100.0, "radius": 20.0, "ranged": false, "shape": "pillar", "tint": Color(0.32, 0.28, 0.3), "shot": 200.0, "shot_r": 7.0, "shot_c": Color(0.8, 0.4, 0.3)}
 		_:
 			return {"name": "Skeleton", "hp": 42.0, "dmg": 11.0, "speed": 98.0, "range": 56.0, "cd": 0.9, "windup": 0.28, "spirit": 7.0, "height": 60.0, "radius": 12.0, "ranged": false, "shape": "square", "tint": Color(0.78, 0.74, 0.64), "shot": 260.0, "shot_r": 5.0, "shot_c": Color(0.9, 0.8, 0.5)}
 
@@ -220,7 +235,7 @@ func _melee_ai(delta: float) -> void:
 			_hide_telegraph()
 			warning = false
 			if dist <= attack_range + 8.0 and not p.dead and not _wall_between(p.global_position):
-				p.take_damage(damage)
+				p.take_damage(damage, "melee")
 				Vfx.slash(get_tree().current_scene, global_position, dir, attack_range, false)
 			_swing_sound(false)
 			attack_wait = attack_cooldown
@@ -265,8 +280,12 @@ func _ranged_ai(delta: float) -> void:
 			warning = false
 			_hide_telegraph()
 			if can_shoot and not p.dead:
-				Projectile.spawn(get_parent(), global_position + dir * 16.0, dir, damage, false, shot_speed, shot_radius, shot_color)
-				var shot_id := "magic" if archetype == "mage" or archetype == "wraith" else "arrow"
+				var shot := Projectile.spawn(get_parent(), global_position + dir * 16.0, dir, damage, false, shot_speed, shot_radius, shot_color)
+				if archetype == "mage" or archetype == "wraith" or archetype == "hexer":
+					shot.hit_kind = "magic"
+				else:
+					shot.hit_kind = "arrow"
+				var shot_id := "magic" if shot.hit_kind == "magic" else "arrow"
 				Sfx.world(shot_id, global_position, -2.0, randf_range(0.92, 1.08))
 			attack_wait = attack_cooldown
 		return
@@ -306,9 +325,15 @@ func _voice(volume_db: float) -> void:
 		"demon", "brute", "knight":
 			id = "roar"
 			pitch = randf_range(0.78, 1.0)
-		"wraith", "mage":
+		"wraith", "mage", "hexer":
 			id = "ghost"
 			pitch = randf_range(0.92, 1.18)
+		"imp", "lurker":
+			id = "hiss"
+			pitch = randf_range(1.05, 1.28)
+		"sentinel", "revenant", "colossus":
+			id = "roar"
+			pitch = randf_range(0.62, 0.86)
 		"boss":
 			id = "roar"
 			pitch = randf_range(0.64, 0.8)
@@ -316,7 +341,9 @@ func _voice(volume_db: float) -> void:
 
 
 func _swing_sound(heavy: bool) -> void:
-	var id := "swing_heavy" if heavy or archetype == "brute" or archetype == "knight" else "swing"
+	var id := "swing"
+	if heavy or archetype == "brute" or archetype == "knight" or archetype == "colossus" or archetype == "sentinel" or archetype == "revenant":
+		id = "swing_heavy"
 	Sfx.world(id, global_position, -2.0, randf_range(0.9, 1.08))
 
 
@@ -380,6 +407,16 @@ func _sync_hp_bar() -> void:
 	hp_fill.polygon = _bar_rect(-bar_half, right, 2.0)
 
 
+func _mood_scale() -> float:
+	var tree := get_tree()
+	if tree == null:
+		return 1.0
+	var dungeon := tree.get_first_node_in_group("dungeon")
+	if dungeon != null and str(dungeon.get("mood")) == "cursed":
+		return 1.18
+	return 1.0
+
+
 func _goal_velocity(target_pos: Vector2, spd: float) -> Vector2:
 	var goal := target_pos
 	var dungeon := get_tree().get_first_node_in_group("dungeon")
@@ -409,9 +446,11 @@ func _separate() -> void:
 			continue
 		var away: Vector2 = global_position - node.global_position
 		var dist := away.length()
-		if dist < 28.0 and dist > 0.01:
-			push += away.normalized() * (28.0 - dist)
-	velocity += push * 2.0
+		if dist < 46.0 and dist > 0.01:
+			push += away.normalized() * (46.0 - dist)
+	if push.length() > 70.0:
+		push = push.normalized() * 70.0
+	velocity += push * 1.7
 
 
 func _show_telegraph(radius: float) -> void:

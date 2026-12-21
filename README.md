@@ -1,4 +1,4 @@
-# Dark Fantasy Dungeon Crawler
+# Dungeons and Shapes
 
 Godot 4.7 top-down roguelike. Open `project.godot` and press F5.
 
@@ -6,7 +6,7 @@ Godot 4.7 top-down roguelike. Open `project.godot` and press F5.
 
 Open the Controls menu from the title, pause, or death screen.
 
-- WASD move, Shift sprint, Space dodge
+- WASD or the arrow keys move. Shift sprints. Space dodges.
 - Mouse aim. A short, wide light sits on you and follows the cursor. Left click attacks. C is the heavy swing.
 - Right click uses the selected item. R switches stimpack and spirit vial.
 - Scroll wheel or 1 / 2 / 3 changes weapon
@@ -14,9 +14,11 @@ Open the Controls menu from the title, pause, or death screen.
 
 ## Run
 
-Each level is a small 2x2 set of rooms. A gold sigil marks where you arrive. Clear the enemies and the stairs unlock. A boss only waits on every 5th level. Deeper levels hit harder and add new enemy types. Death ends the run and reloads level 1. Quit is on the title, pause, and death menus.
+Each level is a small 2x2 set of rooms with a mood: dark, cursed, or rich. A gold sigil marks where you arrive. Clear the enemies and the stairs unlock. A different boss waits on every 8th level. Deeper levels field fewer, harder shapes instead of crowds. Death ends the run and reloads level 1. Quit is on the title, pause, and death menus.
 
-The crypt has its own sound: a cave bed, dripping stone, footsteps, and a voice for every swing.
+Chests are uncommon. The first level has one. Later, a treasure room shows up every third level. Helms and chestplates from those chests resist melee hits or magic shots, not both at once, and not arrows.
+
+The crypt has its own sound: a cave bed, a quiet melody under it, dripping stone, footsteps, and a voice for every swing. Low health adds a heartbeat.
 
 You begin with a Rusty Sword, 2 stimpacks, and 1 spirit vial. Attack speed, reach, and arc match the stat bars. Magic and blaze weapons spend spirit. Projectiles list a pierce count: that is how many enemies a shot passes through before it stops. Walls still stop everything.
 

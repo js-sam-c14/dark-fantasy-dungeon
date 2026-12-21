@@ -63,6 +63,32 @@ static func shape_texture(kind: String, color: Color) -> Texture2D:
 		_fill_rect(img, 15, 24, 5, 4, Color(1.0, 0.32, 0.14))
 		_fill_rect(img, 28, 24, 5, 4, Color(1.0, 0.32, 0.14))
 		_fill_rect(img, 18, 32, 12, 3, Color(0.16, 0.04, 0.04))
+	elif kind == "shard":
+		_fill_poly(img, PackedVector2Array([Vector2(24, 2), Vector2(42, 16), Vector2(34, 44), Vector2(14, 44), Vector2(6, 16)]), edge)
+		_fill_poly(img, PackedVector2Array([Vector2(24, 8), Vector2(36, 18), Vector2(30, 40), Vector2(18, 40), Vector2(12, 18)]), color)
+		_fill_rect(img, 20, 20, 3, 3, Color(0.05, 0.05, 0.07))
+		_fill_rect(img, 26, 20, 3, 3, Color(0.05, 0.05, 0.07))
+	elif kind == "star":
+		_fill_poly(img, _star(24, 26, 22, 9), edge)
+		_fill_poly(img, _star(24, 26, 15, 6), color)
+		_fill_rect(img, 20, 22, 3, 3, Color(0.05, 0.05, 0.07))
+		_fill_rect(img, 26, 22, 3, 3, Color(0.05, 0.05, 0.07))
+	elif kind == "crescent":
+		_fill_circle(img, 20, 24, 16, edge)
+		_fill_circle(img, 20, 24, 13, color)
+		_fill_circle(img, 30, 22, 13, Color(0, 0, 0, 0))
+		_fill_rect(img, 12, 20, 3, 3, Color(0.9, 0.2, 0.16))
+	elif kind == "pillar":
+		_fill_rect(img, 14, 3, 20, 42, edge)
+		_fill_rect(img, 17, 6, 14, 36, color)
+		_fill_rect(img, 17, 6, 14, 4, lit)
+		_fill_rect(img, 20, 18, 3, 4, Color(0.05, 0.05, 0.07))
+		_fill_rect(img, 26, 18, 3, 4, Color(0.05, 0.05, 0.07))
+	elif kind == "eye":
+		_fill_poly(img, PackedVector2Array([Vector2(4, 24), Vector2(24, 8), Vector2(44, 24), Vector2(24, 40)]), edge)
+		_fill_poly(img, PackedVector2Array([Vector2(10, 24), Vector2(24, 14), Vector2(38, 24), Vector2(24, 34)]), color)
+		_fill_circle(img, 24, 24, 6, Color(0.05, 0.04, 0.08))
+		_fill_rect(img, 23, 16, 2, 16, Color(0.95, 0.9, 0.75))
 	else:
 		_fill_rect(img, 6, 8, 36, 36, edge)
 		_fill_rect(img, 9, 11, 30, 30, color)
@@ -103,6 +129,32 @@ static func apply_weapon(sprite: Sprite2D, key: String, height: float, tint: Col
 		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		sprite.scale = Vector2.ONE * (height / 48.0)
 	sprite.modulate = tint
+
+
+static func armor_texture(slot: String, color: Color) -> Texture2D:
+	var key := "arm_%s_%d_%d_%d" % [slot, int(color.r * 255.0), int(color.g * 255.0), int(color.b * 255.0)]
+	if _marks.has(key):
+		return _marks[key]
+	var img := Image.create(48, 48, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var edge := color.darkened(0.4)
+	var lit := color.lightened(0.25)
+	if slot == "helm":
+		_fill_poly(img, PackedVector2Array([Vector2(8, 22), Vector2(14, 8), Vector2(34, 8), Vector2(40, 22), Vector2(36, 30), Vector2(12, 30)]), edge)
+		_fill_poly(img, PackedVector2Array([Vector2(12, 22), Vector2(16, 12), Vector2(32, 12), Vector2(36, 22), Vector2(33, 27), Vector2(15, 27)]), color)
+		_fill_rect(img, 16, 12, 16, 3, lit)
+		_fill_rect(img, 20, 20, 3, 3, Color(0.05, 0.05, 0.08))
+		_fill_rect(img, 26, 20, 3, 3, Color(0.05, 0.05, 0.08))
+	else:
+		_fill_rect(img, 8, 10, 32, 28, edge)
+		_fill_rect(img, 11, 13, 26, 22, color)
+		_fill_rect(img, 11, 13, 26, 4, lit)
+		_fill_rect(img, 22, 16, 4, 16, edge)
+		_fill_poly(img, PackedVector2Array([Vector2(4, 14), Vector2(14, 12), Vector2(10, 30)]), edge)
+		_fill_poly(img, PackedVector2Array([Vector2(44, 14), Vector2(34, 12), Vector2(38, 30)]), edge)
+	var tex := ImageTexture.create_from_image(img)
+	_marks[key] = tex
+	return tex
 
 
 static func _weapon_mark(key: String) -> Texture2D:
@@ -235,5 +287,14 @@ static func _hex(cx: float, cy: float, r: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	for i in 6:
 		var a := -PI * 0.5 + TAU * float(i) / 6.0
+		pts.append(Vector2(cx, cy) + Vector2.from_angle(a) * r)
+	return pts
+
+
+static func _star(cx: float, cy: float, outer: float, inner: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in 10:
+		var a := -PI * 0.5 + TAU * float(i) / 10.0
+		var r := outer if i % 2 == 0 else inner
 		pts.append(Vector2(cx, cy) + Vector2.from_angle(a) * r)
 	return pts

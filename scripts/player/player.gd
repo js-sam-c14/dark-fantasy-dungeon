@@ -32,6 +32,9 @@ var consumables := {"stimpack": 2, "spirit_vial": 1}
 var selected_item := "stimpack"
 var talismans: Array = [null, null]
 var active_talisman := 0
+var armor: Array = [null, null]
+var melee_resist := 0.0
+var magic_resist := 0.0
 
 var dead := false
 var attack_cd := 0.0
@@ -47,6 +50,9 @@ var sprinting := false
 
 var figure: Node2D
 var held: Sprite2D
+var weapon_glow: PointLight2D
+var helm_mark: Polygon2D
+var plate_mark: Polygon2D
 var camera: Camera2D
 var body_light: PointLight2D
 var aim_light: PointLight2D
@@ -248,6 +254,18 @@ func _cast_magic(w: Dictionary, aim: Vector2, dmg: float, heavy: bool) -> void:
 			Projectile.spawn(get_parent(), global_position + dir * 14.0, dir, each, true, base_spd, 5.2, Color(1.3, 0.46, 0.12), "flames", 0.32, pierce)
 		add_shake(3.0 if not heavy else 5.0)
 		return
+	if style == "nova":
+		var core := Color(1.05, 0.72, 0.28)
+		Projectile.spawn(get_parent(), global_position + aim * 16.0, aim, dmg * 0.7, true, base_spd * 0.72, 10.0, core, "orb", 1.25, pierce)
+		var fan: int = 4 if heavy else 2
+		var fan_spread: float = 0.7 if heavy else 0.46
+		for i in fan:
+			var t: float = 0.5 if fan <= 1 else float(i) / float(fan - 1)
+			var ang: float = aim.angle() + lerpf(-fan_spread, fan_spread, t)
+			var dir := Vector2.from_angle(ang)
+			Projectile.spawn(get_parent(), global_position + dir * 14.0, dir, dmg * 0.42, true, base_spd, 4.2, Color(0.7, 0.9, 1.3), "shard", 0.85, pierce)
+		add_shake(4.0 if not heavy else 6.0)
+		return
 	var radius := 6.5
 	var life := 1.15
 	var col := Color(0.62, 0.82, 1.5)
@@ -286,10 +304,22 @@ func _melee(w: Dictionary, aim: Vector2, dmg: float, heavy: bool, crit: bool) ->
 		tint = Color(1.45, 0.46, 0.14)
 		Vfx.slash(get_tree().current_scene, global_position, aim, reach, heavy, tint)
 		Vfx.slash(get_tree().current_scene, global_position, aim, reach * 0.62, heavy, Color(1.6, 0.9, 0.45))
+	elif style == "void":
+		tint = Color(0.72, 0.32, 1.45)
+		Vfx.slash(get_tree().current_scene, global_position, aim, reach, heavy, tint)
+		var side_aim := aim.rotated(0.4)
+		Vfx.slash(get_tree().current_scene, global_position, side_aim, reach * 0.74, heavy, Color(0.42, 0.16, 0.95))
+		Sfx.world("magic", global_position, -6.0, randf_range(0.78, 0.94))
+	elif style == "hook":
+		tint = Color(0.95, 0.74, 0.3)
+		Vfx.slash(get_tree().current_scene, global_position, aim, reach * 0.95, heavy, tint)
+		Vfx.pulse(get_tree().current_scene, global_position + aim * 18.0, Color(0.95, 0.62, 0.2), 0.22)
 	else:
 		Vfx.slash(get_tree().current_scene, global_position, aim, reach * 0.85, heavy, tint)
 	add_shake(2.4 if not heavy else 5.0)
 	var knock := float(w.get("knock", 90.0)) * (1.25 if heavy else 1.0)
+	if style == "hook":
+		knock *= 1.65
 	for node in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(node) or not node.alive:
 			continue
@@ -443,6 +473,18 @@ func equip_talisman(item: Dictionary):
 	return old
 
 
+func equip_armor(item: Dictionary):
+	var copy := item.duplicate(true)
+	var slot := 0
+	if str(copy.get("slot", "helm")) == "chest":
+		slot = 1
+	var old = armor[slot]
+	armor[slot] = copy
+	_recompute()
+	inventory_changed.emit()
+	return old
+
+
 func receive_reward(reward: Dictionary) -> void:
 	var kind := str(reward.get("kind", ""))
 	var item: Dictionary = reward.get("item", {})
@@ -459,6 +501,10 @@ func receive_reward(reward: Dictionary) -> void:
 		var amt := int(item.get("amount", 1))
 		consumables[id] = int(consumables.get(id, 0)) + amt
 		inventory_changed.emit()
+	elif kind == "armor":
+		var old = equip_armor(item)
+		if old != null:
+			WorldPickup.spawn(get_parent(), global_position + Vector2(0, 18), "armor", old)
 	Vfx.burst(get_parent(), global_position, ItemDB.rarity_color(str(reward.get("rarity", "common"))))
 	Sfx.world("pickup", global_position, 0.0, randf_range(0.96, 1.05))
 
@@ -488,10 +534,21 @@ func _recompute() -> void:
 			"crit":
 				crit_chance += v
 	reduction = clampf(reduction, 0.0, 0.6)
+	melee_resist = 0.0
+	magic_resist = 0.0
+	for piece in armor:
+		if piece == null:
+			continue
+		melee_resist += float(piece.get("melee", 0.0))
+		magic_resist += float(piece.get("magic", 0.0))
+		max_health += float(piece.get("hp", 0.0))
+	melee_resist = clampf(melee_resist, 0.0, 0.65)
+	magic_resist = clampf(magic_resist, 0.0, 0.65)
 	if max_health > old_max:
 		health += max_health - old_max
 	health = minf(health, max_health)
 	health_changed.emit(health, max_health)
+	_sync_armor()
 
 
 func add_spirit_from_kill(amount: float) -> void:
@@ -509,10 +566,15 @@ func heal(amount: float) -> void:
 	health_changed.emit(health, max_health)
 
 
-func take_damage(amount: float) -> void:
+func take_damage(amount: float, kind: String = "melee") -> void:
 	if dead or invuln > 0.0:
 		return
-	var dealt := maxf(1.0, amount * (1.0 - reduction))
+	var resist := 0.0
+	if kind == "melee":
+		resist = melee_resist
+	elif kind == "magic":
+		resist = magic_resist
+	var dealt := maxf(1.0, amount * (1.0 - reduction) * (1.0 - resist))
 	health = maxf(0.0, health - dealt)
 	hit_flash = 0.12
 	add_shake(7.0)
@@ -573,16 +635,71 @@ func _sync_held() -> void:
 	var w := _weapon()
 	if w.is_empty():
 		held.visible = false
+		if weapon_glow:
+			weapon_glow.visible = false
 		return
 	held.visible = true
 	var key := str(w.get("icon", "sword"))
 	var tint := ItemDB.rarity_color(str(w.get("rarity", "common")))
 	if str(w.get("style", "")) == "blaze":
 		tint = tint.lerp(Color(1.0, 0.42, 0.12), 0.5)
+	elif str(w.get("style", "")) == "void":
+		tint = tint.lerp(Color(0.55, 0.28, 1.0), 0.55)
+	elif str(w.get("style", "")) == "hook":
+		tint = tint.lerp(Color(0.9, 0.66, 0.28), 0.4)
 	elif ItemDB.is_magic(w):
 		tint = tint.lerp(Color(0.62, 0.5, 1.0), 0.35)
 	Art.apply_weapon(held, key, 32.0, tint)
 	held_len = 15.0
+	_sync_glow(w)
+
+
+func _sync_glow(w: Dictionary) -> void:
+	if weapon_glow == null:
+		weapon_glow = PointLight2D.new()
+		weapon_glow.z_index = 1
+		held.add_child(weapon_glow)
+	var glow := ItemDB.is_magic(w) or str(w.get("style", "")) == "void" or str(w.get("style", "")) == "hook"
+	weapon_glow.visible = glow
+	if not glow:
+		return
+	var col := Color(0.62, 0.48, 1.25)
+	if str(w.get("style", "")) == "blaze":
+		col = Color(1.25, 0.42, 0.12)
+	elif str(w.get("style", "")) == "void":
+		col = Color(0.55, 0.22, 1.35)
+	elif str(w.get("style", "")) == "hook":
+		col = Color(1.0, 0.62, 0.22)
+	elif str(w.get("style", "")) == "nova":
+		col = Color(1.05, 0.78, 0.32)
+	Art.configure_light(weapon_glow, col, 0.48, 0.38)
+
+
+func _sync_armor() -> void:
+	if figure == null:
+		return
+	if helm_mark == null:
+		helm_mark = Polygon2D.new()
+		helm_mark.z_index = 3
+		helm_mark.polygon = PackedVector2Array([
+			Vector2(-7, -11), Vector2(-3, -18), Vector2(3, -18), Vector2(7, -11), Vector2(5, -8), Vector2(-5, -8)
+		])
+		figure.add_child(helm_mark)
+	if plate_mark == null:
+		plate_mark = Polygon2D.new()
+		plate_mark.z_index = 1
+		plate_mark.polygon = PackedVector2Array([
+			Vector2(-8, -1), Vector2(8, -1), Vector2(7, 8), Vector2(-7, 8)
+		])
+		figure.add_child(plate_mark)
+	var helm = armor[0]
+	helm_mark.visible = helm != null
+	if helm != null:
+		helm_mark.color = ItemDB.rarity_color(str(helm.get("rarity", "common")))
+	var plate = armor[1]
+	plate_mark.visible = plate != null
+	if plate != null:
+		plate_mark.color = ItemDB.rarity_color(str(plate.get("rarity", "common"))).darkened(0.2)
 
 
 func _animate() -> void:

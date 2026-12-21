@@ -3,7 +3,7 @@ class_name Sfx
 
 static var current: Sfx
 
-const LOOPS: Array[String] = ["ambience", "torch", "tension"]
+const LOOPS: Array[String] = ["ambience", "torch", "tension", "music", "heartbeat"]
 const GAIN := {
 	"step_a": -7.0,
 	"step_b": -7.0,
@@ -50,9 +50,12 @@ var spatial_i := 0
 var bed: AudioStreamPlayer
 var torch: AudioStreamPlayer
 var tension: AudioStreamPlayer
+var music: AudioStreamPlayer
+var heartbeat: AudioStreamPlayer
 var bed_db := -17.0
 var drip_time := 1.6
 var rumble_time := 7.0
+var whisper_time := 16.0
 var gust_next := true
 
 
@@ -131,7 +134,7 @@ func _bus(bus_name: String, wet: float, room: float, damp: float) -> void:
 
 func _load() -> void:
 	var names: Array[String] = [
-		"ambience", "torch", "tension",
+		"ambience", "torch", "tension", "music", "heartbeat",
 		"drip_a", "drip_b", "drip_c",
 		"step_a", "step_b", "step_c", "step_heavy",
 		"swing", "swing_heavy", "hit", "spark", "hurt",
@@ -178,10 +181,14 @@ func _beds() -> void:
 	bed = _loop_player("ambience", "Ambient", bed_db)
 	torch = _loop_player("torch", "Ambient", -23.0)
 	tension = _loop_player("tension", "Ambient", -20.0)
+	music = _loop_player("music", "Ambient", -26.0)
+	heartbeat = _loop_player("heartbeat", "Ambient", -22.0)
 	if bed:
 		bed.play()
 	if torch:
 		torch.play()
+	if music:
+		music.play()
 
 
 func _loop_player(id: String, bus: String, volume_db: float) -> AudioStreamPlayer:
@@ -199,9 +206,11 @@ func _loop_player(id: String, bus: String, volume_db: float) -> AudioStreamPlaye
 func _process(delta: float) -> void:
 	drip_time -= delta
 	rumble_time -= delta
+	whisper_time -= delta
 	var host := get_tree().get_first_node_in_group("player") as Node2D
 	if host == null:
 		return
+	_heartbeat(host)
 	if drip_time <= 0.0:
 		drip_time = randf_range(2.4, 6.8)
 		var which: int = randi() % 3
@@ -220,6 +229,27 @@ func _process(delta: float) -> void:
 		else:
 			_world("rubble", far, 0.0, randf_range(0.75, 1.05))
 		gust_next = not gust_next
+	if whisper_time <= 0.0:
+		whisper_time = randf_range(18.0, 36.0)
+		if randf() < 0.65:
+			_world("ghost", _near(host.global_position, 70.0, 240.0), -10.0, randf_range(0.62, 0.82))
+
+
+func _heartbeat(host: Node2D) -> void:
+	if heartbeat == null:
+		return
+	var hp := 1.0
+	var mx := 1.0
+	if "health" in host:
+		hp = float(host.health)
+	if "max_health" in host:
+		mx = float(host.max_health)
+	var low: bool = hp > 0.0 and mx > 0.0 and hp / mx < 0.35
+	if low:
+		if not heartbeat.playing:
+			heartbeat.play()
+	elif heartbeat.playing:
+		heartbeat.stop()
 
 
 func _near(origin: Vector2, close: float, far: float) -> Vector2:

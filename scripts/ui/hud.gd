@@ -60,6 +60,9 @@ var stim_panel: Panel
 var vial_panel: Panel
 var stim_label: Label
 var vial_label: Label
+var armor_panels: Array = []
+var armor_icons: Array = []
+var armor_labels: Array = []
 var drag_label: Label
 var drag_kind := ""
 var drag_index := -1
@@ -119,14 +122,17 @@ func _build() -> void:
 	hp_label = _label(Vector2(250, 14), 11, Color(0.95, 0.86, 0.84))
 	sp_label = _label(Vector2(206, 28), 11, Color(0.8, 0.88, 1.0))
 	st_label = _label(Vector2(170, 41), 11, Color(0.78, 0.95, 0.78))
-	depth_label = _label(Vector2(22, 60), 13, Color(0.86, 0.8, 0.66))
+	depth_label = _anchored_label(Control.PRESET_CENTER_TOP, Vector2(-300, 4), Vector2(300, 40), 26)
+	depth_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	depth_label.add_theme_color_override("font_color", Color(0.96, 0.82, 0.42))
+	depth_label.add_theme_constant_override("outline_size", 6)
 	depth_label.text = "LEVEL 1"
 
 	_build_hotbar()
 	_build_consumable()
 	prompt_label = _anchored_label(Control.PRESET_CENTER_BOTTOM, Vector2(-180, -36), Vector2(180, -12), 15)
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast_label = _anchored_label(Control.PRESET_CENTER_TOP, Vector2(-220, 18), Vector2(220, 48), 16)
+	toast_label = _anchored_label(Control.PRESET_CENTER_BOTTOM, Vector2(-280, -96), Vector2(280, -54), 18)
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_label.modulate.a = 0.0
 	_build_boss()
@@ -340,9 +346,9 @@ func _build_boss() -> void:
 	boss_box = Control.new()
 	boss_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	boss_box.offset_left = -180
-	boss_box.offset_top = 14
+	boss_box.offset_top = 46
 	boss_box.offset_right = 180
-	boss_box.offset_bottom = 48
+	boss_box.offset_bottom = 88
 	boss_box.visible = false
 	boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(boss_box)
@@ -510,20 +516,20 @@ func _build_title() -> void:
 	title_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(title_root)
 	var title := Label.new()
-	title.text = "GRAVE LIGHT"
+	title.text = "DUNGEONS AND SHAPES"
 	title.set_anchors_preset(Control.PRESET_CENTER)
-	title.offset_left = -280
+	title.offset_left = -520
 	title.offset_top = -230
-	title.offset_right = 280
-	title.offset_bottom = -170
+	title.offset_right = 520
+	title.offset_bottom = -168
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 42)
+	title.add_theme_font_size_override("font_size", 32)
 	title.add_theme_color_override("font_color", Color(0.9, 0.78, 0.55))
 	title.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	title.add_theme_constant_override("outline_size", 6)
 	title_root.add_child(title)
 	var bio := Label.new()
-	bio.text = "Under a dead chapel, the crypt keeps no maps. Take a weapon, spend spirit on magic, and keep a talisman close. Levels get meaner as you descend. Every fifth level, a warden guards the stair."
+	bio.text = "Shapes move in the dark under a dead chapel. Take a weapon, wear a helm and a plate, and spend spirit on magic. Levels grow meaner. Every eighth level, a new warden guards the stair."
 	bio.set_anchors_preset(Control.PRESET_CENTER)
 	bio.offset_left = -280
 	bio.offset_top = -150
@@ -635,7 +641,7 @@ func _build_controls() -> void:
 	_control_head(Vector2(36, 96), "Move")
 	_control_head(Vector2(268, 96), "Fight")
 	_control_head(Vector2(500, 96), "Gear")
-	_chip(Vector2(36, 128), "WASD", "Move")
+	_chip(Vector2(36, 128), "WASD", "Arrow keys")
 	_chip(Vector2(36, 168), "Shift", "Sprint")
 	_chip(Vector2(36, 208), "Space", "Dodge")
 	_chip(Vector2(268, 128), "LMB", "Attack")
@@ -850,6 +856,37 @@ func _build_inventory() -> void:
 	vial_panel = _item_card(Vector2(760, 270), "Vial")
 	stim_label = stim_panel.get_child(1)
 	vial_label = vial_panel.get_child(1)
+	var armor_head := Label.new()
+	armor_head.text = "Armour"
+	armor_head.position = Vector2(620, 346)
+	armor_head.add_theme_font_size_override("font_size", 13)
+	armor_head.add_theme_color_override("font_color", Color(0.86, 0.74, 0.46))
+	armor_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inventory_root.add_child(armor_head)
+	for i in 2:
+		var slot_name := "Helmet" if i == 0 else "Chest"
+		var px := 620 + i * 130
+		var slot_l := Label.new()
+		slot_l.text = slot_name
+		slot_l.position = Vector2(px, 368)
+		slot_l.add_theme_font_size_override("font_size", 11)
+		slot_l.add_theme_color_override("font_color", Color(0.7, 0.66, 0.58))
+		slot_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inventory_root.add_child(slot_l)
+		var panel := _icon_panel(Vector2(px, 386), Vector2(72, 72))
+		inventory_root.add_child(panel)
+		var blurb := Label.new()
+		blurb.text = "Empty"
+		blurb.position = Vector2(px, 462)
+		blurb.size = Vector2(120, 52)
+		blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		blurb.add_theme_font_size_override("font_size", 11)
+		blurb.add_theme_color_override("font_color", Color(0.7, 0.66, 0.58))
+		blurb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inventory_root.add_child(blurb)
+		armor_panels.append(panel)
+		armor_icons.append(panel.get_child(0))
+		armor_labels.append(blurb)
 	drag_label = Label.new()
 	drag_label.visible = false
 	drag_label.add_theme_font_size_override("font_size", 13)
@@ -897,9 +934,15 @@ func _process(delta: float) -> void:
 	if toast_time > 0.0:
 		toast_time -= delta
 		toast_label.modulate.a = 1.0 if toast_time > 0.35 else toast_time / 0.35
-	if pain and pain.color.a > 0.0:
+	if pain:
+		var floor_a := 0.0
+		if mode == "play" and hp_max > 0.0 and hp_target > 0.0 and hp_target / hp_max < 0.35:
+			floor_a = 0.08 + 0.05 * sin(float(Time.get_ticks_msec()) / 170.0)
 		var c := pain.color
-		c.a = move_toward(c.a, 0.0, delta * 0.7)
+		if c.a > floor_a:
+			c.a = move_toward(c.a, floor_a, delta * 0.7)
+		else:
+			c.a = floor_a
 		pain.color = c
 	if drag_label and drag_kind != "":
 		drag_label.visible = true
@@ -1206,7 +1249,7 @@ func _refresh_inventory() -> void:
 	var ipath := ItemDB.icon_path(icon_key)
 	consumable_icon.texture = load(ipath) if ResourceLoader.exists(ipath) else null
 	var pretty := "Stim" if item_id == "stimpack" else "Vial"
-	consumable_label.text = "RMB  %s  x%d" % [pretty, count]
+	consumable_label.text = "%s  x%d" % [pretty, count]
 	if stim_label:
 		stim_label.text = "x%d" % int(player.consumables.get("stimpack", 0))
 	if vial_label:
@@ -1216,6 +1259,7 @@ func _refresh_inventory() -> void:
 		stim_panel.add_theme_stylebox_override("panel", _box(Color(0.08, 0.07, 0.06), Color(0.8, 0.66, 0.34) if sel_stim else Color(0.35, 0.3, 0.24), 2 if sel_stim else 1))
 	if vial_panel:
 		vial_panel.add_theme_stylebox_override("panel", _box(Color(0.06, 0.07, 0.1), Color(0.55, 0.7, 0.95) if not sel_stim else Color(0.35, 0.32, 0.28), 2 if not sel_stim else 1))
+	_paint_armor()
 
 
 func _paint_weapon(panel: Panel, icon: TextureRect, w, selected: bool, base_w: int) -> void:
@@ -1237,9 +1281,11 @@ func _paint_weapon(panel: Panel, icon: TextureRect, w, selected: bool, base_w: i
 	else:
 		icon.texture = null
 	var border := ItemDB.rarity_color(rarity) if w != null else Color(0.28, 0.26, 0.24)
+	border = border.lerp(Color(0.86, 0.68, 0.28), 0.28)
 	if selected:
 		border = border.lightened(0.28)
-	panel.add_theme_stylebox_override("panel", _box(Color(0.05, 0.04, 0.06, 0.94), border, base_w + (1 if selected else 0)))
+	panel.add_theme_stylebox_override("panel", _box(Color(0.05, 0.04, 0.06, 0.94), border, base_w + 1 + (1 if selected else 0)))
+	_engrave(panel)
 
 
 func _paint_talisman(ui_index: int, active: bool) -> void:
@@ -1271,13 +1317,72 @@ func _paint_talisman(ui_index: int, active: bool) -> void:
 		inv_tali_names[ui_index].text = "Empty"
 	if active:
 		border = border.lightened(0.2)
-	var thickness := 3 if active else 1
-	hud_panel.add_theme_stylebox_override("panel", _box(Color(0.05, 0.04, 0.07, 0.94), border, thickness))
-	inv_panel.add_theme_stylebox_override("panel", _box(Color(0.05, 0.04, 0.07, 0.94), border, thickness))
+	var thickness := 3 if active else 2
+	hud_panel.add_theme_stylebox_override("panel", _box(Color(0.05, 0.04, 0.07, 0.94), border.lerp(Color(0.9, 0.74, 0.32), 0.35), thickness))
+	inv_panel.add_theme_stylebox_override("panel", _box(Color(0.05, 0.04, 0.07, 0.94), border.lerp(Color(0.9, 0.74, 0.32), 0.35), thickness))
+	_engrave(hud_panel)
+	_engrave(inv_panel)
 
 
-func set_depth(value: int) -> void:
-	depth_label.text = "LEVEL %d" % value
+func _paint_armor() -> void:
+	if player == null or armor_panels.size() < 2:
+		return
+	for i in 2:
+		var item = player.armor[i]
+		var panel: Panel = armor_panels[i]
+		var icon: TextureRect = armor_icons[i]
+		var lab: Label = armor_labels[i]
+		var border := Color(0.42, 0.34, 0.2)
+		if item != null:
+			border = ItemDB.rarity_color(str(item.get("rarity", "common")))
+			icon.texture = Art.armor_texture(str(item.get("slot", "helm")), border)
+			icon.modulate = Color.WHITE
+			lab.text = "%s\n%s" % [str(item.get("name", "Armour")), str(item.get("blurb", ""))]
+			lab.add_theme_color_override("font_color", border)
+		else:
+			icon.texture = null
+			lab.text = "Empty"
+			lab.add_theme_color_override("font_color", Color(0.55, 0.52, 0.48))
+		panel.add_theme_stylebox_override("panel", _box(Color(0.05, 0.04, 0.06, 0.94), border.lerp(Color(0.9, 0.74, 0.32), 0.4), 2))
+		_engrave(panel)
+
+
+func _engrave(panel: Control) -> void:
+	if bool(panel.get_meta("gilt", false)):
+		return
+	panel.set_meta("gilt", true)
+	var gold := Color(0.96, 0.78, 0.34, 0.96)
+	var dim := Color(0.62, 0.46, 0.16, 0.9)
+	_tick(panel, Control.PRESET_TOP_LEFT, 2, 2, 14, 2, gold)
+	_tick(panel, Control.PRESET_TOP_LEFT, 2, 2, 2, 12, gold)
+	_tick(panel, Control.PRESET_TOP_LEFT, 5, 5, 8, 1, dim)
+	_tick(panel, Control.PRESET_TOP_RIGHT, -16, 2, 14, 2, gold)
+	_tick(panel, Control.PRESET_TOP_RIGHT, -4, 2, 2, 12, gold)
+	_tick(panel, Control.PRESET_TOP_RIGHT, -13, 5, 8, 1, dim)
+	_tick(panel, Control.PRESET_BOTTOM_LEFT, 2, -4, 14, 2, gold)
+	_tick(panel, Control.PRESET_BOTTOM_LEFT, 2, -14, 2, 12, gold)
+	_tick(panel, Control.PRESET_BOTTOM_RIGHT, -16, -4, 14, 2, gold)
+	_tick(panel, Control.PRESET_BOTTOM_RIGHT, -4, -14, 2, 12, gold)
+
+
+func _tick(panel: Control, preset: int, ox: float, oy: float, w: float, h: float, color: Color) -> void:
+	var mark := ColorRect.new()
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.color = color
+	mark.z_index = 4
+	mark.set_anchors_preset(preset)
+	mark.offset_left = ox
+	mark.offset_top = oy
+	mark.offset_right = ox + w
+	mark.offset_bottom = oy + h
+	panel.add_child(mark)
+
+
+func set_depth(value: int, mood_name: String = "") -> void:
+	if mood_name == "":
+		depth_label.text = "LEVEL %d" % value
+	else:
+		depth_label.text = "LEVEL %d     ·     %s" % [value, mood_name.to_upper()]
 
 
 func toast(text: String) -> void:
