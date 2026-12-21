@@ -202,6 +202,7 @@ func _build() -> void:
 	var start_room: Room = room_by[Vector2i.ZERO]
 	player.global_position = start_room.center()
 	player.snap_camera()
+	_mark_spawn(start_room)
 	if depth > 1:
 		player.heal(10.0)
 	_populate(room_by)
@@ -228,8 +229,6 @@ func _populate(built: Dictionary) -> void:
 				_chest(room, 1)
 			"treasure":
 				_chest(room, 1)
-				if depth >= 3:
-					_chest(room, 2)
 			"boss":
 				_spawn_boss(room)
 				_spawn_stairs(room, true)
@@ -306,6 +305,48 @@ func _spawn_stairs(room: Room, boss_floor: bool) -> void:
 	actors.add_child(stairs)
 	stairs.global_position = room.center() + Vector2(0, 70)
 	stairs_node = stairs
+
+
+func _mark_spawn(room: Room) -> void:
+	var mark := Node2D.new()
+	mark.name = "SpawnMark"
+	mark.z_index = 1
+	room.add_child(mark)
+	mark.global_position = room.center()
+	mark.add_child(_circle_line(22.0, Color(0.86, 0.68, 0.32, 0.95), 2.0))
+	mark.add_child(_circle_line(9.0, Color(0.95, 0.84, 0.5, 0.75), 1.4))
+	var diamond := Line2D.new()
+	diamond.width = 1.6
+	diamond.default_color = Color(0.96, 0.84, 0.48, 0.92)
+	diamond.closed = true
+	diamond.joint_mode = Line2D.LINE_JOINT_ROUND
+	diamond.points = PackedVector2Array([
+		Vector2(0, -15), Vector2(15, 0), Vector2(0, 15), Vector2(-15, 0)
+	])
+	mark.add_child(diamond)
+	var light := PointLight2D.new()
+	Art.configure_light(light, Color(1.0, 0.82, 0.46), 0.48, 0.7)
+	light.set_meta("base_energy", 0.48)
+	light.set_meta("phase", 0.6)
+	light.add_to_group("torches")
+	mark.add_child(light)
+	Vfx.pulse(room.get_tree().current_scene, room.center(), Color(1.0, 0.82, 0.42), 0.72)
+
+
+func _circle_line(radius: float, color: Color, width: float) -> Line2D:
+	var line := Line2D.new()
+	line.width = width
+	line.default_color = color
+	line.closed = true
+	line.joint_mode = Line2D.LINE_JOINT_ROUND
+	line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	line.end_cap_mode = Line2D.LINE_CAP_ROUND
+	var pts := PackedVector2Array()
+	for i in 18:
+		var ang: float = TAU * float(i) / 18.0
+		pts.append(Vector2.from_angle(ang) * radius)
+	line.points = pts
+	return line
 
 
 func _chest(room: Room, luck: int) -> TreasureChest:

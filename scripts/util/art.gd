@@ -31,9 +31,9 @@ static func shape_texture(kind: String, color: Color) -> Texture2D:
 	var edge := color.darkened(0.45)
 	var lit := color.lightened(0.22)
 	if kind == "player":
-		_fill_rect(img, 2, 20, 44, 24, Color(0.08, 0.09, 0.12))
-		_fill_rect(img, 5, 23, 38, 18, Color(0.24, 0.26, 0.34))
-		_fill_rect(img, 5, 23, 38, 4, Color(0.36, 0.38, 0.48))
+		_fill_rect(img, 10, 20, 28, 24, Color(0.08, 0.09, 0.12))
+		_fill_rect(img, 12, 23, 24, 18, Color(0.24, 0.26, 0.34))
+		_fill_rect(img, 12, 23, 24, 4, Color(0.36, 0.38, 0.48))
 		_fill_rect(img, 17, 8, 14, 14, Color(0.8, 0.72, 0.58))
 		_fill_rect(img, 20, 13, 3, 3, Color(0.08, 0.08, 0.1))
 		_fill_rect(img, 26, 13, 3, 3, Color(0.08, 0.08, 0.1))
@@ -53,11 +53,16 @@ static func shape_texture(kind: String, color: Color) -> Texture2D:
 		_fill_rect(img, 17, 20, 3, 3, Color(0.05, 0.05, 0.07))
 		_fill_rect(img, 27, 20, 3, 3, Color(0.05, 0.05, 0.07))
 	elif kind == "hex":
-		_fill_poly(img, _hex(24, 26, 22), edge)
-		_fill_poly(img, _hex(24, 26, 17), color)
-		_fill_rect(img, 16, 22, 4, 4, Color(0.05, 0.04, 0.05))
-		_fill_rect(img, 28, 22, 4, 4, Color(0.05, 0.04, 0.05))
-		_fill_rect(img, 18, 30, 12, 3, lit)
+		_fill_poly(img, PackedVector2Array([Vector2(8, 20), Vector2(1, 4), Vector2(16, 16)]), edge)
+		_fill_poly(img, PackedVector2Array([Vector2(40, 20), Vector2(47, 4), Vector2(32, 16)]), edge)
+		_fill_poly(img, PackedVector2Array([Vector2(4, 8), Vector2(10, 16), Vector2(7, 18)]), lit)
+		_fill_poly(img, PackedVector2Array([Vector2(44, 8), Vector2(38, 16), Vector2(41, 18)]), lit)
+		_fill_poly(img, _hex(24, 28, 18), edge)
+		_fill_poly(img, _hex(24, 28, 14), color)
+		_fill_rect(img, 11, 16, 26, 3, Color(0.92, 0.74, 0.28))
+		_fill_rect(img, 15, 24, 5, 4, Color(1.0, 0.32, 0.14))
+		_fill_rect(img, 28, 24, 5, 4, Color(1.0, 0.32, 0.14))
+		_fill_rect(img, 18, 32, 12, 3, Color(0.16, 0.04, 0.04))
 	else:
 		_fill_rect(img, 6, 8, 36, 36, edge)
 		_fill_rect(img, 9, 11, 30, 30, color)
@@ -138,10 +143,10 @@ static func cone_texture() -> Texture2D:
 		for x in n:
 			var dx := (float(x) - c) / c
 			var dy := (float(y) - c) / c
-			if dx < 0.0:
+			if dx < -0.22:
 				continue
-			var along := clampf(dx, 0.0, 1.0)
-			var half_w := lerpf(0.04, 0.38, along)
+			var along: float = clampf((dx + 0.22) / 1.22, 0.0, 1.0)
+			var half_w: float = lerpf(0.30, 0.74, along)
 			var side := absf(dy) / maxf(half_w, 0.001)
 			if side > 1.0:
 				continue

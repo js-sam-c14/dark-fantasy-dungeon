@@ -14,7 +14,7 @@ Open the Controls menu from the title, pause, or death screen.
 
 ## Run
 
-Each floor is a small 2x2 set of rooms. Clear the enemies and the stairs unlock. A boss only waits on every 5th floor. Deeper floors hit harder and add new enemy types. Death ends the run and reloads floor 1.
+Each floor is a small 2x2 set of rooms. A gold sigil marks where you arrive. Clear the enemies and the stairs unlock. A boss only waits on every 5th floor. Deeper floors hit harder and add new enemy types. Death ends the run and reloads floor 1. Quit is on the title, pause, and death menus.
 
 You begin with a Rusty Sword, 2 stimpacks, and 1 spirit vial. Attack speed, reach, and arc match the stat bars. Magic and blaze weapons spend spirit. Projectiles list a pierce count: that is how many enemies a shot passes through before it stops. Walls still stop everything.
 

@@ -87,3 +87,47 @@ static func _line(host: Node, pts: PackedVector2Array, width: float, color: Colo
 	var tw := line.create_tween()
 	tw.tween_property(line, "modulate:a", 0.0, time)
 	tw.finished.connect(line.queue_free)
+
+
+static func pulse(host: Node, pos: Vector2, color: Color, time: float) -> void:
+	if host == null:
+		return
+	var root := Node2D.new()
+	root.z_index = 40
+	host.add_child(root)
+	root.global_position = pos
+	var line := Line2D.new()
+	line.width = 2.4
+	line.default_color = color
+	line.closed = true
+	line.joint_mode = Line2D.LINE_JOINT_ROUND
+	line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	line.end_cap_mode = Line2D.LINE_CAP_ROUND
+	var pts := PackedVector2Array()
+	for i in 18:
+		var ang: float = TAU * float(i) / 18.0
+		pts.append(Vector2.from_angle(ang) * 14.0)
+	line.points = pts
+	root.add_child(line)
+	root.scale = Vector2(0.2, 0.2)
+	var tw := root.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(root, "scale", Vector2(2.6, 2.6), time).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(root, "modulate:a", 0.0, time)
+	tw.finished.connect(root.queue_free)
+
+
+static func afterimage(host: Node, pos: Vector2, color: Color) -> void:
+	if host == null:
+		return
+	var poly := Polygon2D.new()
+	poly.z_index = 4
+	poly.polygon = PackedVector2Array([
+		Vector2(-8, -3), Vector2(8, -3), Vector2(6, 7), Vector2(-6, 7)
+	])
+	poly.color = Color(color.r, color.g, color.b, 0.5)
+	host.add_child(poly)
+	poly.global_position = pos
+	var tw := poly.create_tween()
+	tw.tween_property(poly, "modulate:a", 0.0, 0.22)
+	tw.finished.connect(poly.queue_free)

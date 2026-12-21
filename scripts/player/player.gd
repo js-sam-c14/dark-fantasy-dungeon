@@ -48,6 +48,7 @@ var sprinting := false
 var figure: Node2D
 var held: Sprite2D
 var camera: Camera2D
+var body_light: PointLight2D
 var aim_light: PointLight2D
 var shown_aim := Vector2.DOWN
 var held_len := 22.0
@@ -96,7 +97,7 @@ func _ready() -> void:
 func _add_shadow() -> void:
 	var shadow := Polygon2D.new()
 	shadow.polygon = PackedVector2Array([
-		Vector2(-8, 6), Vector2(8, 6), Vector2(5, 9), Vector2(-5, 9)
+		Vector2(-6, 5), Vector2(6, 5), Vector2(4, 8), Vector2(-4, 8)
 	])
 	shadow.color = Color(0, 0, 0, 0.4)
 	shadow.z_index = -2
@@ -105,13 +106,14 @@ func _add_shadow() -> void:
 
 func _add_player_light() -> void:
 	var light := PointLight2D.new()
-	Art.configure_light(light, Color(0.7, 0.76, 0.9), 0.32, 0.72)
+	body_light = light
+	Art.configure_light(light, Color(0.86, 0.9, 1.0), 0.86, 1.22)
 	add_child(light)
 	aim_light = PointLight2D.new()
 	aim_light.texture = Art.cone_texture()
-	aim_light.texture_scale = 2.15
-	aim_light.color = Color(1.0, 0.84, 0.58)
-	aim_light.energy = 1.05
+	aim_light.texture_scale = 2.7
+	aim_light.color = Color(1.0, 0.86, 0.62)
+	aim_light.energy = 1.2
 	aim_light.shadow_enabled = true
 	aim_light.shadow_filter = Light2D.SHADOW_FILTER_PCF5
 	aim_light.shadow_color = Color(0, 0, 0, 1)
@@ -152,6 +154,7 @@ func _physics_process(delta: float) -> void:
 		dodge_left = 0.12
 		dodge_cd = 0.48
 		invuln = 0.18
+		Vfx.afterimage(get_tree().current_scene, global_position, Color(0.78, 0.86, 1.0))
 	if Input.is_action_just_pressed("quick_attack"):
 		_attack(false)
 	elif Input.is_action_just_pressed("heavy_attack"):
@@ -225,6 +228,8 @@ func _attack(heavy: bool) -> void:
 
 func _cast_magic(w: Dictionary, aim: Vector2, dmg: float, heavy: bool) -> void:
 	var style := str(w.get("style", "bolt"))
+	Vfx.burst(get_tree().current_scene, global_position + aim * 12.0, Color(0.62, 0.78, 1.35))
+	Vfx.pulse(get_tree().current_scene, global_position, Color(0.5, 0.68, 1.2), 0.24)
 	var base_spd := float(w.get("shot_speed", 360.0))
 	var pierce := int(w.get("pierce", 1))
 	if style == "flames":
@@ -266,6 +271,8 @@ func _melee(w: Dictionary, aim: Vector2, dmg: float, heavy: bool, crit: bool) ->
 		arc = maxf(-0.2, arc - 0.16)
 	var style := str(w.get("style", ""))
 	var tint := Color(0.9, 0.94, 1.0)
+	if crit:
+		Vfx.burst(get_tree().current_scene, global_position + aim * 16.0, Color(1.2, 0.92, 0.4))
 	if style == "blaze":
 		tint = Color(1.45, 0.46, 0.14)
 		Vfx.slash(get_tree().current_scene, global_position, aim, reach, heavy, tint)
@@ -554,8 +561,8 @@ func _sync_held() -> void:
 		tint = tint.lerp(Color(1.0, 0.42, 0.12), 0.5)
 	elif ItemDB.is_magic(w):
 		tint = tint.lerp(Color(0.62, 0.5, 1.0), 0.35)
-	Art.apply_weapon(held, key, 48.0, tint)
-	held_len = 24.0
+	Art.apply_weapon(held, key, 32.0, tint)
+	held_len = 15.0
 
 
 func _animate() -> void:
@@ -568,15 +575,15 @@ func _animate() -> void:
 	else:
 		shown_aim = aim
 	if aim_light:
-		aim_light.rotation = aim.angle()
-		aim_light.position = aim * 4.0
+		aim_light.rotation = shown_aim.angle()
+		aim_light.position = -shown_aim * 36.0
 	var moving := velocity.length() > 20.0 and dodge_left <= 0.0
 	var rate := 90.0 if sprinting else (140.0 if moving else 420.0)
 	var bob := sin(float(Time.get_ticks_msec()) / rate) * (1.2 if moving else 0.4)
 	figure.position = Vector2(lunge.x * 0.25, bob + lunge.y * 0.12)
 	if held and held.visible:
 		var side := Vector2(-shown_aim.y, shown_aim.x)
-		var grip := side * 14.0 + shown_aim * 6.0
+		var grip := side * 9.0 + shown_aim * 3.0
 		held.position = grip + shown_aim * held_len
 		held.rotation = shown_aim.angle() + PI * 0.5
 		held.flip_h = false

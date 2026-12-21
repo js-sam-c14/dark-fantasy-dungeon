@@ -40,6 +40,8 @@ var pending_chest = null
 var pause_root: Panel
 var death_root: Control
 var death_floor: Label
+var death_title: Label
+var death_rule: ColorRect
 var title_root: Control
 var inventory_root: Panel
 var inv_weapon_panels: Array = []
@@ -152,12 +154,44 @@ func _box(bg: Color, border: Color, width: int) -> StyleBoxFlat:
 	sb.bg_color = bg
 	sb.border_color = border
 	sb.set_border_width_all(width)
-	sb.set_corner_radius_all(3)
+	sb.set_corner_radius_all(4)
 	sb.content_margin_left = 8
 	sb.content_margin_right = 8
 	sb.content_margin_top = 6
 	sb.content_margin_bottom = 6
+	sb.shadow_color = Color(0.42, 0.3, 0.08, 0.45)
+	sb.shadow_size = 5
+	sb.shadow_offset = Vector2(0, 2)
 	return sb
+
+
+func _trim(panel: Control) -> void:
+	var gold := Color(0.9, 0.74, 0.38, 0.95)
+	_corner(panel, Control.PRESET_TOP_LEFT, 8.0, 8.0, 18.0, 14.0, gold)
+	_corner(panel, Control.PRESET_TOP_RIGHT, -8.0, 8.0, -18.0, 14.0, gold)
+	_corner(panel, Control.PRESET_BOTTOM_LEFT, 8.0, -8.0, 18.0, -14.0, gold)
+	_corner(panel, Control.PRESET_BOTTOM_RIGHT, -8.0, -8.0, -18.0, -14.0, gold)
+
+
+func _corner(panel: Control, preset: Control.LayoutPreset, ax: float, ay: float, bx: float, by: float, color: Color) -> void:
+	var h := ColorRect.new()
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.color = color
+	h.set_anchors_preset(preset)
+	h.offset_left = minf(ax, bx)
+	h.offset_right = maxf(ax, bx)
+	h.offset_top = ay - 1.0
+	h.offset_bottom = ay + 1.0
+	panel.add_child(h)
+	var v := ColorRect.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.color = color
+	v.set_anchors_preset(preset)
+	v.offset_left = ax - 1.0
+	v.offset_right = ax + 1.0
+	v.offset_top = minf(ay, by)
+	v.offset_bottom = maxf(ay, by)
+	panel.add_child(v)
 
 
 func _style_button(button: Button) -> void:
@@ -338,7 +372,7 @@ func _build_chest() -> void:
 	chest_root.offset_right = 300
 	chest_root.offset_bottom = 140
 	chest_root.visible = false
-	chest_root.add_theme_stylebox_override("panel", _box(Color(0.05, 0.04, 0.07, 0.97), Color(0.7, 0.56, 0.28), 1))
+	chest_root.add_theme_stylebox_override("panel", _box(Color(0.05, 0.04, 0.07, 0.97), Color(0.82, 0.66, 0.32), 2))
 	add_child(chest_root)
 	var title := Label.new()
 	title.text = "Choose one"
@@ -357,6 +391,7 @@ func _build_chest() -> void:
 		_style_button(button)
 		chest_root.add_child(button)
 		chest_buttons.append(button)
+	_trim(chest_root)
 
 
 func _menu_panel(wide: float, tall: float) -> Panel:
@@ -366,27 +401,30 @@ func _menu_panel(wide: float, tall: float) -> Panel:
 	panel.offset_top = -tall * 0.5
 	panel.offset_right = wide * 0.5
 	panel.offset_bottom = tall * 0.5
-	panel.add_theme_stylebox_override("panel", _box(Color(0.04, 0.035, 0.05, 0.96), Color(0.55, 0.44, 0.26), 1))
+	panel.add_theme_stylebox_override("panel", _box(Color(0.04, 0.035, 0.05, 0.96), Color(0.82, 0.66, 0.32), 2))
 	panel.visible = false
 	add_child(panel)
 	return panel
 
 
 func _build_pause() -> void:
-	pause_root = _menu_panel(340, 250)
-	var title := _center_title(pause_root, "Paused", 22, 18)
+	pause_root = _menu_panel(360, 332)
+	var title := _center_title(pause_root, "Paused", 22, 16)
+	title.size = Vector2(360, 32)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var body := Label.new()
 	body.text = "The crypt holds."
-	body.position = Vector2(20, 58)
-	body.size = Vector2(300, 24)
+	body.position = Vector2(0, 56)
+	body.size = Vector2(360, 24)
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_theme_font_size_override("font_size", 13)
 	body.add_theme_color_override("font_color", Color(0.7, 0.66, 0.58))
 	pause_root.add_child(body)
-	_menu_button(pause_root, "Resume", Vector2(80, 100), _resume)
-	_menu_button(pause_root, "Controls", Vector2(80, 146), _open_controls)
-	_menu_button(pause_root, "New run", Vector2(80, 192), _restart)
+	_menu_button(pause_root, "Resume", Vector2(90, 96), _resume)
+	_menu_button(pause_root, "Controls", Vector2(90, 146), _open_controls)
+	_menu_button(pause_root, "New run", Vector2(90, 196), _restart)
+	_menu_button(pause_root, "Quit", Vector2(90, 246), _quit_game)
+	_trim(pause_root)
 
 
 func _build_death() -> void:
@@ -396,19 +434,31 @@ func _build_death() -> void:
 	death_root.visible = false
 	death_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(death_root)
-	var title := Label.new()
-	title.text = "YOU DIED"
-	title.set_anchors_preset(Control.PRESET_CENTER)
-	title.offset_left = -220
-	title.offset_top = -170
-	title.offset_right = 220
-	title.offset_bottom = -110
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 48)
-	title.add_theme_color_override("font_color", Color(0.72, 0.08, 0.08))
-	title.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	title.add_theme_constant_override("outline_size", 6)
-	death_root.add_child(title)
+	death_title = Label.new()
+	death_title.text = "YOU DIED"
+	death_title.set_anchors_preset(Control.PRESET_CENTER)
+	death_title.offset_left = -220
+	death_title.offset_top = -180
+	death_title.offset_right = 220
+	death_title.offset_bottom = -110
+	death_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	death_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	death_title.add_theme_font_size_override("font_size", 52)
+	death_title.add_theme_color_override("font_color", Color(0.82, 0.08, 0.08))
+	death_title.add_theme_color_override("font_outline_color", Color(0.2, 0.0, 0.0))
+	death_title.add_theme_constant_override("outline_size", 8)
+	death_title.pivot_offset = Vector2(220, 35)
+	death_root.add_child(death_title)
+	death_rule = ColorRect.new()
+	death_rule.color = Color(0.75, 0.18, 0.12, 0.95)
+	death_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	death_rule.set_anchors_preset(Control.PRESET_CENTER)
+	death_rule.offset_left = -110
+	death_rule.offset_right = 110
+	death_rule.offset_top = -108
+	death_rule.offset_bottom = -105
+	death_rule.pivot_offset = Vector2(110, 1.5)
+	death_root.add_child(death_rule)
 	death_floor = Label.new()
 	death_floor.set_anchors_preset(Control.PRESET_CENTER)
 	death_floor.offset_left = -260
@@ -423,23 +473,33 @@ func _build_death() -> void:
 	var again := Button.new()
 	again.text = "New run"
 	again.set_anchors_preset(Control.PRESET_CENTER)
-	again.offset_left = -190
-	again.offset_top = 40
-	again.offset_right = -10
-	again.offset_bottom = 80
+	again.offset_left = -90
+	again.offset_top = 10
+	again.offset_right = 90
+	again.offset_bottom = 50
 	again.pressed.connect(_restart)
 	_style_button(again)
 	death_root.add_child(again)
 	var controls := Button.new()
 	controls.text = "Controls"
 	controls.set_anchors_preset(Control.PRESET_CENTER)
-	controls.offset_left = 10
-	controls.offset_top = 40
-	controls.offset_right = 190
-	controls.offset_bottom = 80
+	controls.offset_left = -90
+	controls.offset_top = 62
+	controls.offset_right = 90
+	controls.offset_bottom = 102
 	controls.pressed.connect(_open_controls)
 	_style_button(controls)
 	death_root.add_child(controls)
+	var quit := Button.new()
+	quit.text = "Quit"
+	quit.set_anchors_preset(Control.PRESET_CENTER)
+	quit.offset_left = -90
+	quit.offset_top = 114
+	quit.offset_right = 90
+	quit.offset_bottom = 154
+	quit.pressed.connect(_quit_game)
+	_style_button(quit)
+	death_root.add_child(quit)
 
 
 func _build_title() -> void:
@@ -466,7 +526,7 @@ func _build_title() -> void:
 	bio.text = "Under a dead chapel, the crypt keeps no maps. Take a weapon, spend spirit on magic, and keep a talisman close. Floors get meaner as you descend. Every fifth floor, a warden guards the stair."
 	bio.set_anchors_preset(Control.PRESET_CENTER)
 	bio.offset_left = -280
-	bio.offset_top = -160
+	bio.offset_top = -150
 	bio.offset_right = 280
 	bio.offset_bottom = -70
 	bio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -494,6 +554,25 @@ func _build_title() -> void:
 	controls.pressed.connect(_open_controls)
 	_style_button(controls)
 	title_root.add_child(controls)
+	var quit := Button.new()
+	quit.text = "Quit"
+	quit.set_anchors_preset(Control.PRESET_CENTER)
+	quit.offset_left = -92
+	quit.offset_top = 80
+	quit.offset_right = 92
+	quit.offset_bottom = 120
+	quit.pressed.connect(_quit_game)
+	_style_button(quit)
+	title_root.add_child(quit)
+	var rule := ColorRect.new()
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rule.color = Color(0.78, 0.62, 0.32, 0.9)
+	rule.set_anchors_preset(Control.PRESET_CENTER)
+	rule.offset_left = -70
+	rule.offset_right = 70
+	rule.offset_top = -166
+	rule.offset_bottom = -164
+	title_root.add_child(rule)
 
 
 func _center_title(parent: Control, text: String, size: int, y: float) -> Label:
@@ -527,7 +606,7 @@ func _build_controls() -> void:
 	controls_root.offset_bottom = 250
 	controls_root.visible = false
 	controls_root.mouse_filter = Control.MOUSE_FILTER_STOP
-	controls_root.add_theme_stylebox_override("panel", _box(Color(0.035, 0.028, 0.04, 0.98), Color(0.75, 0.6, 0.32), 1))
+	controls_root.add_theme_stylebox_override("panel", _box(Color(0.035, 0.028, 0.04, 0.98), Color(0.82, 0.66, 0.32), 2))
 	add_child(controls_root)
 	var title := Label.new()
 	title.text = "CONTROLS"
@@ -577,6 +656,7 @@ func _build_controls() -> void:
 	back.pressed.connect(_close_controls)
 	_style_button(back)
 	controls_root.add_child(back)
+	_trim(controls_root)
 
 
 func _control_head(at: Vector2, text: String) -> void:
@@ -623,7 +703,7 @@ func _build_inventory() -> void:
 	inventory_root.offset_right = 450
 	inventory_root.offset_bottom = 270
 	inventory_root.visible = false
-	inventory_root.add_theme_stylebox_override("panel", _box(Color(0.045, 0.04, 0.055, 0.98), Color(0.58, 0.46, 0.26), 1))
+	inventory_root.add_theme_stylebox_override("panel", _box(Color(0.045, 0.04, 0.055, 0.98), Color(0.82, 0.66, 0.32), 2))
 	add_child(inventory_root)
 	var title := Label.new()
 	title.text = "Inventory"
@@ -753,14 +833,14 @@ func _build_inventory() -> void:
 	inv_tali_icons = [big.get_child(0), small.get_child(0)]
 	var an := Label.new()
 	an.position = Vector2(620, 168)
-	an.size = Vector2(180, 36)
+	an.size = Vector2(250, 40)
 	an.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	an.add_theme_font_size_override("font_size", 12)
-	an.add_theme_color_override("font_color", Color(0.86, 0.82, 0.74))
+	an.add_theme_color_override("font_color", Color(0.9, 0.86, 0.76))
 	inventory_root.add_child(an)
 	var bn := Label.new()
-	bn.position = Vector2(620, 206)
-	bn.size = Vector2(180, 36)
+	bn.position = Vector2(620, 210)
+	bn.size = Vector2(250, 40)
 	bn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bn.add_theme_font_size_override("font_size", 12)
 	bn.add_theme_color_override("font_color", Color(0.7, 0.68, 0.64))
@@ -776,6 +856,7 @@ func _build_inventory() -> void:
 	drag_label.add_theme_color_override("font_color", Color(1, 0.92, 0.7))
 	drag_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(drag_label)
+	_trim(inventory_root)
 
 
 func _item_card(pos: Vector2, title: String) -> Panel:
@@ -937,6 +1018,8 @@ func _animate_panel(node: Control, opening: bool) -> void:
 		if not fullscreen:
 			tw.tween_property(node, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		node.set_meta("pop", tw)
+		if node == death_root:
+			_play_death()
 		return
 	if not node.visible:
 		node.scale = Vector2.ONE
@@ -952,6 +1035,34 @@ func _animate_panel(node: Control, opening: bool) -> void:
 		close.tween_property(node, "scale", Vector2(0.96, 0.96), 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	close.chain().tween_callback(_hide_panel.bind(node))
 	node.set_meta("pop", close)
+
+
+func _play_death() -> void:
+	if death_title == null:
+		return
+	death_title.pivot_offset = Vector2(220, 35)
+	death_title.scale = Vector2(2.35, 2.35)
+	death_title.rotation_degrees = -7.0
+	death_title.modulate = Color(2.4, 0.45, 0.35, 1.0)
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.set_parallel(true)
+	tw.tween_property(death_title, "scale", Vector2.ONE, 0.62).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(death_title, "modulate", Color(1, 1, 1, 1), 0.45)
+	var spin := create_tween()
+	spin.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	spin.tween_property(death_title, "rotation_degrees", 4.0, 0.14).set_trans(Tween.TRANS_SINE)
+	spin.tween_property(death_title, "rotation_degrees", -2.0, 0.12)
+	spin.tween_property(death_title, "rotation_degrees", 0.0, 0.16)
+	if death_rule:
+		death_rule.pivot_offset = Vector2(110, 1.5)
+		death_rule.scale = Vector2(0.05, 1.0)
+		var bar := create_tween()
+		bar.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		bar.tween_property(death_rule, "scale", Vector2.ONE, 0.48).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var flash := pain.color
+	flash.a = 0.55
+	pain.color = flash
 
 
 func _hide_panel(node: Control) -> void:
@@ -1141,7 +1252,12 @@ func _paint_talisman(ui_index: int, active: bool) -> void:
 		inv_icon.texture = tex
 		hud_icon.modulate = Color.WHITE
 		inv_icon.modulate = Color.WHITE
-		inv_tali_names[ui_index].text = str(item.get("name", "Talisman"))
+		var name: String = str(item.get("name", "Talisman"))
+		var blurb: String = str(item.get("blurb", ""))
+		if blurb == "":
+			inv_tali_names[ui_index].text = name
+		else:
+			inv_tali_names[ui_index].text = "%s\n%s" % [name, blurb]
 	else:
 		hud_icon.texture = null
 		inv_icon.texture = null
@@ -1187,7 +1303,23 @@ func open_chest(chest, rewards: Array) -> void:
 		var button: Button = chest_buttons[i]
 		button.text = ItemDB.describe(reward)
 		button.add_theme_color_override("font_color", ItemDB.rarity_color(str(reward.get("rarity", "common"))))
+		var item: Dictionary = reward.get("item", {})
+		var magic := false
+		if str(reward.get("kind", "")) == "weapon" and ItemDB.is_magic(item):
+			magic = true
+		if magic:
+			_style_magic_button(button)
+		else:
+			_style_button(button)
 	_set_mode("chest")
+
+
+func _style_magic_button(button: Button) -> void:
+	var blue := Color(0.38, 0.66, 1.0)
+	button.add_theme_stylebox_override("normal", _box(Color(0.05, 0.07, 0.14), blue, 3))
+	button.add_theme_stylebox_override("hover", _box(Color(0.08, 0.12, 0.2), blue.lightened(0.12), 3))
+	button.add_theme_stylebox_override("pressed", _box(Color(0.04, 0.06, 0.12), blue.darkened(0.12), 3))
+	button.add_theme_color_override("font_hover_color", Color(0.9, 0.94, 1.0))
 
 
 func _pick_reward(index: int) -> void:
@@ -1209,3 +1341,7 @@ func _resume() -> void:
 func _restart() -> void:
 	get_tree().paused = false
 	get_tree().reload_current_scene()
+
+
+func _quit_game() -> void:
+	get_tree().quit()

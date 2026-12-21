@@ -41,6 +41,7 @@ func unlock() -> void:
 	light.set_meta("phase", 0.0)
 	light.add_to_group("torches")
 	add_child(light)
+	Vfx.pulse(get_tree().current_scene, global_position, Color(1.0, 0.86, 0.45), 0.5)
 
 
 func can_interact() -> bool:
