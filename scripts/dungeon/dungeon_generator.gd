@@ -208,6 +208,10 @@ func _build() -> void:
 	_populate(room_by)
 	hud.set_depth(depth)
 	hud.reveal_boss(false)
+	Sfx.set_tension(is_boss_floor())
+	if depth > 1:
+		Sfx.world("descend", player.global_position, 0.0, 1.0)
+		Sfx.world("level", player.global_position, 0.0, 1.0)
 	if not is_boss_floor() and _living_count() <= 0 and stairs_node:
 		stairs_node.unlock()
 
@@ -296,11 +300,12 @@ func _spawn_boss(room: Room) -> void:
 	boss.died.connect(_on_boss_died)
 	hud.on_boss_health(boss.health, boss.max_health)
 	hud.set_boss_name(boss.display_name)
+	Sfx.world("roar", boss.global_position, -1.0, 0.66)
 
 
 func _spawn_stairs(room: Room, boss_floor: bool) -> void:
 	var stairs := Stairway.new()
-	stairs.locked_reason = "Sealed — kill the warden" if boss_floor else "Sealed — clear the floor"
+	stairs.locked_reason = "Sealed — kill the warden" if boss_floor else "Sealed — clear the level"
 	stairs.setup(self)
 	actors.add_child(stairs)
 	stairs.global_position = room.center() + Vector2(0, 70)

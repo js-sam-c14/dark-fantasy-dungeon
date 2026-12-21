@@ -105,6 +105,7 @@ func resolve(index: int) -> void:
 		glow.set_meta("base_energy", 0.08)
 		glow.color = Color(0.4, 0.3, 0.2)
 	Vfx.burst(get_tree().current_scene, global_position, Color(1.0, 0.8, 0.35))
+	Sfx.world("chest", global_position, 0.0, randf_range(0.94, 1.04))
 
 
 func silence() -> void:

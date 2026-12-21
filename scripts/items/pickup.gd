@@ -80,6 +80,7 @@ func interact(player) -> void:
 		player.receive_reward({"kind": kind, "rarity": data.get("rarity", "common"), "item": data})
 		queue_free()
 		return
+	Sfx.world("pickup", global_position, -2.0, randf_range(0.96, 1.06))
 	if displaced == null:
 		queue_free()
 		return

@@ -120,7 +120,7 @@ func _build() -> void:
 	sp_label = _label(Vector2(206, 28), 11, Color(0.8, 0.88, 1.0))
 	st_label = _label(Vector2(170, 41), 11, Color(0.78, 0.95, 0.78))
 	depth_label = _label(Vector2(22, 60), 13, Color(0.86, 0.8, 0.66))
-	depth_label.text = "FLOOR 1"
+	depth_label.text = "LEVEL 1"
 
 	_build_hotbar()
 	_build_consumable()
@@ -523,7 +523,7 @@ func _build_title() -> void:
 	title.add_theme_constant_override("outline_size", 6)
 	title_root.add_child(title)
 	var bio := Label.new()
-	bio.text = "Under a dead chapel, the crypt keeps no maps. Take a weapon, spend spirit on magic, and keep a talisman close. Floors get meaner as you descend. Every fifth floor, a warden guards the stair."
+	bio.text = "Under a dead chapel, the crypt keeps no maps. Take a weapon, spend spirit on magic, and keep a talisman close. Levels get meaner as you descend. Every fifth level, a warden guards the stair."
 	bio.set_anchors_preset(Control.PRESET_CENTER)
 	bio.offset_left = -280
 	bio.offset_top = -150
@@ -986,6 +986,13 @@ func _tali_real(ui_index: int) -> int:
 
 
 func _set_mode(next: String) -> void:
+	if next != mode and next != "dead":
+		if mode == "chest" and next == "play":
+			pass
+		elif next == "play":
+			Sfx.ui("ui")
+		else:
+			Sfx.ui("ui_open")
 	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root]
 	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls"]
 	mode = next
@@ -1121,7 +1128,7 @@ func _on_died() -> void:
 	var dungeon := get_tree().get_first_node_in_group("dungeon")
 	if dungeon:
 		reached = dungeon.depth
-	death_floor.text = "Floor %d\nA crypt with no map. Death ends the run.\nThe crypt resets. Every foe is waiting again." % reached
+	death_floor.text = "Level %d\nA crypt with no map. Death ends the run.\nThe crypt resets. Every foe is waiting again." % reached
 	_set_mode("dead")
 
 
@@ -1270,7 +1277,7 @@ func _paint_talisman(ui_index: int, active: bool) -> void:
 
 
 func set_depth(value: int) -> void:
-	depth_label.text = "FLOOR %d" % value
+	depth_label.text = "LEVEL %d" % value
 
 
 func toast(text: String) -> void:

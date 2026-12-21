@@ -143,17 +143,17 @@ static func cone_texture() -> Texture2D:
 		for x in n:
 			var dx := (float(x) - c) / c
 			var dy := (float(y) - c) / c
-			if dx < -0.22:
+			if dx < 0.0:
 				continue
-			var along: float = clampf((dx + 0.22) / 1.22, 0.0, 1.0)
-			var half_w: float = lerpf(0.30, 0.74, along)
+			var along: float = clampf(dx, 0.0, 1.0)
+			var half_w: float = lerpf(0.58, 0.98, along)
 			var side := absf(dy) / maxf(half_w, 0.001)
 			if side > 1.0:
 				continue
-			var edge := 1.0 - _smooth((side - 0.45) / 0.55)
-			var fall := (1.0 - along) * (1.0 - along)
-			var core := 1.0 - _smooth(side / 0.32)
-			var a := clampf(edge * (0.18 + fall * 0.85) + core * fall * 0.55, 0.0, 1.0)
+			var edge := 1.0 - _smooth((side - 0.28) / 0.72)
+			var fall: float = pow(1.0 - along, 0.85) * (1.0 - _smooth((along - 0.42) / 0.58))
+			var core := 1.0 - _smooth(side / 0.45)
+			var a := clampf(edge * fall * (0.45 + 0.55 * core), 0.0, 1.0)
 			img.set_pixel(x, y, Color(1, 1, 1, a))
 	_cone_tex = ImageTexture.create_from_image(img)
 	return _cone_tex

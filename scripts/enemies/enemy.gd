@@ -43,6 +43,10 @@ var wants_separate := true
 var warning := false
 var alert := false
 var alert_left := 0.0
+var hp_root: Node2D
+var hp_fill: Polygon2D
+var bar_half := 11.0
+var step_wait := 0.0
 
 
 func _ready() -> void:
@@ -153,6 +157,7 @@ func _build() -> void:
 	telegraph.z_index = -1
 	add_child(telegraph)
 	add_to_group("enemies")
+	_add_hp_bar()
 
 
 func _add_shadow() -> void:
@@ -177,6 +182,7 @@ func _physics_process(delta: float) -> void:
 	elif wants_separate:
 		_separate()
 	move_and_slide()
+	_footsteps(delta)
 	_animate(delta)
 
 
@@ -216,6 +222,7 @@ func _melee_ai(delta: float) -> void:
 			if dist <= attack_range + 8.0 and not p.dead and not _wall_between(p.global_position):
 				p.take_damage(damage)
 				Vfx.slash(get_tree().current_scene, global_position, dir, attack_range, false)
+			_swing_sound(false)
 			attack_wait = attack_cooldown
 		return
 	attack_wait = maxf(attack_wait - delta, 0.0)
@@ -231,6 +238,7 @@ func _melee_ai(delta: float) -> void:
 		if attack_wait <= 0.0:
 			windup_left = windup
 			_show_telegraph(attack_range + 4.0)
+			_voice(-8.0)
 
 
 func _ranged_ai(delta: float) -> void:
@@ -258,6 +266,8 @@ func _ranged_ai(delta: float) -> void:
 			_hide_telegraph()
 			if can_shoot and not p.dead:
 				Projectile.spawn(get_parent(), global_position + dir * 16.0, dir, damage, false, shot_speed, shot_radius, shot_color)
+				var shot_id := "magic" if archetype == "mage" or archetype == "wraith" else "arrow"
+				Sfx.world(shot_id, global_position, -2.0, randf_range(0.92, 1.08))
 			attack_wait = attack_cooldown
 		return
 	attack_wait = maxf(attack_wait - delta, 0.0)
@@ -272,16 +282,102 @@ func _ranged_ai(delta: float) -> void:
 		velocity = Vector2.ZERO
 		if attack_wait <= 0.0:
 			windup_left = windup
+			_voice(-8.0)
 
 
 func _update_alert(delta: float, see: bool) -> void:
 	if see:
+		if not alert:
+			_voice(-2.0)
 		alert = true
 		alert_left = 6.0
 	elif alert:
 		alert_left -= delta
 		if alert_left <= 0.0:
 			alert = false
+
+
+func _voice(volume_db: float) -> void:
+	var id := "hiss"
+	var pitch := randf_range(0.9, 1.12)
+	match archetype:
+		"skeleton", "crawler":
+			id = "bone"
+		"demon", "brute", "knight":
+			id = "roar"
+			pitch = randf_range(0.78, 1.0)
+		"wraith", "mage":
+			id = "ghost"
+			pitch = randf_range(0.92, 1.18)
+		"boss":
+			id = "roar"
+			pitch = randf_range(0.64, 0.8)
+	Sfx.world(id, global_position, volume_db, pitch)
+
+
+func _swing_sound(heavy: bool) -> void:
+	var id := "swing_heavy" if heavy or archetype == "brute" or archetype == "knight" else "swing"
+	Sfx.world(id, global_position, -2.0, randf_range(0.9, 1.08))
+
+
+func _footsteps(delta: float) -> void:
+	if not alert or velocity.length() < 18.0:
+		return
+	var p = _player()
+	if p == null or p.global_position.distance_to(global_position) > 400.0:
+		return
+	step_wait -= delta
+	if step_wait > 0.0:
+		return
+	var heavy: bool = is_boss or body_radius >= 16.0
+	step_wait = 0.5 if heavy else 0.38
+	var pitch: float = randf_range(0.76, 0.92) if heavy else randf_range(0.92, 1.12)
+	Sfx.step(global_position, heavy, -8.0, pitch)
+
+
+func _add_hp_bar() -> void:
+	bar_half = 16.0 if is_boss else 11.0
+	hp_root = Node2D.new()
+	hp_root.z_index = 12
+	hp_root.position = Vector2(0.0, foot - sprite_height * 0.5 - 8.0)
+	add_child(hp_root)
+	var bg := Polygon2D.new()
+	bg.color = Color(0.02, 0.015, 0.02, 0.92)
+	bg.polygon = _bar_rect(-bar_half - 1.0, bar_half + 1.0, 3.0)
+	_unlit(bg)
+	hp_root.add_child(bg)
+	hp_fill = Polygon2D.new()
+	if is_boss:
+		hp_fill.color = Color(0.9, 0.14, 0.12, 1.0)
+	elif elite:
+		hp_fill.color = Color(0.95, 0.62, 0.22, 1.0)
+	else:
+		hp_fill.color = Color(0.82, 0.2, 0.16, 1.0)
+	_unlit(hp_fill)
+	hp_root.add_child(hp_fill)
+	_sync_hp_bar()
+
+
+func _unlit(item: CanvasItem) -> void:
+	var mat := CanvasItemMaterial.new()
+	mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	item.material = mat
+
+
+func _bar_rect(left: float, right: float, h: float) -> PackedVector2Array:
+	return PackedVector2Array([
+		Vector2(left, -h), Vector2(right, -h), Vector2(right, h), Vector2(left, h)
+	])
+
+
+func _sync_hp_bar() -> void:
+	if hp_fill == null:
+		return
+	var ratio: float = clampf(health / maxf(max_health, 1.0), 0.0, 1.0)
+	var right: float = -bar_half + bar_half * 2.0 * ratio
+	if right < -bar_half + 0.8:
+		right = -bar_half + 0.8
+	hp_fill.polygon = _bar_rect(-bar_half, right, 2.0)
 
 
 func _goal_velocity(target_pos: Vector2, spd: float) -> Vector2:
@@ -379,6 +475,10 @@ func take_damage(amount: float, hit_dir: Vector2 = Vector2.ZERO, knock: float = 
 	var col := Color(1.0, 0.82, 0.25) if crit else Color(1.0, 0.92, 0.86)
 	Vfx.number(root, global_position + Vector2(0, -28), amount, col)
 	Vfx.burst(root, global_position, Color(0.7, 0.08, 0.08, 0.9))
+	Sfx.world("hit", global_position, 0.0, randf_range(0.9, 1.12))
+	if crit:
+		Sfx.world("spark", global_position, 0.0, randf_range(0.92, 1.15))
+	_sync_hp_bar()
 	if health <= 0.0:
 		_die()
 
@@ -390,6 +490,10 @@ func _die() -> void:
 	collision_layer = 0
 	collision_mask = 0
 	set_physics_process(false)
+	if hp_root:
+		hp_root.visible = false
+	if not is_boss:
+		Sfx.world("die_enemy", global_position, 0.0, randf_range(0.88, 1.12))
 	_hide_telegraph()
 	var p = _player()
 	if p and p.has_method("add_spirit_from_kill"):

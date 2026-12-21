@@ -93,6 +93,7 @@ func _physics_process(delta: float) -> void:
 		var hit := space.intersect_ray(query)
 		if not hit.is_empty():
 			global_position = hit.position as Vector2
+			Sfx.world("tick", global_position, 0.0, randf_range(0.9, 1.12))
 			_pop()
 			return
 	global_position += motion
@@ -109,6 +110,7 @@ func _on_body_entered(body: Node) -> void:
 	if spent or body == null:
 		return
 	if body.is_in_group("walls") or body is StaticBody2D:
+		Sfx.world("tick", global_position, 0.0, randf_range(0.9, 1.12))
 		_pop()
 		return
 	if from_player and body.is_in_group("enemies") and body.has_method("take_damage"):

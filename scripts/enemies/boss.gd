@@ -93,6 +93,9 @@ func _process(delta: float) -> void:
 
 
 func _die() -> void:
+	Sfx.world("die_boss", global_position, 0.0, 1.0)
+	Sfx.duck(-8.0)
+	Sfx.set_tension(false)
 	Vfx.pulse(get_tree().current_scene, global_position, Color(1.0, 0.22, 0.12), 0.5)
 	Vfx.pulse(get_tree().current_scene, global_position, Color(0.95, 0.74, 0.28), 0.8)
 	super._die()
@@ -155,6 +158,7 @@ func _resolve(dir: Vector2, phase2: bool) -> void:
 	warning = false
 	var p = _player()
 	if pattern == 0:
+		Sfx.world("slam", global_position, 0.0, randf_range(0.9, 1.05))
 		if p and global_position.distance_to(p.global_position) <= 100.0 and not _wall_between(p.global_position):
 			_hurt_player(damage * 1.3)
 		Vfx.burst(get_tree().current_scene, global_position, Color(0.85, 0.1, 0.08))
@@ -163,10 +167,12 @@ func _resolve(dir: Vector2, phase2: bool) -> void:
 		phase_state = "recover"
 		state_time = 0.45
 	elif pattern == 1:
+		Sfx.world("magic", global_position, -2.0, 0.82)
 		Projectile.spawn(get_parent(), global_position + dir * 24.0, dir, damage * 0.9, false, shot_speed, 9.0, shot_color)
 		phase_state = "recover"
 		state_time = 0.32
 	elif pattern == 2:
+		Sfx.world("magic", global_position, -1.0, 0.74)
 		var count: int = 5 if phase2 else 3
 		var spread := 0.55
 		for i in count:
@@ -177,6 +183,7 @@ func _resolve(dir: Vector2, phase2: bool) -> void:
 		phase_state = "recover"
 		state_time = 0.48
 	else:
+		Sfx.world("roar", global_position, -2.0, 0.7)
 		aim = dir
 		phase_state = "charge"
 		state_time = 0.36

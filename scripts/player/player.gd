@@ -50,6 +50,7 @@ var held: Sprite2D
 var camera: Camera2D
 var body_light: PointLight2D
 var aim_light: PointLight2D
+var step_t := 0.0
 var shown_aim := Vector2.DOWN
 var held_len := 22.0
 
@@ -111,9 +112,9 @@ func _add_player_light() -> void:
 	add_child(light)
 	aim_light = PointLight2D.new()
 	aim_light.texture = Art.cone_texture()
-	aim_light.texture_scale = 2.7
-	aim_light.color = Color(1.0, 0.86, 0.62)
-	aim_light.energy = 1.2
+	aim_light.texture_scale = 0.88
+	aim_light.color = Color(1.0, 0.84, 0.55)
+	aim_light.energy = 1.25
 	aim_light.shadow_enabled = true
 	aim_light.shadow_filter = Light2D.SHADOW_FILTER_PCF5
 	aim_light.shadow_color = Color(0, 0, 0, 1)
@@ -155,6 +156,7 @@ func _physics_process(delta: float) -> void:
 		dodge_cd = 0.48
 		invuln = 0.18
 		Vfx.afterimage(get_tree().current_scene, global_position, Color(0.78, 0.86, 1.0))
+		Sfx.world("dodge", global_position, 0.0, randf_range(0.94, 1.08))
 	if Input.is_action_just_pressed("quick_attack"):
 		_attack(false)
 	elif Input.is_action_just_pressed("heavy_attack"):
@@ -176,6 +178,7 @@ func _physics_process(delta: float) -> void:
 		drop_weapon()
 	if Input.is_action_just_pressed("interact"):
 		_interact()
+	_steps(delta)
 	move_and_slide()
 	_update_prompt()
 	_animate()
@@ -228,6 +231,8 @@ func _attack(heavy: bool) -> void:
 
 func _cast_magic(w: Dictionary, aim: Vector2, dmg: float, heavy: bool) -> void:
 	var style := str(w.get("style", "bolt"))
+	var cast_id := "fire" if style == "flames" else "magic"
+	Sfx.world(cast_id, global_position, 0.0, randf_range(0.92, 1.08))
 	Vfx.burst(get_tree().current_scene, global_position + aim * 12.0, Color(0.62, 0.78, 1.35))
 	Vfx.pulse(get_tree().current_scene, global_position, Color(0.5, 0.68, 1.2), 0.24)
 	var base_spd := float(w.get("shot_speed", 360.0))
@@ -270,6 +275,10 @@ func _melee(w: Dictionary, aim: Vector2, dmg: float, heavy: bool, crit: bool) ->
 	if heavy:
 		arc = maxf(-0.2, arc - 0.16)
 	var style := str(w.get("style", ""))
+	var swing_id := "swing_heavy" if heavy else "swing"
+	Sfx.world(swing_id, global_position, 0.0, randf_range(0.94, 1.06))
+	if style == "blaze":
+		Sfx.world("fire", global_position, -3.0, randf_range(0.9, 1.08))
 	var tint := Color(0.9, 0.94, 1.0)
 	if crit:
 		Vfx.burst(get_tree().current_scene, global_position + aim * 16.0, Color(1.2, 0.92, 0.4))
@@ -321,9 +330,12 @@ func _weapon() -> Dictionary:
 
 
 func _switch_slot(index: int) -> void:
+	if index == current_weapon_slot:
+		return
 	current_weapon_slot = index
 	_sync_held()
 	inventory_changed.emit()
+	Sfx.ui("ui", -6.0)
 
 
 func select_weapon(index: int) -> void:
@@ -353,12 +365,14 @@ func _use_item() -> void:
 		spirit_changed.emit(spirit, max_spirit)
 		Vfx.number(get_tree().current_scene, global_position + Vector2(0, -36), 40.0, Color(0.45, 0.7, 1.0))
 	inventory_changed.emit()
+	Sfx.world("drink", global_position, 0.0, randf_range(0.94, 1.06))
 
 
 func switch_talisman() -> void:
 	active_talisman = 1 - active_talisman
 	_recompute()
 	inventory_changed.emit()
+	Sfx.ui("ui", -4.0)
 
 
 func drop_weapon() -> void:
@@ -369,6 +383,7 @@ func drop_weapon() -> void:
 	WorldPickup.spawn(get_parent(), global_position + Vector2(22, 10), "weapon", w)
 	_sync_held()
 	inventory_changed.emit()
+	Sfx.ui("ui", -2.0)
 
 
 func swap_weapons(a: int, b: int) -> void:
@@ -445,6 +460,7 @@ func receive_reward(reward: Dictionary) -> void:
 		consumables[id] = int(consumables.get(id, 0)) + amt
 		inventory_changed.emit()
 	Vfx.burst(get_parent(), global_position, ItemDB.rarity_color(str(reward.get("rarity", "common"))))
+	Sfx.world("pickup", global_position, 0.0, randf_range(0.96, 1.05))
 
 
 func _recompute() -> void:
@@ -503,6 +519,7 @@ func take_damage(amount: float) -> void:
 	health_changed.emit(health, max_health)
 	hurt.emit()
 	Vfx.number(get_tree().current_scene, global_position + Vector2(0, -36), dealt, Color(1.0, 0.35, 0.3))
+	Sfx.world("hurt", global_position, 0.0, randf_range(0.94, 1.06))
 	if health <= 0.0:
 		_die()
 
@@ -512,6 +529,9 @@ func _die() -> void:
 		return
 	dead = true
 	velocity = Vector2.ZERO
+	Sfx.world("die", global_position, 0.0, 1.0)
+	Sfx.duck(-10.0)
+	Sfx.set_tension(false)
 	died.emit()
 	set_physics_process(false)
 
@@ -576,7 +596,7 @@ func _animate() -> void:
 		shown_aim = aim
 	if aim_light:
 		aim_light.rotation = shown_aim.angle()
-		aim_light.position = -shown_aim * 36.0
+		aim_light.position = Vector2.ZERO
 	var moving := velocity.length() > 20.0 and dodge_left <= 0.0
 	var rate := 90.0 if sprinting else (140.0 if moving else 420.0)
 	var bob := sin(float(Time.get_ticks_msec()) / rate) * (1.2 if moving else 0.4)
@@ -595,6 +615,17 @@ func _animate() -> void:
 		figure.modulate = Color(0.85, 0.9, 1.0, a)
 	else:
 		figure.modulate = Color.WHITE
+
+
+func _steps(delta: float) -> void:
+	if velocity.length() < 30.0:
+		step_t = 0.08
+		return
+	step_t -= delta
+	if step_t > 0.0:
+		return
+	step_t = 0.28 if sprinting else 0.46
+	Sfx.step(global_position, false, -1.0 if sprinting else -4.0, randf_range(0.94, 1.08))
 
 
 func add_shake(amount: float) -> void:

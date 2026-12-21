@@ -1,0 +1,256 @@
+extends Node
+class_name Sfx
+
+static var current: Sfx
+
+const LOOPS: Array[String] = ["ambience", "torch", "tension"]
+const GAIN := {
+	"step_a": -7.0,
+	"step_b": -7.0,
+	"step_c": -7.0,
+	"step_heavy": -5.0,
+	"swing": -4.0,
+	"swing_heavy": -2.0,
+	"hit": -3.0,
+	"spark": -8.0,
+	"hurt": -1.0,
+	"die": -3.0,
+	"die_enemy": -5.0,
+	"die_boss": -2.0,
+	"magic": -5.0,
+	"fire": -4.0,
+	"arrow": -6.0,
+	"chest": -3.0,
+	"pickup": -7.0,
+	"drink": -5.0,
+	"ui": -10.0,
+	"ui_open": -8.0,
+	"dodge": -6.0,
+	"roar": -5.0,
+	"hiss": -9.0,
+	"bone": -8.0,
+	"ghost": -9.0,
+	"slam": -1.0,
+	"tick": -14.0,
+	"descend": -5.0,
+	"level": -8.0,
+	"rubble": -18.0,
+	"gust": -20.0,
+	"drip_a": -16.0,
+	"drip_b": -16.0,
+	"drip_c": -16.0,
+	"unlock": -6.0,
+}
+
+var streams: Dictionary = {}
+var flat: Array[AudioStreamPlayer] = []
+var spatial: Array[AudioStreamPlayer2D] = []
+var flat_i := 0
+var spatial_i := 0
+var bed: AudioStreamPlayer
+var torch: AudioStreamPlayer
+var tension: AudioStreamPlayer
+var bed_db := -17.0
+var drip_time := 1.6
+var rumble_time := 7.0
+var gust_next := true
+
+
+func _ready() -> void:
+	current = self
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_buses()
+	_load()
+	_pools()
+	_beds()
+
+
+static func ui(id: String, volume_db: float = 0.0) -> void:
+	if current:
+		current._ui(id, volume_db)
+
+
+static func world(id: String, at: Vector2, volume_db: float = 0.0, pitch: float = 1.0) -> void:
+	if current:
+		current._world(id, at, volume_db, pitch)
+
+
+static func step(at: Vector2, heavy: bool, volume_db: float, pitch: float) -> void:
+	var id := "step_heavy" if heavy else _step_id()
+	world(id, at, volume_db, pitch)
+
+
+static func set_tension(on: bool) -> void:
+	if current == null or current.tension == null:
+		return
+	if on:
+		if not current.tension.playing:
+			current.tension.play()
+	elif current.tension.playing:
+		current.tension.stop()
+
+
+static func duck(amount_db: float) -> void:
+	if current and current.bed:
+		current.bed.volume_db = current.bed_db + amount_db
+
+
+static func _step_id() -> String:
+	var n: int = randi() % 3
+	if n == 0:
+		return "step_a"
+	if n == 1:
+		return "step_b"
+	return "step_c"
+
+
+func _buses() -> void:
+	if AudioServer.get_bus_index("World") != -1:
+		return
+	_bus("Ambient", 0.22, 0.62, 0.18)
+	_bus("World", 0.34, 0.78, 0.28)
+	var ui_bus := AudioServer.bus_count
+	AudioServer.add_bus(ui_bus)
+	AudioServer.set_bus_name(ui_bus, "Ui")
+	AudioServer.set_bus_send(ui_bus, "Master")
+
+
+func _bus(bus_name: String, wet: float, room: float, damp: float) -> void:
+	var idx := AudioServer.bus_count
+	AudioServer.add_bus(idx)
+	AudioServer.set_bus_name(idx, bus_name)
+	AudioServer.set_bus_send(idx, "Master")
+	var rev := AudioEffectReverb.new()
+	rev.room_size = room
+	rev.damping = damp
+	rev.wet = wet
+	rev.dry = 1.0 - wet * 0.35
+	rev.spread = 0.9
+	AudioServer.add_bus_effect(idx, rev)
+
+
+func _load() -> void:
+	var names: Array[String] = [
+		"ambience", "torch", "tension",
+		"drip_a", "drip_b", "drip_c",
+		"step_a", "step_b", "step_c", "step_heavy",
+		"swing", "swing_heavy", "hit", "spark", "hurt",
+		"die", "die_enemy", "die_boss",
+		"magic", "fire", "arrow",
+		"chest", "pickup", "drink",
+		"ui", "ui_open", "dodge",
+		"roar", "hiss", "bone", "ghost",
+		"slam", "tick", "descend", "level",
+		"rubble", "gust", "unlock",
+	]
+	for id in names:
+		var path := "res://assets/audio/%s.ogg" % id
+		if not ResourceLoader.exists(path):
+			continue
+		var loaded: AudioStream = load(path)
+		if LOOPS.has(id) and loaded is AudioStreamOggVorbis:
+			var looped := loaded.duplicate() as AudioStreamOggVorbis
+			looped.loop = true
+			streams[id] = looped
+		else:
+			streams[id] = loaded
+
+
+func _pools() -> void:
+	for _i in 8:
+		var player := AudioStreamPlayer.new()
+		player.bus = "Ui"
+		player.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(player)
+		flat.append(player)
+	for _i in 24:
+		var voice := AudioStreamPlayer2D.new()
+		voice.bus = "World"
+		voice.max_distance = 780.0
+		voice.attenuation = 1.15
+		voice.panning_strength = 1.35
+		voice.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(voice)
+		spatial.append(voice)
+
+
+func _beds() -> void:
+	bed = _loop_player("ambience", "Ambient", bed_db)
+	torch = _loop_player("torch", "Ambient", -23.0)
+	tension = _loop_player("tension", "Ambient", -20.0)
+	if bed:
+		bed.play()
+	if torch:
+		torch.play()
+
+
+func _loop_player(id: String, bus: String, volume_db: float) -> AudioStreamPlayer:
+	if not streams.has(id):
+		return null
+	var player := AudioStreamPlayer.new()
+	player.stream = streams[id]
+	player.bus = bus
+	player.volume_db = volume_db
+	player.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(player)
+	return player
+
+
+func _process(delta: float) -> void:
+	drip_time -= delta
+	rumble_time -= delta
+	var host := get_tree().get_first_node_in_group("player") as Node2D
+	if host == null:
+		return
+	if drip_time <= 0.0:
+		drip_time = randf_range(2.4, 6.8)
+		var which: int = randi() % 3
+		var id := "drip_a"
+		if which == 1:
+			id = "drip_b"
+		elif which == 2:
+			id = "drip_c"
+		var pos := _near(host.global_position, 120.0, 520.0)
+		_world(id, pos, randf_range(-4.0, 2.0), randf_range(0.86, 1.16))
+	if rumble_time <= 0.0:
+		rumble_time = randf_range(12.0, 22.0)
+		var far := _near(host.global_position, 280.0, 640.0)
+		if gust_next:
+			_world("gust", far, 0.0, randf_range(0.85, 1.05))
+		else:
+			_world("rubble", far, 0.0, randf_range(0.75, 1.05))
+		gust_next = not gust_next
+
+
+func _near(origin: Vector2, close: float, far: float) -> Vector2:
+	var ang: float = randf() * TAU
+	var dist: float = randf_range(close, far)
+	return origin + Vector2.from_angle(ang) * dist
+
+
+func _ui(id: String, volume_db: float) -> void:
+	if not streams.has(id) or flat.is_empty():
+		return
+	var player: AudioStreamPlayer = flat[flat_i]
+	flat_i = (flat_i + 1) % flat.size()
+	player.stream = streams[id]
+	player.volume_db = float(GAIN.get(id, -8.0)) + volume_db
+	player.pitch_scale = 1.0
+	player.bus = "Ui"
+	player.play()
+
+
+func _world(id: String, at: Vector2, volume_db: float, pitch: float) -> void:
+	if not streams.has(id) or spatial.is_empty():
+		return
+	var host := get_tree().get_first_node_in_group("player") as Node2D
+	if host and host.global_position.distance_to(at) > 900.0:
+		return
+	var voice: AudioStreamPlayer2D = spatial[spatial_i]
+	spatial_i = (spatial_i + 1) % spatial.size()
+	voice.stream = streams[id]
+	voice.volume_db = float(GAIN.get(id, -6.0)) + volume_db
+	voice.pitch_scale = clampf(pitch, 0.5, 1.8)
+	voice.global_position = at
+	voice.bus = "World"
+	voice.play()
