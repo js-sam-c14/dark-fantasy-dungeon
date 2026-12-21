@@ -3,6 +3,7 @@ class_name Player
 
 signal health_changed(current: float, maximum: float)
 signal spirit_changed(current: float, maximum: float)
+signal stamina_changed(current: float, maximum: float)
 signal inventory_changed
 signal died
 signal hurt
@@ -10,12 +11,15 @@ signal interact_prompt(text: String)
 
 const BASE_HP := 100.0
 const BASE_SPIRIT := 100.0
-const BASE_SPEED := 230.0
+const BASE_STAMINA := 100.0
+const BASE_SPEED := 210.0
 
 var health := BASE_HP
 var max_health := BASE_HP
 var spirit := BASE_SPIRIT
 var max_spirit := BASE_SPIRIT
+var stamina := BASE_STAMINA
+var max_stamina := BASE_STAMINA
 var speed_mult := 1.0
 var damage_mult := 1.0
 var reduction := 0.0
@@ -38,11 +42,13 @@ var hit_flash := 0.0
 var shake := 0.0
 var lunge := Vector2.ZERO
 var last_prompt := ""
+var stamina_delay := 0.0
+var sprinting := false
 
-var sprite: Sprite2D
+var figure: Node2D
+var held: Sprite2D
 var camera: Camera2D
-var base_scale := Vector2.ONE
-var foot := -30.0
+
 
 func _ready() -> void:
 	InputSetup.install()
@@ -51,70 +57,53 @@ func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1
 	var shape := CircleShape2D.new()
-	shape.radius = 13.0
+	shape.radius = 12.0
 	var col := CollisionShape2D.new()
 	col.shape = shape
 	add_child(col)
 	_add_shadow()
-	sprite = Sprite2D.new()
-	add_child(sprite)
-	Art.apply(sprite, "res://assets/sprites/player.png", 100.0, Color(0.3, 0.45, 0.8), true)
-	base_scale = sprite.scale
-	foot = 4.0 - 100.0 * 0.42
+	figure = Node2D.new()
+	add_child(figure)
+	var body := Sprite2D.new()
+	body.texture = Art.shape_texture("player", Color.WHITE)
+	body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	body.centered = true
+	body.scale = Vector2(1.7, 1.7)
+	figure.add_child(body)
+	held = Sprite2D.new()
+	held.z_index = 2
+	figure.add_child(held)
 	camera = Camera2D.new()
-	camera.zoom = Vector2(1.5, 1.5)
+	camera.zoom = Vector2(1.72, 1.72)
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 8.0
 	add_child(camera)
 	camera.make_current()
 	_add_player_light()
-	_add_dust()
 	weapons[0] = ItemDB.weapon_by_id("rusty_sword")
 	health = BASE_HP
 	spirit = BASE_SPIRIT
+	stamina = BASE_STAMINA
 	_recompute()
+	_sync_held()
 	inventory_changed.emit()
+	stamina_changed.emit(stamina, max_stamina)
 
 
 func _add_shadow() -> void:
 	var shadow := Polygon2D.new()
-	var pts := PackedVector2Array()
-	for i in 12:
-		var a := TAU * float(i) / 12.0
-		pts.append(Vector2(cos(a) * 14.0, sin(a) * 6.0 + 8.0))
-	shadow.polygon = pts
-	shadow.color = Color(0, 0, 0, 0.45)
+	shadow.polygon = PackedVector2Array([
+		Vector2(-12, 8), Vector2(12, 8), Vector2(8, 13), Vector2(-8, 13)
+	])
+	shadow.color = Color(0, 0, 0, 0.4)
 	shadow.z_index = -2
 	add_child(shadow)
 
 
 func _add_player_light() -> void:
 	var light := PointLight2D.new()
-	if ResourceLoader.exists("res://assets/sprites/light.png"):
-		light.texture = load("res://assets/sprites/light.png")
-	light.texture_scale = 1.45
-	light.color = Color(0.72, 0.82, 1.0)
-	light.energy = 0.62
+	Art.configure_light(light, Color(0.74, 0.82, 1.0), 0.58, 1.35)
 	add_child(light)
-
-
-func _add_dust() -> void:
-	var dust := CPUParticles2D.new()
-	dust.amount = 26
-	dust.lifetime = 4.5
-	dust.preprocess = 1.5
-	dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	dust.emission_rect_extents = Vector2(480, 300)
-	dust.direction = Vector2(0, -1)
-	dust.spread = 50.0
-	dust.gravity = Vector2(0, -2)
-	dust.initial_velocity_min = 3.0
-	dust.initial_velocity_max = 10.0
-	dust.scale_amount_min = 1.4
-	dust.scale_amount_max = 2.8
-	dust.color = Color(1, 1, 1, 0.14)
-	dust.z_index = -8
-	camera.add_child(dust)
 
 
 func _physics_process(delta: float) -> void:
@@ -124,7 +113,7 @@ func _physics_process(delta: float) -> void:
 	dodge_cd = maxf(dodge_cd - delta, 0.0)
 	invuln = maxf(invuln - delta, 0.0)
 	hit_flash = maxf(hit_flash - delta, 0.0)
-	lunge = lunge.move_toward(Vector2.ZERO, delta * 140.0)
+	lunge = lunge.move_toward(Vector2.ZERO, delta * 120.0)
 	if dodge_left > 0.0:
 		dodge_left -= delta
 		move_and_slide()
@@ -132,12 +121,25 @@ func _physics_process(delta: float) -> void:
 		_shake(delta)
 		return
 	var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	velocity = input * BASE_SPEED * speed_mult
-	if Input.is_action_just_pressed("dodge") and dodge_cd <= 0.0 and input.length() > 0.1:
-		velocity = input.normalized() * 700.0
-		dodge_left = 0.13
-		dodge_cd = 0.46
-		invuln = 0.2
+	var sprint: bool = Input.is_action_pressed("sprint") and input.length() > 0.1 and stamina > 4.0
+	sprinting = sprint
+	velocity = input * BASE_SPEED * speed_mult * (1.55 if sprint else 1.0)
+	if sprint:
+		stamina = maxf(0.0, stamina - 32.0 * delta)
+		stamina_delay = 0.4
+	else:
+		stamina_delay = maxf(0.0, stamina_delay - delta)
+		if stamina_delay <= 0.0:
+			stamina = minf(max_stamina, stamina + 24.0 * delta)
+	stamina_changed.emit(stamina, max_stamina)
+	if Input.is_action_just_pressed("dodge") and dodge_cd <= 0.0 and input.length() > 0.1 and stamina >= 18.0:
+		stamina = maxf(0.0, stamina - 18.0)
+		stamina_delay = 0.45
+		stamina_changed.emit(stamina, max_stamina)
+		velocity = input.normalized() * 640.0
+		dodge_left = 0.12
+		dodge_cd = 0.48
+		invuln = 0.18
 	if Input.is_action_just_pressed("quick_attack"):
 		_attack(false)
 	elif Input.is_action_just_pressed("heavy_attack"):
@@ -165,6 +167,17 @@ func _physics_process(delta: float) -> void:
 	_shake(delta)
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if dead:
+		return
+	if event.is_action_pressed("weapon_next"):
+		_cycle_weapon(1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("weapon_prev"):
+		_cycle_weapon(-1)
+		get_viewport().set_input_as_handled()
+
+
 func _attack(heavy: bool) -> void:
 	if attack_cd > 0.0 or dead:
 		return
@@ -180,36 +193,90 @@ func _attack(heavy: bool) -> void:
 		spirit = maxf(0.0, spirit - cost)
 		spirit_changed.emit(spirit, max_spirit)
 	var spd := maxf(0.25, float(w.get("speed", 1.0)))
-	attack_cd = (0.5 if heavy else 0.26) / spd
-	var dmg := float(w.get("damage", 10.0)) * damage_mult * (float(w.get("heavy", 1.6)) if heavy else 1.0)
+	attack_cd = (0.46 if heavy else 0.24) / spd
+	var dmg := float(w.get("damage", 10.0)) * damage_mult
+	var magic: bool = str(w.get("attack", "melee")) == "magic"
+	if magic:
+		dmg *= 1.12
+	if heavy:
+		dmg *= float(w.get("heavy", 1.6))
 	var crit := randf() < crit_chance
 	if crit:
 		dmg *= 1.85
 	var aim := _aim_dir()
-	lunge = aim * (26.0 if heavy else 14.0)
-	if w.get("attack", "melee") == "magic":
-		var radius := 8.0 * (1.55 if heavy else 1.0)
-		var shot_spd := float(w.get("shot_speed", 360.0)) * (0.82 if heavy else 1.0)
-		var col := Color(0.65, 0.9, 2.3) if not heavy else Color(1.2, 0.75, 2.4)
-		Projectile.spawn(get_parent(), global_position + aim * 22.0, aim, dmg, true, shot_spd, radius, col)
-		add_shake(4.0 if not heavy else 7.0)
+	lunge = aim * (18.0 if heavy else 10.0)
+	if magic:
+		_cast_magic(w, aim, dmg, heavy)
 	else:
-		var reach := float(w.get("range", 80.0)) * (1.12 if heavy else 1.0)
-		var arc := float(w.get("arc", 0.3))
-		if heavy:
-			arc = maxf(-0.15, arc - 0.18)
-		Vfx.slash(get_tree().current_scene, global_position, aim, reach, heavy)
-		add_shake(3.5 if not heavy else 7.5)
-		for node in get_tree().get_nodes_in_group("enemies"):
-			if not is_instance_valid(node) or not node.alive:
-				continue
-			var to: Vector2 = node.global_position - global_position
-			var dist := to.length()
-			if dist > reach + 14.0:
-				continue
-			if dist > 1.0 and to.normalized().dot(aim) < arc:
-				continue
-			node.take_damage(dmg, to.normalized(), float(w.get("knock", 90.0)) * (1.35 if heavy else 1.0), crit)
+		_melee(w, aim, dmg, heavy, crit)
+
+
+func _cast_magic(w: Dictionary, aim: Vector2, dmg: float, heavy: bool) -> void:
+	var style := str(w.get("style", "bolt"))
+	var base_spd := float(w.get("shot_speed", 360.0))
+	if style == "flames":
+		var count: int = 5 if heavy else 3
+		var spread: float = 0.58 if heavy else 0.34
+		var each := dmg * (0.42 if heavy else 0.38)
+		for i in count:
+			var t: float = 0.5 if count <= 1 else float(i) / float(count - 1)
+			var ang: float = aim.angle() + lerpf(-spread, spread, t)
+			var dir := Vector2.from_angle(ang)
+			Projectile.spawn(get_parent(), global_position + dir * 14.0, dir, each, true, base_spd, 5.2, Color(1.3, 0.46, 0.12), "flames", 0.32)
+		add_shake(3.0 if not heavy else 5.0)
+		return
+	var radius := 6.5
+	var life := 1.15
+	var col := Color(0.62, 0.82, 1.5)
+	var spd := base_spd
+	if style == "shard":
+		radius = 4.0
+		life = 0.95
+		col = Color(0.62, 0.92, 1.4)
+		spd *= 1.12
+	elif style == "orb":
+		radius = 12.0
+		life = 1.55
+		col = Color(0.7, 0.42, 1.2)
+		spd *= 0.82
+	if heavy:
+		radius *= 1.3
+		spd *= 0.84
+	Projectile.spawn(get_parent(), global_position + aim * 16.0, aim, dmg, true, spd, radius, col, style, life)
+	add_shake(3.5 if not heavy else 6.0)
+
+
+func _melee(w: Dictionary, aim: Vector2, dmg: float, heavy: bool, crit: bool) -> void:
+	var reach := float(w.get("range", 80.0)) * (1.08 if heavy else 1.0)
+	var arc := float(w.get("arc", 0.3))
+	if heavy:
+		arc = maxf(-0.2, arc - 0.16)
+	Vfx.slash(get_tree().current_scene, global_position, aim, reach * 0.85, heavy)
+	add_shake(2.4 if not heavy else 5.0)
+	var knock := float(w.get("knock", 90.0)) * (1.25 if heavy else 1.0)
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(node) or not node.alive:
+			continue
+		var to: Vector2 = node.global_position - global_position
+		var dist := to.length()
+		if dist > reach + 10.0 or dist < 0.01:
+			continue
+		if to.normalized().dot(aim) < arc:
+			continue
+		if _wall_blocks(node.global_position):
+			continue
+		node.take_damage(dmg, to.normalized(), knock, crit)
+
+
+func _wall_blocks(point: Vector2) -> bool:
+	var space := get_world_2d().direct_space_state
+	if space == null:
+		return false
+	var query := PhysicsRayQueryParameters2D.create(global_position, point)
+	query.collision_mask = 1
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	return not space.intersect_ray(query).is_empty()
 
 
 func _aim_dir() -> Vector2:
@@ -228,7 +295,22 @@ func _weapon() -> Dictionary:
 
 func _switch_slot(index: int) -> void:
 	current_weapon_slot = index
+	_sync_held()
 	inventory_changed.emit()
+
+
+func select_weapon(index: int) -> void:
+	_switch_slot(clampi(index, 0, 2))
+
+
+func _cycle_weapon(step: int) -> void:
+	var i: int = current_weapon_slot
+	for _n in 3:
+		i = posmod(i + step, 3)
+		if weapons[i] != null:
+			_switch_slot(i)
+			return
+	_switch_slot(posmod(current_weapon_slot + step, 3))
 
 
 func _use_item() -> void:
@@ -237,12 +319,12 @@ func _use_item() -> void:
 		return
 	consumables[selected_item] = count - 1
 	if selected_item == "stimpack":
-		heal(36.0)
-		Vfx.number(get_tree().current_scene, global_position + Vector2(0, -40), 36.0, Color(0.5, 1.0, 0.55))
+		heal(34.0)
+		Vfx.number(get_tree().current_scene, global_position + Vector2(0, -36), 34.0, Color(0.5, 1.0, 0.55))
 	else:
-		spirit = minf(max_spirit, spirit + 42.0)
+		spirit = minf(max_spirit, spirit + 40.0)
 		spirit_changed.emit(spirit, max_spirit)
-		Vfx.number(get_tree().current_scene, global_position + Vector2(0, -40), 42.0, Color(0.45, 0.7, 1.0))
+		Vfx.number(get_tree().current_scene, global_position + Vector2(0, -36), 40.0, Color(0.45, 0.7, 1.0))
 	inventory_changed.emit()
 
 
@@ -257,7 +339,28 @@ func drop_weapon() -> void:
 	if w == null:
 		return
 	weapons[current_weapon_slot] = null
-	WorldPickup.spawn(get_parent(), global_position + Vector2(28, 12), "weapon", w)
+	WorldPickup.spawn(get_parent(), global_position + Vector2(22, 10), "weapon", w)
+	_sync_held()
+	inventory_changed.emit()
+
+
+func swap_weapons(a: int, b: int) -> void:
+	if a == b or a < 0 or b < 0 or a > 2 or b > 2:
+		return
+	var tmp = weapons[a]
+	weapons[a] = weapons[b]
+	weapons[b] = tmp
+	_sync_held()
+	inventory_changed.emit()
+
+
+func swap_talismans(a: int, b: int) -> void:
+	if a == b or a < 0 or b < 0 or a > 1 or b > 1:
+		return
+	var tmp = talismans[a]
+	talismans[a] = talismans[b]
+	talismans[b] = tmp
+	_recompute()
 	inventory_changed.emit()
 
 
@@ -268,10 +371,12 @@ func equip_weapon(item: Dictionary):
 			weapons[i] = copy
 			if _weapon().is_empty():
 				current_weapon_slot = i
+			_sync_held()
 			inventory_changed.emit()
 			return null
 	var old = weapons[current_weapon_slot]
 	weapons[current_weapon_slot] = copy
+	_sync_held()
 	inventory_changed.emit()
 	return old
 
@@ -302,11 +407,11 @@ func receive_reward(reward: Dictionary) -> void:
 	if kind == "weapon":
 		var old = equip_weapon(item)
 		if old != null:
-			WorldPickup.spawn(get_parent(), global_position + Vector2(32, 14), "weapon", old)
+			WorldPickup.spawn(get_parent(), global_position + Vector2(26, 12), "weapon", old)
 	elif kind == "talisman":
 		var old = equip_talisman(item)
 		if old != null:
-			WorldPickup.spawn(get_parent(), global_position + Vector2(-32, 14), "talisman", old)
+			WorldPickup.spawn(get_parent(), global_position + Vector2(-26, 12), "talisman", old)
 	elif kind == "consumable":
 		var id := str(item.get("id", "stimpack"))
 		var amt := int(item.get("amount", 1))
@@ -367,10 +472,10 @@ func take_damage(amount: float) -> void:
 	var dealt := maxf(1.0, amount * (1.0 - reduction))
 	health = maxf(0.0, health - dealt)
 	hit_flash = 0.12
-	add_shake(8.0)
+	add_shake(7.0)
 	health_changed.emit(health, max_health)
 	hurt.emit()
-	Vfx.number(get_tree().current_scene, global_position + Vector2(0, -48), dealt, Color(1.0, 0.35, 0.3))
+	Vfx.number(get_tree().current_scene, global_position + Vector2(0, -36), dealt, Color(1.0, 0.35, 0.3))
 	if health <= 0.0:
 		_die()
 
@@ -394,7 +499,7 @@ func _update_prompt() -> void:
 	var target = _nearest()
 	var text := ""
 	if target and target.has_method("prompt_text"):
-		text = "E   " + str(target.prompt_text())
+		text = "E  " + str(target.prompt_text())
 	if text != last_prompt:
 		last_prompt = text
 		interact_prompt.emit(text)
@@ -402,7 +507,7 @@ func _update_prompt() -> void:
 
 func _nearest():
 	var best = null
-	var best_d := 72.0
+	var best_d := 64.0
 	for node in get_tree().get_nodes_in_group("interactable"):
 		if not is_instance_valid(node):
 			continue
@@ -415,23 +520,38 @@ func _nearest():
 	return best
 
 
+func _sync_held() -> void:
+	if held == null:
+		return
+	var w := _weapon()
+	if w.is_empty():
+		held.visible = false
+		return
+	held.visible = true
+	var path := ItemDB.icon_path(str(w.get("icon", "sword")))
+	Art.apply(held, path, 28.0, ItemDB.rarity_color(str(w.get("rarity", "common"))), false)
+	held.modulate = ItemDB.rarity_color(str(w.get("rarity", "common")))
+
+
 func _animate() -> void:
-	if sprite == null:
+	if figure == null:
 		return
 	var aim := _aim_dir()
-	sprite.flip_h = aim.x < 0.0
 	var moving := velocity.length() > 20.0 and dodge_left <= 0.0
-	var bob := sin(float(Time.get_ticks_msec()) / (120.0 if moving else 420.0)) * (2.4 if moving else 1.0)
-	sprite.position = Vector2(lunge.x, foot + bob + lunge.y * 0.2)
+	var rate := 90.0 if sprinting else (140.0 if moving else 420.0)
+	var bob := sin(float(Time.get_ticks_msec()) / rate) * (2.2 if moving else 0.7)
+	figure.position = Vector2(lunge.x * 0.3, bob + lunge.y * 0.15)
+	if held and held.visible:
+		held.rotation = aim.angle() + PI * 0.5
+		held.position = aim * 16.0 + Vector2(0, -6)
+		held.flip_v = aim.x < 0.0
 	if hit_flash > 0.0:
-		sprite.modulate = Color(2.4, 2.4, 2.4, 1)
+		figure.modulate = Color(2.2, 2.2, 2.2, 1)
 	elif invuln > 0.0:
-		var a := 0.4 if int(Time.get_ticks_msec() / 45.0) % 2 == 0 else 0.85
-		sprite.modulate = Color(0.8, 0.9, 1.0, a)
-	elif _weapon().get("attack", "") == "magic":
-		sprite.modulate = Color(0.82, 0.9, 1.25)
+		var a := 0.45 if int(Time.get_ticks_msec() / 50.0) % 2 == 0 else 0.9
+		figure.modulate = Color(0.85, 0.9, 1.0, a)
 	else:
-		sprite.modulate = Color.WHITE
+		figure.modulate = Color.WHITE
 
 
 func add_shake(amount: float) -> void:
@@ -442,8 +562,8 @@ func _shake(delta: float) -> void:
 	if camera == null:
 		return
 	if shake > 0.0:
-		camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake
-		shake = move_toward(shake, 0.0, delta * 30.0)
+		camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 0.45
+		shake = move_toward(shake, 0.0, delta * 28.0)
 	else:
 		camera.offset = Vector2.ZERO
 

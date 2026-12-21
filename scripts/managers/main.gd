@@ -12,3 +12,4 @@ func _ready() -> void:
 	hud.setup(player)
 	dungeon.setup(player, hud)
 	dungeon.generate(1)
+	hud.show_title()

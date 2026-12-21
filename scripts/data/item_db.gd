@@ -42,6 +42,35 @@ static func consumable(id: String, amount: int) -> Dictionary:
 	}
 
 
+static func weapon_stats(w: Dictionary) -> Dictionary:
+	var dmg := float(w.get("damage", 10.0))
+	var spd := float(w.get("speed", 1.0))
+	var rng := float(w.get("range", 70.0))
+	var arc := float(w.get("arc", 0.3))
+	var sweep := clampf((0.75 - arc) / 0.95, 0.05, 1.0) * 10.0
+	var range_s := clampf(rng / 130.0, 0.05, 1.0) * 10.0
+	var strength := clampf(dmg / 50.0, 0.05, 1.0) * 10.0
+	var speed_s := clampf(spd / 1.85, 0.05, 1.0) * 10.0
+	if str(w.get("attack", "")) == "magic":
+		range_s = clampf(float(w.get("shot_speed", 300.0)) / 500.0, 0.05, 1.0) * 10.0
+		strength = clampf((dmg * 1.12) / 50.0, 0.05, 1.0) * 10.0
+		var style := str(w.get("style", "bolt"))
+		if style == "flames":
+			sweep = 7.5
+		elif style == "shard":
+			sweep = 2.0
+		elif style == "orb":
+			sweep = 4.0
+		else:
+			sweep = 3.0
+	return {
+		"sweep": sweep,
+		"range": range_s,
+		"strength": strength,
+		"speed": speed_s,
+	}
+
+
 static func describe(reward: Dictionary) -> String:
 	var rarity := str(reward.get("rarity", "common")).to_upper()
 	var title := str(reward.get("title", "Reward"))
@@ -141,11 +170,15 @@ static func _weapons() -> Array:
 		_w("crypt_greatsword", "Crypt Greatsword", "normal", "melee", "greatsword", "rare", 36, 0.62, 112, 0.08, 190, 0, 1.8, 0),
 		_w("knights_edge", "Knight's Edge", "normal", "melee", "sword", "epic", 30, 1.12, 96, 0.28, 140, 0, 1.65, 0),
 		_w("soul_cleaver", "Soul Cleaver", "normal", "melee", "greatsword", "legendary", 48, 0.86, 118, 0.12, 210, 0, 1.85, 0),
-		_w("bone_wand", "Bone Wand", "magical", "magic", "wand", "common", 12, 1.4, 0, 0.0, 30, 8, 1.45, 440),
-		_w("ash_staff", "Ash Staff", "magical", "magic", "staff", "uncommon", 19, 0.95, 0, 0.0, 40, 12, 1.55, 360),
-		_w("void_sceptre", "Void Sceptre", "magical", "magic", "staff", "rare", 28, 0.9, 0, 0.0, 55, 15, 1.6, 340),
-		_w("eclipse_staff", "Eclipse Staff", "magical", "magic", "staff", "epic", 38, 1.0, 0, 0.0, 70, 16, 1.65, 380),
-		_w("starfall_wand", "Starfall Wand", "magical", "magic", "wand", "legendary", 32, 1.45, 0, 0.0, 50, 14, 1.5, 480),
+		_w("bone_wand", "Bone Wand", "magical", "magic", "wand", "common", 14, 1.4, 0, 0.0, 30, 8, 1.45, 440, "bolt"),
+		_w("ash_staff", "Ash Staff", "magical", "magic", "staff", "uncommon", 22, 0.95, 0, 0.0, 40, 12, 1.55, 360, "bolt"),
+		_w("cinder_spit", "Cinder Spit", "magical", "magic", "wand", "uncommon", 13, 1.45, 0, 0.0, 24, 7, 1.3, 240, "flames"),
+		_w("frost_needle", "Frost Needle", "magical", "magic", "wand", "rare", 18, 1.65, 0, 0.0, 36, 9, 1.4, 520, "shard"),
+		_w("void_sceptre", "Void Sceptre", "magical", "magic", "staff", "rare", 32, 0.9, 0, 0.0, 55, 15, 1.6, 340, "bolt"),
+		_w("soul_orb", "Soul Orb", "magical", "magic", "staff", "epic", 34, 0.78, 0, 0.0, 48, 16, 1.7, 210, "orb"),
+		_w("eclipse_staff", "Eclipse Staff", "magical", "magic", "staff", "epic", 42, 1.0, 0, 0.0, 70, 16, 1.65, 380, "bolt"),
+		_w("pyre_fan", "Pyre Fan", "magical", "magic", "staff", "legendary", 28, 0.92, 0, 0.0, 40, 18, 1.45, 260, "flames"),
+		_w("starfall_wand", "Starfall Wand", "magical", "magic", "wand", "legendary", 36, 1.45, 0, 0.0, 50, 14, 1.5, 480, "shard"),
 	]
 
 
@@ -163,7 +196,7 @@ static func _talismans() -> Array:
 	]
 
 
-static func _w(id: String, name: String, slot: String, attack: String, icon: String, rarity: String, damage: float, speed: float, range: float, arc: float, knock: float, spirit: float, heavy: float, shot_speed: float) -> Dictionary:
+static func _w(id: String, name: String, slot: String, attack: String, icon: String, rarity: String, damage: float, speed: float, range: float, arc: float, knock: float, spirit: float, heavy: float, shot_speed: float, style: String = "bolt") -> Dictionary:
 	return {
 		"id": id,
 		"name": name,
@@ -179,6 +212,7 @@ static func _w(id: String, name: String, slot: String, attack: String, icon: Str
 		"spirit": spirit,
 		"heavy": heavy,
 		"shot_speed": shot_speed,
+		"style": style,
 	}
 
 

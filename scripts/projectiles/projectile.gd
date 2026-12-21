@@ -9,9 +9,10 @@ var hit_radius := 7.0
 var tint := Color(0.7, 0.85, 2.0)
 var life := 1.5
 var spent := false
-var sprite: Sprite2D
+var style := "bolt"
+var visual: Node2D
 
-static func spawn(parent: Node, pos: Vector2, dir: Vector2, dmg: float, friendly: bool, spd: float, radius: float, color: Color) -> Projectile:
+static func spawn(parent: Node, pos: Vector2, dir: Vector2, dmg: float, friendly: bool, spd: float, radius: float, color: Color, shot_style: String = "bolt", lifetime: float = 1.35) -> Projectile:
 	var shot := Projectile.new()
 	shot.direction = dir.normalized() if dir.length() > 0.01 else Vector2.RIGHT
 	shot.damage = dmg
@@ -19,6 +20,8 @@ static func spawn(parent: Node, pos: Vector2, dir: Vector2, dmg: float, friendly
 	shot.speed = spd
 	shot.hit_radius = radius
 	shot.tint = color
+	shot.style = shot_style
+	shot.life = lifetime
 	parent.add_child(shot)
 	shot.global_position = pos
 	return shot
@@ -34,33 +37,79 @@ func _ready() -> void:
 	var col := CollisionShape2D.new()
 	col.shape = shape
 	add_child(col)
-	sprite = Sprite2D.new()
-	add_child(sprite)
-	Art.apply(sprite, "res://assets/sprites/bolt.png", 22.0 if from_player else 16.0, tint, true)
-	sprite.modulate = tint
+	_build_visual()
 	rotation = direction.angle()
 	body_entered.connect(_on_body_entered)
+	if from_player or style == "flames":
+		var light := PointLight2D.new()
+		Art.configure_light(light, tint, 0.45 if style != "orb" else 0.7, 0.55 if style != "orb" else 0.85)
+		add_child(light)
+
+
+func _build_visual() -> void:
+	visual = Node2D.new()
+	add_child(visual)
+	if style == "flames":
+		_poly(PackedVector2Array([Vector2(8, 0), Vector2(-2, 4), Vector2(-2, -4)]), tint)
+		_poly(PackedVector2Array([Vector2(4, 0), Vector2(-6, 3), Vector2(-6, -3)]), tint.lightened(0.25))
+	elif style == "shard":
+		_poly(PackedVector2Array([Vector2(12, 0), Vector2(-8, 2.2), Vector2(-8, -2.2)]), tint)
+	elif style == "orb":
+		_poly(_ngon(8, hit_radius), tint.darkened(0.15))
+		_poly(_ngon(8, hit_radius * 0.55), tint.lightened(0.2))
+	else:
+		_poly(PackedVector2Array([Vector2(9, 0), Vector2(0, 4), Vector2(-7, 0), Vector2(0, -4)]), tint)
+
+
+func _poly(pts: PackedVector2Array, color: Color) -> void:
+	var poly := Polygon2D.new()
+	poly.polygon = pts
+	poly.color = color
+	visual.add_child(poly)
+
+
+func _ngon(n: int, radius: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in n:
+		var a := TAU * float(i) / float(n)
+		pts.append(Vector2.from_angle(a) * radius)
+	return pts
 
 
 func _physics_process(delta: float) -> void:
-	global_position += direction * speed * delta
+	if spent:
+		return
+	var motion := direction * speed * delta
+	var space := get_world_2d().direct_space_state
+	if space != null:
+		var query := PhysicsRayQueryParameters2D.create(global_position, global_position + motion)
+		query.collision_mask = 1
+		query.collide_with_areas = false
+		query.collide_with_bodies = true
+		query.hit_from_inside = true
+		var hit := space.intersect_ray(query)
+		if not hit.is_empty():
+			global_position = hit.position as Vector2
+			_pop()
+			return
+	global_position += motion
 	for body in get_overlapping_bodies():
 		_on_body_entered(body)
 		if spent:
 			return
 	life -= delta
 	if life <= 0.0:
-		queue_free()
+		_pop()
 
 
 func _on_body_entered(body: Node) -> void:
-	if spent:
+	if spent or body == null:
 		return
 	if body.is_in_group("walls") or body is StaticBody2D:
 		_pop()
 		return
 	if from_player and body.is_in_group("enemies") and body.has_method("take_damage"):
-		body.take_damage(damage, direction, 60.0, false)
+		body.take_damage(damage, direction, 50.0, false)
 		_pop()
 	elif (not from_player) and body.is_in_group("player") and body.has_method("take_damage"):
 		body.take_damage(damage)
@@ -68,6 +117,8 @@ func _on_body_entered(body: Node) -> void:
 
 
 func _pop() -> void:
+	if spent:
+		return
 	spent = true
 	Vfx.burst(get_tree().current_scene, global_position, tint)
 	queue_free()

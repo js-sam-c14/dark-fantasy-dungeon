@@ -4,7 +4,9 @@ class_name Stairway
 var dungeon = null
 var unlocked := false
 var silenced := false
-var sprite: Sprite2D
+var locked_reason := "Sealed"
+var steps: Array = []
+
 
 func setup(generator) -> void:
 	dungeon = generator
@@ -12,22 +14,30 @@ func setup(generator) -> void:
 
 func _ready() -> void:
 	add_to_group("interactable")
-	sprite = Sprite2D.new()
-	add_child(sprite)
-	Art.apply(sprite, "res://assets/sprites/stairs.png", 70.0, Color(0.6, 0.6, 0.7), true)
+	for i in 4:
+		var step := Polygon2D.new()
+		var w := 36.0 - float(i) * 6.0
+		step.polygon = PackedVector2Array([
+			Vector2(-w * 0.5, 0), Vector2(w * 0.5, 0), Vector2(w * 0.5, 7), Vector2(-w * 0.5, 7)
+		])
+		step.position = Vector2(0, 12 - float(i) * 8)
+		step.color = Color(0.28, 0.27, 0.32)
+		add_child(step)
+		steps.append(step)
 	modulate = Color(0.45, 0.45, 0.5)
 
 
 func unlock() -> void:
+	if unlocked:
+		return
 	unlocked = true
-	modulate = Color(1.2, 1.05, 0.75)
+	modulate = Color(1.15, 1.05, 0.82)
+	for step in steps:
+		if step is Polygon2D:
+			step.color = Color(0.55, 0.5, 0.42)
 	var light := PointLight2D.new()
-	if ResourceLoader.exists("res://assets/sprites/light.png"):
-		light.texture = load("res://assets/sprites/light.png")
-	light.texture_scale = 1.4
-	light.color = Color(1.0, 0.9, 0.6)
-	light.energy = 0.9
-	light.set_meta("base_energy", 0.9)
+	Art.configure_light(light, Color(1.0, 0.88, 0.55), 0.85, 1.15)
+	light.set_meta("base_energy", 0.85)
 	light.set_meta("phase", 0.0)
 	light.add_to_group("torches")
 	add_child(light)
@@ -40,7 +50,7 @@ func can_interact() -> bool:
 func prompt_text() -> String:
 	if silenced:
 		return ""
-	return "Descend" if unlocked else "Sealed — kill the warden"
+	return "Descend" if unlocked else locked_reason
 
 
 func interact(_player) -> void:

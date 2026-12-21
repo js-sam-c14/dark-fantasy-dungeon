@@ -1,33 +1,25 @@
 # Dark Fantasy Dungeon Crawler
 
-Godot 4.7 top-down roguelike. Open `project.godot`, let the editor import the sprites, then press F5.
-
-If Godot was already open on this folder, close it and open the project again so the new scenes and PNGs import cleanly.
+Godot 4.7 top-down roguelike. Open `project.godot` and press F5.
 
 ## Controls
 
-- WASD move
-- Mouse aim
-- Left click quick attack, right click heavy attack
-- Space dodge (brief invulnerability)
+- WASD move, Shift sprint, Space dodge
+- Mouse aim, left click quick attack, right click heavy attack
+- Scroll wheel or 1 / 2 / 3 to change weapon
 - E interact (chests, loot, stairs)
-- 1 / 2 / 3 weapon slots
-- Q use the selected consumable
-- R switch between stimpack and spirit vial
-- T swap active and backup talisman
+- F inventory (drag weapons and talismans to swap, click a weapon to hold it)
+- Q use the selected consumable, R switch stimpack / spirit vial
+- T swap the active talisman with the backup
 - G drop the current weapon
 - Esc pause
 
 ## Run
 
-Every floor is a new connected set of rooms: safe start, combat, an elite room, a treasure room, a narrow secret room, and a boss. Clear the Grave Warden and the stairs unlock. The next floor is harder. Death ends the run and strips everything you found.
+Each floor is a small 2x2 set of rooms. Clear the enemies and the stairs unlock. A boss only waits on every 5th floor. Deeper floors add tougher enemy types and colored variants (swift, brutal, warded, hexed). Death ends the run and reloads floor 1, so every foe is back.
 
-You begin with a Rusty Sword, 2 stimpacks, and 1 spirit vial. Spirit does not regenerate over time. Kills, vials, and some chests restore it. Magic weapons spend it.
+You begin with a Rusty Sword, 2 stimpacks, and 1 spirit vial. Spirit does not regenerate. Magic spends it and hits a little harder. Stamina is the green bar: sprint and dodge spend it.
 
-Chests offer two rewards. Take one. Rarities run from common to legendary. A full weapon slot replaces the weapon you have selected and drops the old one.
+Chests offer two rewards and change shape once opened. A full weapon slot drops the weapon you replaced.
 
-## What you are looking at
-
-Characters are single detailed sprites. Motion is code-driven: aim flip, walk bob, attack lunge, slash arc, hit flash, knockback, and a death fade. Swap in sprite sheets later without touching the combat code.
-
-Lighting is built by the dungeon script: dark ambient, warm torches, a personal light on the player, and bloom. No nodes to place by hand.
+The crypt, the player, and the enemies are simple shapes. Weapon and item icons stay as they are. Torches and the player light stop at the walls.

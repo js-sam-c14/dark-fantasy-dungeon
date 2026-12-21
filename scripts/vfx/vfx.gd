@@ -7,16 +7,16 @@ static func number(host: Node, pos: Vector2, amount: float, color: Color) -> voi
 	var label := Label.new()
 	label.text = str(int(round(amount)))
 	label.z_index = 80
-	label.add_theme_font_size_override("font_size", 18)
+	label.add_theme_font_size_override("font_size", 16)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	label.add_theme_constant_override("outline_size", 5)
+	label.add_theme_constant_override("outline_size", 4)
 	host.add_child(label)
 	label.global_position = pos
 	var tw := label.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(label, "global_position", pos + Vector2(randf_range(-6, 6), -34), 0.55)
-	tw.tween_property(label, "modulate:a", 0.0, 0.55)
+	tw.tween_property(label, "global_position", pos + Vector2(randf_range(-6, 6), -28), 0.5)
+	tw.tween_property(label, "modulate:a", 0.0, 0.5)
 	tw.finished.connect(label.queue_free)
 
 
@@ -26,16 +26,16 @@ static func burst(host: Node, pos: Vector2, color: Color) -> void:
 	var particles := CPUParticles2D.new()
 	particles.emitting = false
 	particles.one_shot = true
-	particles.explosiveness = 0.9
-	particles.amount = 14
-	particles.lifetime = 0.38
+	particles.explosiveness = 0.92
+	particles.amount = 10
+	particles.lifetime = 0.32
 	particles.direction = Vector2(0, -1)
 	particles.spread = 180.0
-	particles.gravity = Vector2(0, 240)
-	particles.initial_velocity_min = 28.0
-	particles.initial_velocity_max = 110.0
-	particles.scale_amount_min = 2.0
-	particles.scale_amount_max = 4.5
+	particles.gravity = Vector2(0, 180)
+	particles.initial_velocity_min = 20.0
+	particles.initial_velocity_max = 80.0
+	particles.scale_amount_min = 1.4
+	particles.scale_amount_max = 2.6
 	particles.color = color
 	particles.z_index = 70
 	host.add_child(particles)
@@ -47,20 +47,41 @@ static func burst(host: Node, pos: Vector2, color: Color) -> void:
 static func slash(host: Node, origin: Vector2, dir: Vector2, reach: float, heavy: bool) -> void:
 	if host == null:
 		return
+	var spread := 0.95 if heavy else 0.7
+	var glow := _arc(origin, dir, reach, spread, 10)
+	_line(host, glow, 8.0 if heavy else 5.0, Color(1.0, 0.78, 0.45, 0.28) if heavy else Color(0.85, 0.9, 1.0, 0.22), 0.16)
+	var core := _arc(origin, dir, reach * 0.9, spread * 0.72, 9)
+	_line(host, core, 2.2 if heavy else 1.6, Color(1.0, 0.97, 0.9, 0.95), 0.11)
+
+
+static func _arc(origin: Vector2, dir: Vector2, reach: float, spread: float, steps: int) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var ang := dir.angle()
+	var last := maxi(steps - 1, 1)
+	for i in steps:
+		var t: float = float(i) / float(last)
+		var a: float = ang + lerpf(-spread * 0.5, spread * 0.5, t)
+		var r: float = reach * lerpf(0.58, 1.0, sin(t * PI))
+		pts.append(origin + Vector2.from_angle(a) * r)
+	return pts
+
+
+static func _line(host: Node, pts: PackedVector2Array, width: float, color: Color, time: float) -> void:
 	var line := Line2D.new()
 	line.z_index = 60
 	line.top_level = true
-	line.width = 16.0 if heavy else 9.0
-	line.default_color = Color(1.0, 0.82, 0.55, 0.95) if heavy else Color(0.95, 0.95, 1.0, 0.9)
+	line.width = width
+	line.default_color = color
 	line.joint_mode = Line2D.LINE_JOINT_ROUND
 	line.begin_cap_mode = Line2D.LINE_CAP_ROUND
 	line.end_cap_mode = Line2D.LINE_CAP_ROUND
-	var side := Vector2(-dir.y, dir.x)
-	var a := origin + dir * (reach * 0.22) + side * reach * 0.62
-	var b := origin + dir * reach
-	var c := origin + dir * (reach * 0.22) - side * reach * 0.62
-	line.points = PackedVector2Array([a, b, c])
+	line.points = pts
+	var curve := Curve.new()
+	curve.add_point(Vector2(0.0, 0.15))
+	curve.add_point(Vector2(0.5, 1.0))
+	curve.add_point(Vector2(1.0, 0.12))
+	line.width_curve = curve
 	host.add_child(line)
 	var tw := line.create_tween()
-	tw.tween_property(line, "modulate:a", 0.0, 0.12)
+	tw.tween_property(line, "modulate:a", 0.0, time)
 	tw.finished.connect(line.queue_free)

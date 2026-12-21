@@ -5,7 +5,12 @@ var rewards: Array = []
 var opened := false
 var silenced := false
 var opener = null
-var sprite: Sprite2D
+var lid: Polygon2D
+var body: Polygon2D
+var inside: Polygon2D
+var glow: PointLight2D
+var clasp: Polygon2D
+
 
 func setup(depth: int, luck: int) -> void:
 	rewards = [ItemDB.roll_reward(depth, luck), ItemDB.roll_reward(depth, luck)]
@@ -15,19 +20,50 @@ func setup(depth: int, luck: int) -> void:
 
 func _ready() -> void:
 	add_to_group("interactable")
-	sprite = Sprite2D.new()
-	add_child(sprite)
-	Art.apply(sprite, "res://assets/sprites/chest.png", 62.0, Color(0.6, 0.4, 0.2), true)
-	var light := PointLight2D.new()
-	if ResourceLoader.exists("res://assets/sprites/light.png"):
-		light.texture = load("res://assets/sprites/light.png")
-	light.texture_scale = 1.1
-	light.color = Color(1.0, 0.82, 0.45)
-	light.energy = 0.55
-	light.set_meta("base_energy", 0.55)
-	light.set_meta("phase", randf() * TAU)
-	light.add_to_group("torches")
-	add_child(light)
+	var shadow := Polygon2D.new()
+	shadow.polygon = PackedVector2Array([
+		Vector2(-16, 10), Vector2(16, 10), Vector2(12, 16), Vector2(-12, 16)
+	])
+	shadow.color = Color(0, 0, 0, 0.45)
+	shadow.z_index = -1
+	add_child(shadow)
+	inside = Polygon2D.new()
+	inside.polygon = PackedVector2Array([
+		Vector2(-12, -2), Vector2(12, -2), Vector2(12, 8), Vector2(-12, 8)
+	])
+	inside.color = Color(0.08, 0.05, 0.04)
+	inside.visible = false
+	add_child(inside)
+	body = Polygon2D.new()
+	body.polygon = PackedVector2Array([
+		Vector2(-16, -2), Vector2(16, -2), Vector2(16, 12), Vector2(-16, 12)
+	])
+	body.color = Color(0.42, 0.26, 0.12)
+	add_child(body)
+	var band := Polygon2D.new()
+	band.polygon = PackedVector2Array([
+		Vector2(-16, 2), Vector2(16, 2), Vector2(16, 6), Vector2(-16, 6)
+	])
+	band.color = Color(0.72, 0.58, 0.28)
+	add_child(band)
+	lid = Polygon2D.new()
+	lid.polygon = PackedVector2Array([
+		Vector2(-18, -12), Vector2(18, -12), Vector2(16, -1), Vector2(-16, -1)
+	])
+	lid.color = Color(0.58, 0.36, 0.16)
+	add_child(lid)
+	clasp = Polygon2D.new()
+	clasp.polygon = PackedVector2Array([
+		Vector2(-3, -6), Vector2(3, -6), Vector2(3, 2), Vector2(-3, 2)
+	])
+	clasp.color = Color(0.9, 0.78, 0.4)
+	add_child(clasp)
+	glow = PointLight2D.new()
+	Art.configure_light(glow, Color(1.0, 0.78, 0.42), 0.5, 0.9)
+	glow.set_meta("base_energy", 0.5)
+	glow.set_meta("phase", randf() * TAU)
+	glow.add_to_group("torches")
+	add_child(glow)
 
 
 func can_interact() -> bool:
@@ -35,6 +71,8 @@ func can_interact() -> bool:
 
 
 func prompt_text() -> String:
+	if opened:
+		return "Empty"
 	return "Open Chest"
 
 
@@ -55,8 +93,18 @@ func resolve(index: int) -> void:
 	opened = true
 	if opener and index >= 0 and index < rewards.size():
 		opener.receive_reward(rewards[index])
-	Art.apply(sprite, "res://assets/sprites/chest_open.png", 62.0, Color(0.8, 0.6, 0.3), true)
-	Vfx.burst(get_tree().current_scene, global_position, Color(1.0, 0.85, 0.4))
+	inside.visible = true
+	lid.rotation = -1.05
+	lid.position = Vector2(-4, -8)
+	lid.color = Color(0.32, 0.2, 0.1)
+	body.color = Color(0.24, 0.15, 0.09)
+	if clasp:
+		clasp.visible = false
+	if glow:
+		glow.energy = 0.08
+		glow.set_meta("base_energy", 0.08)
+		glow.color = Color(0.4, 0.3, 0.2)
+	Vfx.burst(get_tree().current_scene, global_position, Color(1.0, 0.8, 0.35))
 
 
 func silence() -> void:

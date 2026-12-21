@@ -14,21 +14,23 @@ func _load_stats() -> void:
 	display_name = "Grave Warden"
 	is_boss = true
 	is_ranged = false
-	var hp_m := 1.0 + float(floor_index - 1) * 0.36
-	var dmg_m := 1.0 + float(floor_index - 1) * 0.18
-	max_health = 190.0 * hp_m
+	shape_kind = "hex"
+	tint = Color(0.72, 0.16, 0.14)
+	var rank := maxi(1, int(floor_index / 5.0))
+	var hp_m := 1.0 + float(rank - 1) * 0.42
+	var dmg_m := 1.0 + float(rank - 1) * 0.2
+	max_health = 210.0 * hp_m
 	health = max_health
-	damage = 13.0 * dmg_m
-	speed = 76.0
-	attack_range = 78.0
+	damage = 14.0 * dmg_m
+	speed = 74.0
+	attack_range = 70.0
 	attack_cooldown = 1.05
 	spirit_drop = 22.0
-	sprite_file = "boss.png"
-	sprite_height = 132.0
-	body_radius = 22.0
-	shot_speed = 300.0
-	shot_radius = 8.0
-	shot_color = Color(1.6, 0.35, 0.22)
+	sprite_height = 92.0
+	body_radius = 18.0
+	shot_speed = 280.0
+	shot_radius = 7.0
+	shot_color = Color(1.3, 0.32, 0.2)
 
 
 func _ai(delta: float) -> void:
@@ -49,7 +51,7 @@ func _ai(delta: float) -> void:
 			wants_separate = true
 			warning = false
 			_hide_telegraph()
-			velocity = dir * speed * (1.18 if phase2 else 1.0)
+			velocity = _goal_velocity(p.global_position, speed * (1.15 if phase2 else 1.0))
 			if state_time <= 0.0 and dist < 480.0:
 				aim = dir
 				phase_state = "windup"
@@ -88,8 +90,8 @@ func _resolve(dir: Vector2, phase2: bool) -> void:
 	warning = false
 	var p = _player()
 	if pattern == 0:
-		if p and global_position.distance_to(p.global_position) <= 118.0:
-			_hurt_player(damage * 1.35)
+		if p and global_position.distance_to(p.global_position) <= 100.0 and not _wall_between(p.global_position):
+			_hurt_player(damage * 1.3)
 		Vfx.burst(get_tree().current_scene, global_position, Color(0.85, 0.1, 0.08))
 		Vfx.slash(get_tree().current_scene, global_position, dir, 110.0, true)
 		phase_state = "recover"
@@ -99,10 +101,10 @@ func _resolve(dir: Vector2, phase2: bool) -> void:
 		phase_state = "recover"
 		state_time = 0.32
 	elif pattern == 2:
-		var count := 5 if phase2 else 3
+		var count: int = 5 if phase2 else 3
 		var spread := 0.55
 		for i in count:
-			var t := 0.5 if count <= 1 else float(i) / float(count - 1)
+			var t: float = 0.5 if count <= 1 else float(i) / float(count - 1)
 			var ang: float = aim.angle() + lerpf(-spread, spread, t)
 			var shot_dir := Vector2.from_angle(ang)
 			Projectile.spawn(get_parent(), global_position + shot_dir * 22.0, shot_dir, damage * 0.72, false, shot_speed, 7.0, shot_color)
@@ -119,7 +121,7 @@ func _hurt_player(amount: float) -> void:
 	if hit_cd > 0.0:
 		return
 	var p = _player()
-	if p == null or p.dead:
+	if p == null or p.dead or _wall_between(p.global_position):
 		return
 	p.take_damage(amount)
 	hit_cd = 0.55
