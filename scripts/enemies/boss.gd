@@ -103,7 +103,7 @@ func _resolve(dir: Vector2, phase2: bool) -> void:
 		var spread := 0.55
 		for i in count:
 			var t := 0.5 if count <= 1 else float(i) / float(count - 1)
-			var ang := aim.angle() + lerp(-spread, spread, t)
+			var ang: float = aim.angle() + lerpf(-spread, spread, t)
 			var shot_dir := Vector2.from_angle(ang)
 			Projectile.spawn(get_parent(), global_position + shot_dir * 22.0, shot_dir, damage * 0.72, false, shot_speed, 7.0, shot_color)
 		phase_state = "recover"
