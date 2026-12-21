@@ -23,8 +23,8 @@ func _load_stats() -> void:
 	is_ranged = false
 	var rank := maxi(1, int(floor_index / 5.0))
 	boss_kind = (rank - 1) % 3
-	var hp_m := 1.0 + float(rank - 1) * 0.42
-	var dmg_m := 1.0 + float(rank - 1) * 0.2
+	var hp_m := 1.0 + float(rank - 1) * 0.22
+	var dmg_m := 1.0 + float(rank - 1) * 0.1
 	var mood_m := _mood_scale()
 	hp_m *= mood_m
 	dmg_m *= mood_m

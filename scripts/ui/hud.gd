@@ -82,6 +82,7 @@ var iris_done: Callable = Callable()
 var shop_root: Panel
 var shop_gems: Label
 var shop_weapon_buttons: Array = []
+var shop_armor_buttons: Array = []
 var shop_hp_button: Button
 var shop_sp_button: Button
 
@@ -414,10 +415,10 @@ func _build_boss() -> void:
 func _build_chest() -> void:
 	chest_root = Panel.new()
 	chest_root.set_anchors_preset(Control.PRESET_CENTER)
-	chest_root.offset_left = -300
-	chest_root.offset_top = -140
-	chest_root.offset_right = 300
-	chest_root.offset_bottom = 140
+	chest_root.offset_left = -450
+	chest_root.offset_top = -150
+	chest_root.offset_right = 450
+	chest_root.offset_bottom = 160
 	chest_root.visible = false
 	chest_root.add_theme_stylebox_override("panel", _box(Color(0.05, 0.04, 0.07, 0.97), Color(0.82, 0.66, 0.32), 2))
 	add_child(chest_root)
@@ -425,14 +426,14 @@ func _build_chest() -> void:
 	title.text = "Choose one"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.position = Vector2(0, 14)
-	title.size = Vector2(600, 28)
+	title.size = Vector2(900, 28)
 	title.add_theme_font_size_override("font_size", 18)
 	title.add_theme_color_override("font_color", Color(0.95, 0.88, 0.72))
 	chest_root.add_child(title)
-	for i in 2:
+	for i in 3:
 		var button := Button.new()
-		button.position = Vector2(24 + i * 286, 54)
-		button.custom_minimum_size = Vector2(266, 150)
+		button.position = Vector2(18 + i * 294, 52)
+		button.custom_minimum_size = Vector2(276, 168)
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.pressed.connect(_pick_reward.bind(i))
 		_style_button(button)
@@ -682,7 +683,7 @@ func _build_controls() -> void:
 	_control_head(Vector2(36, 96), "Move")
 	_control_head(Vector2(268, 96), "Fight")
 	_control_head(Vector2(500, 96), "Gear")
-	_chip(Vector2(36, 128), "WASD Arrows", "Move")
+	_chip(Vector2(36, 128), "WASD / Arrows", "Move")
 	_chip(Vector2(36, 168), "Shift", "Sprint")
 	_chip(Vector2(36, 208), "Space", "Dodge")
 	_chip(Vector2(268, 128), "LMB", "Attack")
@@ -718,8 +719,13 @@ func _control_head(at: Vector2, text: String) -> void:
 
 func _chip(at: Vector2, key: String, desc: String) -> void:
 	var wide := 64.0
-	if key.length() > 6:
+	var font := 12
+	if key.length() > 10:
+		wide = 158.0
+		font = 11
+	elif key.length() > 6:
 		wide = 132.0
+		font = 11
 	var chip := Panel.new()
 	chip.position = at
 	chip.size = Vector2(wide, 26)
@@ -729,10 +735,10 @@ func _chip(at: Vector2, key: String, desc: String) -> void:
 	controls_root.add_child(chip)
 	var k := Label.new()
 	k.text = key
-	k.position = Vector2(0, 2)
-	k.size = Vector2(wide, 22)
+	k.set_anchors_preset(Control.PRESET_FULL_RECT)
 	k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	k.add_theme_font_size_override("font_size", 11 if wide > 64.0 else 12)
+	k.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	k.add_theme_font_size_override("font_size", font)
 	k.add_theme_color_override("font_color", Color(0.96, 0.9, 0.74))
 	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_child(k)
@@ -1412,7 +1418,18 @@ func _paint_armor() -> void:
 			border = ItemDB.rarity_color(str(item.get("rarity", "common")))
 			icon.texture = Art.armor_texture(str(item.get("slot", "helm")), border, str(item.get("id", "")))
 			icon.modulate = Color.WHITE
-			lab.text = "%s\n%s" % [str(item.get("name", "Armour")), str(item.get("blurb", ""))]
+			var lv: int = player.armor_level(item)
+			var melee_n: int = int(round(float(item.get("melee", 0.0)) * 100.0))
+			var magic_n: int = int(round(float(item.get("magic", 0.0)) * 100.0))
+			var hp_n: int = int(round(float(item.get("hp", 0.0))))
+			var line := "Lv %d" % lv
+			if melee_n > 0:
+				line += "  Melee %d%%" % melee_n
+			if magic_n > 0:
+				line += "  Magic %d%%" % magic_n
+			if hp_n > 0:
+				line += "  HP %d" % hp_n
+			lab.text = "%s\n%s" % [str(item.get("name", "Armour")), line]
 			lab.add_theme_color_override("font_color", border)
 		else:
 			icon.texture = null
@@ -1457,6 +1474,10 @@ func set_depth(value: int, _mood_name: String = "") -> void:
 	depth_label.text = "LEVEL %d" % value
 
 
+func set_hall() -> void:
+	depth_label.text = "HALL"
+
+
 func toast(text: String) -> void:
 	toast_label.text = text
 	toast_label.modulate.a = 1.0
@@ -1479,10 +1500,10 @@ func reveal_boss(show: bool) -> void:
 
 
 func open_chest(chest, rewards: Array) -> void:
-	if mode != "play" or rewards.size() < 2:
+	if mode != "play" or rewards.size() < 3:
 		return
 	pending_chest = chest
-	for i in 2:
+	for i in 3:
 		var reward: Dictionary = rewards[i]
 		var button: Button = chest_buttons[i]
 		button.text = ItemDB.describe(reward)
@@ -1614,38 +1635,48 @@ func _build_shop() -> void:
 	shop_root.add_child(shop_gems)
 	for i in 3:
 		var button := Button.new()
-		button.position = Vector2(24, 74 + i * 58)
-		button.custom_minimum_size = Vector2(532, 52)
+		button.position = Vector2(24, 66 + i * 46)
+		button.custom_minimum_size = Vector2(532, 42)
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.pressed.connect(_buy_upgrade.bind(i))
 		_style_button(button)
 		shop_root.add_child(button)
 		shop_weapon_buttons.append(button)
+	for i in 2:
+		var armor_button := Button.new()
+		armor_button.position = Vector2(24, 208 + i * 46)
+		armor_button.custom_minimum_size = Vector2(532, 42)
+		armor_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		armor_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		armor_button.pressed.connect(_buy_armor.bind(i))
+		_style_button(armor_button)
+		shop_root.add_child(armor_button)
+		shop_armor_buttons.append(armor_button)
 	shop_hp_button = Button.new()
-	shop_hp_button.position = Vector2(24, 256)
-	shop_hp_button.custom_minimum_size = Vector2(258, 64)
+	shop_hp_button.position = Vector2(24, 304)
+	shop_hp_button.custom_minimum_size = Vector2(258, 56)
 	shop_hp_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	shop_hp_button.pressed.connect(_buy_health)
 	_style_button(shop_hp_button)
 	shop_root.add_child(shop_hp_button)
 	shop_sp_button = Button.new()
-	shop_sp_button.position = Vector2(298, 256)
-	shop_sp_button.custom_minimum_size = Vector2(258, 64)
+	shop_sp_button.position = Vector2(298, 304)
+	shop_sp_button.custom_minimum_size = Vector2(258, 56)
 	shop_sp_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	shop_sp_button.pressed.connect(_buy_spirit)
 	_style_button(shop_sp_button)
 	shop_root.add_child(shop_sp_button)
 	var close := Button.new()
 	close.text = "Close"
-	close.position = Vector2(200, 336)
+	close.position = Vector2(200, 370)
 	close.custom_minimum_size = Vector2(180, 36)
 	close.pressed.connect(_close_shop)
 	_style_button(close)
 	shop_root.add_child(close)
 	var note := Label.new()
-	note.text = "Weapons start at level 1 and stop at level 3."
-	note.position = Vector2(0, 380)
+	note.text = "Weapons and armour start at level 1 and stop at level 3."
+	note.position = Vector2(0, 414)
 	note.size = Vector2(580, 20)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.add_theme_font_size_override("font_size", 12)
@@ -1689,18 +1720,43 @@ func _refresh_shop() -> void:
 			var nxt: int = lv + 1
 			button.text = "%s\nLv %d → %d     %d diamonds" % [weapon_name, lv, nxt, cost]
 			button.disabled = player.diamonds < cost
+	for i in shop_armor_buttons.size():
+		var armor_button: Button = shop_armor_buttons[i]
+		var piece = player.armor[i]
+		if piece == null:
+			armor_button.visible = false
+			armor_button.disabled = true
+			continue
+		armor_button.visible = true
+		var armor_lv: int = player.armor_level(piece)
+		var piece_name := str(piece.get("name", "Armour"))
+		if armor_lv >= Player.UPGRADE_CAP:
+			armor_button.text = "%s\nLv %d   maxed" % [piece_name, armor_lv]
+			armor_button.disabled = true
+		else:
+			var armor_cost: int = player.upgrade_cost(armor_lv)
+			var armor_next: int = armor_lv + 1
+			armor_button.text = "%s\nLv %d → %d     %d diamonds" % [piece_name, armor_lv, armor_next, armor_cost]
+			armor_button.disabled = player.diamonds < armor_cost
 	if shop_hp_button:
-		shop_hp_button.text = "Max health +25\n10 diamonds"
-		shop_hp_button.disabled = player.diamonds < 10
+		shop_hp_button.text = "Max health +25\n%d diamonds" % Player.HP_PRICE
+		shop_hp_button.disabled = player.diamonds < Player.HP_PRICE
 	if shop_sp_button:
-		shop_sp_button.text = "Max spirit +20\n10 diamonds"
-		shop_sp_button.disabled = player.diamonds < 10
+		shop_sp_button.text = "Max spirit +20\n%d diamonds" % Player.SPIRIT_PRICE
+		shop_sp_button.disabled = player.diamonds < Player.SPIRIT_PRICE
 
 
 func _buy_upgrade(slot: int) -> void:
 	if player and player.try_upgrade(slot):
 		Sfx.ui("ui")
 		toast("The weapon deepens")
+	_refresh_shop()
+
+
+func _buy_armor(slot: int) -> void:
+	if player and player.try_upgrade_armor(slot):
+		Sfx.ui("ui")
+		toast("The armour hardens")
 	_refresh_shop()
 
 

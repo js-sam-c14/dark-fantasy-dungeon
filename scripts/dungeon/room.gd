@@ -47,9 +47,6 @@ func door_inside(dir: String) -> Vector2:
 
 
 func _paint_floor() -> void:
-	if room_type == "lobby":
-		_paint_home_floor()
-		return
 	var base := Color(0.07, 0.065, 0.08)
 	var alt := Color(0.1, 0.092, 0.11)
 	match room_type:
@@ -127,27 +124,16 @@ func _wall(rect: Rect2) -> void:
 	col.shape = shape
 	col.position = rect.position + rect.size * 0.5
 	wall_body.add_child(col)
-	var stone := Color(0.24, 0.22, 0.26)
-	if room_type == "lobby":
-		stone = Color(0.12, 0.11, 0.13)
-	_rect(rect, stone, 2)
-	if room_type == "lobby":
-		_outer_stone(rect)
-		_inner_plaster(rect)
-		_wainscot(rect)
-	else:
-		_bricks(rect)
-	var shadow := rect
-	if room_type == "lobby":
-		shadow = _shadow_rect(rect)
+	_rect(rect, Color(0.24, 0.22, 0.26), 2)
+	_bricks(rect)
 	var occ := LightOccluder2D.new()
 	var poly := OccluderPolygon2D.new()
 	poly.cull_mode = OccluderPolygon2D.CULL_DISABLED
 	poly.polygon = PackedVector2Array([
-		shadow.position,
-		shadow.position + Vector2(shadow.size.x, 0),
-		shadow.position + shadow.size,
-		shadow.position + Vector2(0, shadow.size.y),
+		rect.position,
+		rect.position + Vector2(rect.size.x, 0),
+		rect.position + rect.size,
+		rect.position + Vector2(0, rect.size.y),
 	])
 	occ.occluder = poly
 	add_child(occ)
@@ -590,38 +576,32 @@ func _dress_home() -> void:
 	home.name = "HomeDress"
 	home.z_index = 2
 	add_child(home)
-	_fireplace(home, Vector2(118, 40))
-	_wall_window(home, Vector2(310, 6), Vector2(78, 18), false)
-	_wall_window(home, Vector2(560, 6), Vector2(78, 18), false)
-	_wall_window(home, Vector2(4, 200), Vector2(18, 86), true)
-	_wall_window(home, Vector2(size.x - 22, 210), Vector2(18, 86), true)
-	_bed(home, Vector2(58, 372))
-	_table(home, Vector2(328, 252))
-	_chair(home, Vector2(368, 228), Vector2(0, 1))
-	_chair(home, Vector2(400, 360), Vector2(0, -1))
-	_chair(home, Vector2(300, 292), Vector2(1, 0))
-	_shelf(home, Vector2(762, 168))
-	_plant(home, Vector2(96, 168))
-	_plant(home, Vector2(250, 500))
-	_plant(home, Vector2(720, 470))
-	_painting(home, Vector2(250, 8), Color(0.22, 0.32, 0.28))
-	_painting(home, Vector2(470, 8), Color(0.36, 0.24, 0.18))
-	_barrel(home, Vector2(730, 400))
-	_basket(home, Vector2(240, 400))
-	_floor_lamp(home, Vector2(230, 120))
-	_floor_lamp(home, Vector2(520, 150))
-	_floor_lamp(home, Vector2(150, 500))
-	_fill_light(home, Vector2(220, 200), 1.05, 2.35)
-	_fill_light(home, Vector2(620, 220), 0.95, 2.2)
-	_fill_light(home, Vector2(250, 430), 0.9, 2.15)
-	_fill_light(home, Vector2(600, 420), 0.9, 2.15)
-	var hearth := PointLight2D.new()
-	Art.configure_light(hearth, Color(1.0, 0.62, 0.28), 1.85, 1.75)
-	hearth.position = Vector2(168, 78)
-	hearth.set_meta("base_energy", 1.85)
-	hearth.set_meta("phase", 0.2)
-	hearth.add_to_group("torches")
-	home.add_child(hearth)
+	_guild_rug(home, Vector2(220, 250))
+	_guild_fire(home, Vector2(72, 34))
+	_guild_banner(home, Vector2(280, 28), Color(0.34, 0.1, 0.1))
+	_guild_banner(home, Vector2(360, 28), Color(0.28, 0.22, 0.12))
+	_guild_banner(home, Vector2(440, 28), Color(0.14, 0.16, 0.26))
+	_guild_banner(home, Vector2(520, 28), Color(0.2, 0.12, 0.14))
+	_notice(home, Vector2(250, 36))
+	_trophy(home, Vector2(690, 36))
+	_hall_chains(home, Vector2(640, 32))
+	_weapon_rack(home, Vector2(46, 150))
+	_weapon_rack(home, Vector2(46, 280))
+	_shield_row(home, Vector2(792, 130))
+	_guild_table(home, Vector2(250, 286))
+	_bench(home, Vector2(274, 258))
+	_bench(home, Vector2(274, 384))
+	_hall_pillar(home, Vector2(210, 340))
+	_hall_pillar(home, Vector2(560, 340))
+	_dummy(home, Vector2(150, 450))
+	_barrel(home, Vector2(700, 470))
+	_barrel(home, Vector2(748, 440))
+	_crate(home, Vector2(660, 490))
+	_guild_sign(home, Vector2(348, 78))
+	_torch(Vector2(78, 78), Color(1.0, 0.52, 0.2), 0.78)
+	_torch(Vector2(size.x - 78, 78), Color(1.0, 0.52, 0.2), 0.78)
+	_torch(Vector2(78, size.y - 78), Color(1.0, 0.48, 0.18), 0.62)
+	_torch(Vector2(size.x - 78, size.y - 78), Color(1.0, 0.48, 0.18), 0.62)
 
 
 func _fill_light(host: Node, at: Vector2, energy: float, scale: float) -> void:
@@ -941,3 +921,379 @@ func _solid(rect: Rect2) -> void:
 	col.shape = shape
 	col.position = rect.position + rect.size * 0.5
 	wall_body.add_child(col)
+
+
+func _guild_rug(host: Node, at: Vector2) -> void:
+	_rect_on(host, Rect2(at.x, at.y, 340, 170), Color(0.12, 0.05, 0.05), 1)
+	_rect_on(host, Rect2(at.x + 8, at.y + 8, 324, 154), Color(0.08, 0.04, 0.04), 1)
+	_rect_on(host, Rect2(at.x, at.y, 340, 4), Color(0.28, 0.2, 0.1), 2)
+	_rect_on(host, Rect2(at.x, at.y + 166, 340, 4), Color(0.28, 0.2, 0.1), 2)
+	var crest := Polygon2D.new()
+	crest.polygon = PackedVector2Array([
+		Vector2(0, -16), Vector2(16, 0), Vector2(0, 16), Vector2(-16, 0)
+	])
+	crest.color = Color(0.22, 0.16, 0.1)
+	crest.position = at + Vector2(170, 84)
+	crest.z_index = 2
+	host.add_child(crest)
+
+
+func _guild_banner(host: Node, at: Vector2, cloth: Color) -> void:
+	var rod := Polygon2D.new()
+	rod.polygon = PackedVector2Array([
+		Vector2(-16, 0), Vector2(16, 0), Vector2(16, 4), Vector2(-16, 4)
+	])
+	rod.color = Color(0.28, 0.22, 0.16)
+	rod.position = at
+	rod.z_index = 4
+	host.add_child(rod)
+	var flag := Polygon2D.new()
+	flag.polygon = PackedVector2Array([
+		Vector2(-13, 4), Vector2(13, 4), Vector2(11, 48), Vector2(0, 56), Vector2(-11, 48)
+	])
+	flag.color = cloth
+	flag.position = at
+	flag.z_index = 3
+	host.add_child(flag)
+	var mark := Polygon2D.new()
+	mark.polygon = PackedVector2Array([
+		Vector2(0, 18), Vector2(6, 26), Vector2(0, 34), Vector2(-6, 26)
+	])
+	mark.color = Color(0.5, 0.4, 0.2)
+	mark.position = at
+	mark.z_index = 4
+	host.add_child(mark)
+
+
+func _guild_fire(host: Node, at: Vector2) -> void:
+	_solid(Rect2(at.x, at.y, 150, 48))
+	var stone := Polygon2D.new()
+	stone.polygon = PackedVector2Array([
+		Vector2(0, 0), Vector2(150, 0), Vector2(150, 54), Vector2(0, 54)
+	])
+	stone.color = Color(0.2, 0.18, 0.2)
+	stone.position = at
+	stone.z_index = 3
+	host.add_child(stone)
+	var mouth := Polygon2D.new()
+	mouth.polygon = PackedVector2Array([
+		Vector2(28, 12), Vector2(122, 12), Vector2(122, 44), Vector2(28, 44)
+	])
+	mouth.color = Color(0.05, 0.03, 0.03)
+	mouth.position = at
+	mouth.z_index = 4
+	host.add_child(mouth)
+	var log := Polygon2D.new()
+	log.polygon = PackedVector2Array([
+		Vector2(46, 32), Vector2(104, 28), Vector2(106, 36), Vector2(48, 38)
+	])
+	log.color = Color(0.24, 0.14, 0.08)
+	log.position = at
+	log.z_index = 5
+	host.add_child(log)
+	_disc(host, at + Vector2(68, 30), 8.0, Color(0.62, 0.24, 0.08), 6)
+	_disc(host, at + Vector2(82, 32), 5.0, Color(0.82, 0.48, 0.16), 7)
+	var mantel := Polygon2D.new()
+	mantel.polygon = PackedVector2Array([
+		Vector2(-4, -4), Vector2(154, -4), Vector2(154, 6), Vector2(-4, 6)
+	])
+	mantel.color = Color(0.26, 0.16, 0.1)
+	mantel.position = at
+	mantel.z_index = 6
+	host.add_child(mantel)
+	var light := PointLight2D.new()
+	Art.configure_light(light, Color(1.0, 0.48, 0.18), 0.78, 1.25)
+	light.position = at + Vector2(75, 36)
+	light.set_meta("base_energy", 0.78)
+	light.set_meta("phase", 0.3)
+	light.add_to_group("torches")
+	host.add_child(light)
+
+
+func _weapon_rack(host: Node, at: Vector2) -> void:
+	_solid(Rect2(at.x - 8, at.y, 18, 72))
+	var post := Polygon2D.new()
+	post.polygon = PackedVector2Array([
+		Vector2(-6, 0), Vector2(6, 0), Vector2(6, 86), Vector2(-6, 86)
+	])
+	post.color = Color(0.2, 0.14, 0.1)
+	post.position = at
+	post.z_index = 3
+	host.add_child(post)
+	var peg := Polygon2D.new()
+	peg.polygon = PackedVector2Array([
+		Vector2(-16, 16), Vector2(16, 16), Vector2(16, 20), Vector2(-16, 20)
+	])
+	peg.color = Color(0.32, 0.28, 0.24)
+	peg.position = at
+	peg.z_index = 4
+	host.add_child(peg)
+	var blade := Polygon2D.new()
+	blade.polygon = PackedVector2Array([
+		Vector2(-10, 18), Vector2(-7, 18), Vector2(-7, 58), Vector2(-10, 58)
+	])
+	blade.color = Color(0.55, 0.57, 0.6)
+	blade.position = at
+	blade.z_index = 5
+	host.add_child(blade)
+	var haft := Polygon2D.new()
+	haft.polygon = PackedVector2Array([
+		Vector2(6, 20), Vector2(9, 20), Vector2(9, 54), Vector2(6, 54)
+	])
+	haft.color = Color(0.36, 0.24, 0.14)
+	haft.position = at
+	haft.z_index = 5
+	host.add_child(haft)
+	var head := Polygon2D.new()
+	head.polygon = PackedVector2Array([
+		Vector2(9, 22), Vector2(18, 28), Vector2(9, 36)
+	])
+	head.color = Color(0.5, 0.52, 0.56)
+	head.position = at
+	head.z_index = 6
+	host.add_child(head)
+
+
+func _shield_row(host: Node, at: Vector2) -> void:
+	var tones: Array[Color] = [
+		Color(0.32, 0.12, 0.11),
+		Color(0.18, 0.2, 0.28),
+		Color(0.28, 0.22, 0.14),
+		Color(0.16, 0.2, 0.16),
+	]
+	for i in 4:
+		var p := at + Vector2(0, float(i) * 48)
+		_disc(host, p, 16.0, Color(0.14, 0.12, 0.12), 3)
+		_disc(host, p, 12.5, tones[i], 4)
+		_disc(host, p, 3.0, Color(0.48, 0.38, 0.18), 5)
+
+
+func _guild_table(host: Node, at: Vector2) -> void:
+	_solid(Rect2(at.x + 10, at.y + 8, 248, 72))
+	var top := Polygon2D.new()
+	top.polygon = PackedVector2Array([
+		Vector2(0, 0), Vector2(268, 0), Vector2(268, 90), Vector2(0, 90)
+	])
+	top.color = Color(0.22, 0.14, 0.09)
+	top.position = at
+	top.z_index = 3
+	host.add_child(top)
+	var lip := Polygon2D.new()
+	lip.polygon = PackedVector2Array([
+		Vector2(0, 0), Vector2(268, 0), Vector2(268, 5), Vector2(0, 5)
+	])
+	lip.color = Color(0.34, 0.24, 0.14)
+	lip.position = at
+	lip.z_index = 4
+	host.add_child(lip)
+	var map := Polygon2D.new()
+	map.polygon = PackedVector2Array([
+		Vector2(24, 16), Vector2(118, 14), Vector2(114, 68), Vector2(20, 66)
+	])
+	map.color = Color(0.3, 0.24, 0.16)
+	map.position = at
+	map.z_index = 5
+	host.add_child(map)
+	var ink := Polygon2D.new()
+	ink.polygon = PackedVector2Array([
+		Vector2(36, 28), Vector2(96, 26), Vector2(94, 30), Vector2(38, 32)
+	])
+	ink.color = Color(0.14, 0.1, 0.08)
+	ink.position = at
+	ink.z_index = 6
+	host.add_child(ink)
+	_disc(host, at + Vector2(160, 34), 7.0, Color(0.16, 0.11, 0.08), 5)
+	_disc(host, at + Vector2(186, 48), 6.0, Color(0.2, 0.13, 0.09), 5)
+	_disc(host, at + Vector2(214, 32), 5.0, Color(0.14, 0.1, 0.08), 5)
+	_hall_candle(host, at + Vector2(150, 62))
+	_hall_candle(host, at + Vector2(232, 40))
+
+
+func _hall_candle(host: Node, at: Vector2) -> void:
+	var stick := Polygon2D.new()
+	stick.polygon = PackedVector2Array([
+		Vector2(-2, 0), Vector2(2, 0), Vector2(2, 10), Vector2(-2, 10)
+	])
+	stick.color = Color(0.5, 0.42, 0.28)
+	stick.position = at
+	stick.z_index = 6
+	host.add_child(stick)
+	_disc(host, at + Vector2(0, -2), 2.0, Color(0.9, 0.58, 0.22), 7)
+	var light := PointLight2D.new()
+	Art.configure_light(light, Color(1.0, 0.58, 0.24), 0.36, 0.62)
+	light.position = at
+	light.set_meta("base_energy", 0.36)
+	light.set_meta("phase", at.x * 0.01)
+	light.add_to_group("torches")
+	host.add_child(light)
+
+
+func _bench(host: Node, at: Vector2) -> void:
+	var plank := Polygon2D.new()
+	plank.polygon = PackedVector2Array([
+		Vector2(0, 0), Vector2(220, 0), Vector2(220, 14), Vector2(0, 14)
+	])
+	plank.color = Color(0.18, 0.12, 0.08)
+	plank.position = at
+	plank.z_index = 3
+	host.add_child(plank)
+	var leg_a := Polygon2D.new()
+	leg_a.polygon = PackedVector2Array([
+		Vector2(10, 12), Vector2(16, 12), Vector2(16, 24), Vector2(10, 24)
+	])
+	leg_a.color = Color(0.12, 0.08, 0.06)
+	leg_a.position = at
+	leg_a.z_index = 2
+	host.add_child(leg_a)
+	var leg_b := Polygon2D.new()
+	leg_b.polygon = PackedVector2Array([
+		Vector2(198, 12), Vector2(204, 12), Vector2(204, 24), Vector2(198, 24)
+	])
+	leg_b.color = Color(0.12, 0.08, 0.06)
+	leg_b.position = at
+	leg_b.z_index = 2
+	host.add_child(leg_b)
+
+
+func _hall_pillar(host: Node, at: Vector2) -> void:
+	_solid(Rect2(at.x - 12, at.y - 14, 24, 30))
+	var shaft := Polygon2D.new()
+	shaft.polygon = PackedVector2Array([
+		Vector2(-11, -16), Vector2(11, -16), Vector2(11, 16), Vector2(-11, 16)
+	])
+	shaft.color = Color(0.2, 0.18, 0.22)
+	shaft.position = at
+	shaft.z_index = 3
+	host.add_child(shaft)
+	var cap := Polygon2D.new()
+	cap.polygon = PackedVector2Array([
+		Vector2(-15, -20), Vector2(15, -20), Vector2(15, -12), Vector2(-15, -12)
+	])
+	cap.color = Color(0.32, 0.28, 0.26)
+	cap.position = at
+	cap.z_index = 4
+	host.add_child(cap)
+
+
+func _dummy(host: Node, at: Vector2) -> void:
+	_solid(Rect2(at.x - 10, at.y - 6, 20, 34))
+	var post := Polygon2D.new()
+	post.polygon = PackedVector2Array([
+		Vector2(-4, -4), Vector2(4, -4), Vector2(4, 34), Vector2(-4, 34)
+	])
+	post.color = Color(0.26, 0.16, 0.1)
+	post.position = at
+	post.z_index = 3
+	host.add_child(post)
+	var arm := Polygon2D.new()
+	arm.polygon = PackedVector2Array([
+		Vector2(-16, 4), Vector2(16, 4), Vector2(16, 8), Vector2(-16, 8)
+	])
+	arm.color = Color(0.32, 0.2, 0.12)
+	arm.position = at
+	arm.z_index = 4
+	host.add_child(arm)
+	_disc(host, at + Vector2(0, 0), 10.0, Color(0.28, 0.1, 0.09), 5)
+	_disc(host, at + Vector2(0, 0), 3.0, Color(0.46, 0.36, 0.16), 6)
+
+
+func _notice(host: Node, at: Vector2) -> void:
+	var board := Polygon2D.new()
+	board.polygon = PackedVector2Array([
+		Vector2(0, 0), Vector2(72, 0), Vector2(72, 46), Vector2(0, 46)
+	])
+	board.color = Color(0.18, 0.12, 0.09)
+	board.position = at
+	board.z_index = 4
+	host.add_child(board)
+	var slips: Array[Color] = [Color(0.36, 0.3, 0.2), Color(0.32, 0.26, 0.18), Color(0.28, 0.22, 0.16)]
+	for i in 3:
+		var slip := Polygon2D.new()
+		slip.polygon = PackedVector2Array([
+			Vector2(0, 0), Vector2(16, 0), Vector2(16, 22), Vector2(0, 22)
+		])
+		slip.color = slips[i]
+		slip.position = at + Vector2(8 + float(i) * 20, 8)
+		slip.z_index = 5
+		host.add_child(slip)
+
+
+func _trophy(host: Node, at: Vector2) -> void:
+	var plate := Polygon2D.new()
+	plate.polygon = PackedVector2Array([
+		Vector2(0, 0), Vector2(52, 0), Vector2(52, 36), Vector2(0, 36)
+	])
+	plate.color = Color(0.16, 0.14, 0.16)
+	plate.position = at
+	plate.z_index = 4
+	host.add_child(plate)
+	var helm := Polygon2D.new()
+	helm.polygon = PackedVector2Array([
+		Vector2(14, 8), Vector2(38, 8), Vector2(36, 26), Vector2(16, 26)
+	])
+	helm.color = Color(0.42, 0.43, 0.46)
+	helm.position = at
+	helm.z_index = 5
+	host.add_child(helm)
+	var slit := Polygon2D.new()
+	slit.polygon = PackedVector2Array([
+		Vector2(20, 14), Vector2(32, 14), Vector2(32, 17), Vector2(20, 17)
+	])
+	slit.color = Color(0.06, 0.05, 0.05)
+	slit.position = at
+	slit.z_index = 6
+	host.add_child(slit)
+
+
+func _hall_chains(host: Node, at: Vector2) -> void:
+	for i in 5:
+		var link := Polygon2D.new()
+		link.polygon = PackedVector2Array([
+			Vector2(-3, 0), Vector2(3, 0), Vector2(3, 8), Vector2(-3, 8)
+		])
+		link.color = Color(0.3, 0.28, 0.26)
+		link.position = at + Vector2(0, float(i) * 10)
+		link.z_index = 4
+		host.add_child(link)
+
+
+func _crate(host: Node, at: Vector2) -> void:
+	_solid(Rect2(at.x, at.y, 34, 26))
+	var box := Polygon2D.new()
+	box.polygon = PackedVector2Array([
+		Vector2(0, 0), Vector2(34, 0), Vector2(34, 26), Vector2(0, 26)
+	])
+	box.color = Color(0.22, 0.14, 0.09)
+	box.position = at
+	box.z_index = 3
+	host.add_child(box)
+	var band := Polygon2D.new()
+	band.polygon = PackedVector2Array([
+		Vector2(0, 11), Vector2(34, 11), Vector2(34, 14), Vector2(0, 14)
+	])
+	band.color = Color(0.36, 0.28, 0.14)
+	band.position = at
+	band.z_index = 4
+	host.add_child(band)
+
+
+func _guild_sign(host: Node, at: Vector2) -> void:
+	var board := Polygon2D.new()
+	board.polygon = PackedVector2Array([
+		Vector2(-8, -4), Vector2(132, -4), Vector2(132, 22), Vector2(-8, 22)
+	])
+	board.color = Color(0.16, 0.11, 0.08)
+	board.position = at
+	board.z_index = 5
+	host.add_child(board)
+	var sign := Label.new()
+	sign.text = "GUILD HALL"
+	sign.position = at + Vector2(8, 0)
+	sign.add_theme_font_size_override("font_size", 13)
+	sign.add_theme_color_override("font_color", Color(0.62, 0.5, 0.3))
+	sign.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	sign.add_theme_constant_override("outline_size", 4)
+	sign.z_index = 6
+	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	host.add_child(sign)
+

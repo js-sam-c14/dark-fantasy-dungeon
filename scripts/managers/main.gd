@@ -15,5 +15,6 @@ func _ready() -> void:
 	dungeon.add_to_group("dungeon")
 	hud.setup(player)
 	dungeon.setup(player, hud)
-	dungeon.generate(1)
+	dungeon.depth = 0
+	dungeon.enter_lobby()
 	hud.show_title()

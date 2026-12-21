@@ -220,6 +220,8 @@ func _build() -> void:
 	hud.set_depth(depth, mood)
 	hud.reveal_boss(false)
 	Sfx.set_tension(is_boss_floor())
+	if player:
+		player._sync_held()
 	if depth > 1:
 		Sfx.world("descend", player.global_position, 0.0, 1.0)
 		Sfx.world("level", player.global_position, 0.0, 1.0)
@@ -240,16 +242,16 @@ func _populate(built: Dictionary) -> void:
 					_spawn_enemy(_random_enemy(), room, false)
 			"elite":
 				var big := "demon"
-				if depth >= 16:
+				if depth >= 22:
 					big = "colossus"
-				elif depth >= 12:
+				elif depth >= 18:
 					big = "revenant"
-				elif depth >= 8:
+				elif depth >= 12:
 					big = "knight"
-				elif depth >= 5:
+				elif depth >= 9:
 					big = "brute"
 				_spawn_enemy(big, room, true)
-				if depth < 8:
+				if depth < 10:
 					_spawn_enemy(_random_enemy(), room, false)
 			"treasure":
 				_chest(room, 2)
@@ -261,45 +263,39 @@ func _populate(built: Dictionary) -> void:
 
 
 func _enemy_count() -> int:
-	if depth >= 8:
+	if depth >= 14:
 		return 1
 	return 2
 
 
 func _random_enemy() -> String:
 	var pool: Array[String] = ["skeleton"]
-	if depth < 8:
+	if depth < 12:
 		pool.append("skeleton")
-	if depth >= 2:
-		pool.append("archer")
 	if depth >= 3:
+		pool.append("archer")
+	if depth >= 5:
 		pool.append("crawler")
 		pool.append("demon")
-	if depth >= 4:
-		pool.append("mage")
-	if depth >= 5:
-		pool.append("brute")
 	if depth >= 6:
-		pool.append("wraith")
-	if depth >= 7:
-		pool.append("imp")
-		pool.append("imp")
+		pool.append("mage")
 	if depth >= 8:
-		pool.append("knight")
+		pool.append("brute")
 	if depth >= 9:
-		pool.append("sentinel")
-		pool.append("sentinel")
-	if depth >= 10:
-		pool.append("hexer")
-		pool.append("hexer")
+		pool.append("wraith")
+	if depth >= 11:
+		pool.append("imp")
 	if depth >= 12:
+		pool.append("knight")
+	if depth >= 13:
+		pool.append("sentinel")
+	if depth >= 15:
+		pool.append("hexer")
+	if depth >= 18:
 		pool.append("revenant")
-		pool.append("revenant")
-	if depth >= 14:
+	if depth >= 20:
 		pool.append("lurker")
-		pool.append("lurker")
-	if depth >= 16:
-		pool.append("colossus")
+	if depth >= 22:
 		pool.append("colossus")
 	var pick: int = randi() % pool.size()
 	return pool[pick]
@@ -307,15 +303,15 @@ func _random_enemy() -> String:
 
 func _roll_variant() -> String:
 	var options: Array[String] = ["normal"]
-	if depth >= 2:
+	if depth >= 5:
 		options.append("swift")
-	if depth >= 4:
-		options.append("brutal")
-	if depth >= 6:
-		options.append("warded")
 	if depth >= 8:
+		options.append("brutal")
+	if depth >= 11:
+		options.append("warded")
+	if depth >= 14:
 		options.append("hexed")
-	if options.size() == 1 or randf() < 0.4:
+	if options.size() == 1 or randf() < 0.22:
 		return "normal"
 	var pick: int = randi() % options.size()
 	return options[pick]
@@ -450,6 +446,8 @@ func _arrive_lobby() -> void:
 	Sfx.set_tension(false)
 	_wipe()
 	_apply_mood()
+	if ambient:
+		ambient.color = Color(0.1, 0.09, 0.11)
 	_build_lobby()
 	if hud:
 		hud.reveal_boss(false)
@@ -490,8 +488,11 @@ func _build_lobby() -> void:
 	room.position = Vector2.ZERO
 	room.build()
 	room_by[Vector2i.ZERO] = room
-	player.global_position = room.global_position + Vector2(400, 400)
+	player.global_position = room.global_position + Vector2(420, 450)
 	player.snap_camera()
+	player._sync_held()
+	if hud:
+		hud.set_hall()
 	var keeper := Shopkeeper.new()
 	keeper.setup(hud)
 	actors.add_child(keeper)
@@ -500,8 +501,8 @@ func _build_lobby() -> void:
 	door.setup(self)
 	actors.add_child(door)
 	door.global_position = room.global_position + Vector2(420, 534)
-	var spots: Array[Vector2] = [Vector2(250, 160), Vector2(470, 400), Vector2(200, 300)]
-	var colors: Array[Color] = [Color(0.78, 0.84, 0.96), Color(0.96, 0.82, 0.68), Color(0.74, 0.9, 0.74)]
+	var spots: Array[Vector2] = [Vector2(200, 360), Vector2(560, 400), Vector2(400, 190)]
+	var colors: Array[Color] = [Color(0.46, 0.48, 0.54), Color(0.52, 0.42, 0.34), Color(0.4, 0.46, 0.4)]
 	for i in 3:
 		var guest := HearthGuest.new()
 		guest.setup(colors[i], room.global_position + spots[i])

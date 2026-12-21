@@ -13,9 +13,22 @@ var clasp: Polygon2D
 
 
 func setup(depth: int, luck: int) -> void:
-	rewards = [ItemDB.roll_reward(depth, luck), ItemDB.roll_reward(depth, luck)]
-	if rewards[0].get("title", "") == rewards[1].get("title", ""):
-		rewards[1] = ItemDB.roll_reward(depth, luck + 1)
+	rewards.clear()
+	var seen: Array[String] = []
+	var guard := 0
+	while rewards.size() < 3 and guard < 16:
+		guard += 1
+		var bonus: int = luck + rewards.size()
+		var reward: Dictionary = ItemDB.roll_reward(depth, bonus)
+		var title := str(reward.get("title", ""))
+		if title != "" and seen.has(title) and guard < 14:
+			continue
+		if title != "":
+			seen.append(title)
+		rewards.append(reward)
+	while rewards.size() < 3:
+		var extra: Dictionary = ItemDB.roll_reward(depth, luck + rewards.size())
+		rewards.append(extra)
 
 
 func _ready() -> void:
@@ -79,7 +92,7 @@ func prompt_text() -> String:
 func interact(player) -> void:
 	if opened or silenced:
 		return
-	if rewards.size() < 2:
+	if rewards.size() < 3:
 		return
 	opener = player
 	var hud := get_tree().get_first_node_in_group("hud")

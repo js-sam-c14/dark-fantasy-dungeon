@@ -66,7 +66,12 @@ func can_interact() -> bool:
 
 
 func prompt_text() -> String:
-	return "Leave the hearth"
+	var floor_n: int = 1
+	if dungeon != null:
+		floor_n = int(dungeon.depth)
+	if floor_n < 1:
+		return "Enter the crypt"
+	return "Leave the hall"
 
 
 func interact(_player) -> void:

@@ -64,11 +64,11 @@ func _load_stats() -> void:
 	display_name = row["name"]
 	shape_kind = str(row["shape"])
 	tint = row["tint"] as Color
-	var hp_m := 1.0 + float(floor_index - 1) * 0.3
-	var dmg_m := 1.0 + float(floor_index - 1) * 0.18
+	var hp_m := 1.0 + float(floor_index - 1) * 0.12
+	var dmg_m := 1.0 + float(floor_index - 1) * 0.07
 	if elite:
-		hp_m *= 1.45
-		dmg_m *= 1.22
+		hp_m *= 1.28
+		dmg_m *= 1.12
 		display_name = "Elite " + display_name
 	var mood_m := _mood_scale()
 	hp_m *= mood_m
@@ -426,7 +426,7 @@ func _mood_scale() -> float:
 		return 1.0
 	var dungeon := tree.get_first_node_in_group("dungeon")
 	if dungeon != null and str(dungeon.get("mood")) == "cursed":
-		return 1.18
+		return 1.1
 	return 1.0
 
 

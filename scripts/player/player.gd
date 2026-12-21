@@ -15,6 +15,8 @@ const BASE_SPIRIT := 100.0
 const BASE_STAMINA := 100.0
 const BASE_SPEED := 210.0
 const UPGRADE_CAP := 3
+const HP_PRICE := 28
+const SPIRIT_PRICE := 24
 
 var health := BASE_HP
 var max_health := BASE_HP
@@ -211,7 +213,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _attack(heavy: bool) -> void:
-	if attack_cd > 0.0 or dead:
+	if attack_cd > 0.0 or dead or _in_hall():
 		return
 	var w := _weapon()
 	if w.is_empty():
@@ -654,10 +656,47 @@ func try_upgrade(slot: int) -> bool:
 	return true
 
 
-func buy_max_health() -> bool:
-	if diamonds < 10:
+func try_upgrade_armor(slot: int) -> bool:
+	if slot < 0 or slot > 1:
 		return false
-	diamonds -= 10
+	var raw = armor[slot]
+	if raw == null:
+		return false
+	var piece: Dictionary = raw
+	var lv: int = armor_level(piece)
+	if lv >= UPGRADE_CAP:
+		return false
+	var cost: int = upgrade_cost(lv)
+	if diamonds < cost:
+		return false
+	diamonds -= cost
+	piece["level"] = lv + 1
+	var melee: float = float(piece.get("melee", 0.0))
+	if melee > 0.0:
+		piece["melee"] = melee * 1.25
+	var magic: float = float(piece.get("magic", 0.0))
+	if magic > 0.0:
+		piece["magic"] = magic * 1.25
+	var extra: float = float(piece.get("hp", 0.0))
+	if extra > 0.0:
+		piece["hp"] = extra * 1.25
+	armor[slot] = piece
+	diamonds_changed.emit(diamonds)
+	inventory_changed.emit()
+	_recompute()
+	return true
+
+
+func armor_level(piece) -> int:
+	if piece == null:
+		return 1
+	return clampi(int(piece.get("level", 1)), 1, UPGRADE_CAP)
+
+
+func buy_max_health() -> bool:
+	if diamonds < HP_PRICE:
+		return false
+	diamonds -= HP_PRICE
 	bonus_hp += 25.0
 	diamonds_changed.emit(diamonds)
 	_recompute()
@@ -665,9 +704,9 @@ func buy_max_health() -> bool:
 
 
 func buy_max_spirit() -> bool:
-	if diamonds < 10:
+	if diamonds < SPIRIT_PRICE:
 		return false
-	diamonds -= 10
+	diamonds -= SPIRIT_PRICE
 	bonus_spirit += 20.0
 	diamonds_changed.emit(diamonds)
 	_recompute()
@@ -754,6 +793,11 @@ func _nearest():
 
 func _sync_held() -> void:
 	if held == null:
+		return
+	if _in_hall():
+		held.visible = false
+		if weapon_glow:
+			weapon_glow.visible = false
 		return
 	var w := _weapon()
 	if w.is_empty():
@@ -980,6 +1024,14 @@ func end_travel() -> void:
 	velocity = Vector2.ZERO
 	if not dead:
 		set_physics_process(true)
+	_sync_held()
+
+
+func _in_hall() -> bool:
+	var node := get_tree().get_first_node_in_group("dungeon")
+	if node == null:
+		return false
+	return bool(node.get("in_lobby"))
 
 
 func snap_camera() -> void:

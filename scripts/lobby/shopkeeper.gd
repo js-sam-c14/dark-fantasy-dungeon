@@ -22,7 +22,7 @@ func _ready() -> void:
 	body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	body.centered = true
 	body.scale = Vector2(0.64, 0.64)
-	body.modulate = Color(0.93, 0.78, 0.58)
+	body.modulate = Color(0.58, 0.48, 0.4)
 	figure.add_child(body)
 	var apron := Polygon2D.new()
 	apron.polygon = PackedVector2Array([
@@ -60,21 +60,21 @@ func _stall() -> void:
 	cloth.polygon = PackedVector2Array([
 		Vector2(-96, -92), Vector2(96, -92), Vector2(96, -48), Vector2(-96, -48)
 	])
-	cloth.color = Color(0.55, 0.15, 0.13)
+	cloth.color = Color(0.28, 0.1, 0.1)
 	cloth.z_index = 0
 	add_child(cloth)
 	var stripe := Polygon2D.new()
 	stripe.polygon = PackedVector2Array([
 		Vector2(-96, -78), Vector2(96, -78), Vector2(96, -70), Vector2(-96, -70)
 	])
-	stripe.color = Color(0.9, 0.78, 0.4)
+	stripe.color = Color(0.48, 0.36, 0.16)
 	stripe.z_index = 0
 	add_child(stripe)
 	var counter := Polygon2D.new()
 	counter.polygon = PackedVector2Array([
 		Vector2(-88, -40), Vector2(88, -40), Vector2(88, -6), Vector2(-88, -6)
 	])
-	counter.color = Color(0.46, 0.28, 0.15)
+	counter.color = Color(0.28, 0.18, 0.1)
 	counter.z_index = 1
 	add_child(counter)
 	var front := Polygon2D.new()
@@ -89,7 +89,7 @@ func _stall() -> void:
 	_good(Vector2(12, -24), Color(0.45, 0.75, 0.9))
 	_good(Vector2(42, -25), Color(0.92, 0.78, 0.32))
 	var sign := Label.new()
-	sign.text = "STALL"
+	sign.text = "GUILD"
 	sign.position = Vector2(-22, -108)
 	sign.add_theme_font_size_override("font_size", 11)
 	sign.add_theme_color_override("font_color", Color(0.98, 0.92, 0.75))
@@ -99,9 +99,9 @@ func _stall() -> void:
 	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(sign)
 	var lamp := PointLight2D.new()
-	Art.configure_light(lamp, Color(1.0, 0.78, 0.42), 1.05, 1.2)
+	Art.configure_light(lamp, Color(1.0, 0.62, 0.28), 0.55, 0.95)
 	lamp.position = Vector2(0, -24)
-	lamp.set_meta("base_energy", 1.05)
+	lamp.set_meta("base_energy", 0.55)
 	lamp.set_meta("phase", 0.4)
 	lamp.add_to_group("torches")
 	add_child(lamp)
