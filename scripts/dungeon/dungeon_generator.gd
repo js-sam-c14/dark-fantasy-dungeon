@@ -48,6 +48,7 @@ var in_finale := false
 var finale_open := false
 var finale_done := false
 var death_from_heart := false
+var death_resume := 1
 var wares: Array = []
 var ware_sold: Array[bool] = [false, false, false]
 
@@ -292,7 +293,9 @@ func _build() -> void:
 	hud.set_depth(depth, world_title())
 	hud.reveal_boss(false)
 	Sfx.set_tension(is_boss_floor())
-	if depth == 1 and hud:
+	if depth == 6 or depth == 11:
+		hud.toast("Checkpoint. You pick up after the last boss.")
+	elif depth == 1 and hud:
 		hud.toast(_world_line())
 	_sync_fx()
 	if player:
@@ -300,8 +303,9 @@ func _build() -> void:
 	if depth > 1:
 		Sfx.world("descend", player.global_position, 0.0, 1.0)
 		Sfx.world("level", player.global_position, 0.0, 1.0)
-	if not is_boss_floor() and stairs_node:
+	if stairs_node and not is_boss_floor():
 		_try_open_stairs(false)
+	_refresh_goal()
 
 
 func _build_finale() -> void:
@@ -353,6 +357,7 @@ func _build_finale() -> void:
 	_sync_fx()
 	if player:
 		player._sync_held()
+	_refresh_goal()
 
 
 func _populate(built: Dictionary) -> void:
@@ -856,6 +861,7 @@ func throw_lever() -> void:
 
 func puzzle_ping() -> void:
 	puzzle_have += 1
+	_refresh_goal()
 	if puzzle_have < puzzle_need:
 		if hud:
 			hud.toast("%d still sealed" % (puzzle_need - puzzle_have))
@@ -888,6 +894,7 @@ func press_rune(plate: FloorPuzzle) -> void:
 			for node in actors.get_children():
 				if node is FloorPuzzle and str(node.kind) == "rune":
 					node.reset_rune()
+		_refresh_goal()
 		if hud:
 			hud.toast("The seals snap back")
 		return
@@ -898,20 +905,23 @@ func press_rune(plate: FloorPuzzle) -> void:
 
 func _try_open_stairs(from_kill: bool) -> void:
 	if is_boss_floor() or stairs_node == null or not is_instance_valid(stairs_node):
+		_refresh_goal()
 		return
 	if stairs_node.unlocked:
+		_refresh_goal()
 		return
 	if needs_lever and not lever_open:
-		stairs_node.locked_reason = "Sealed — " + puzzle_hint
 		if from_kill and _living_count() <= 0 and hud:
 			hud.toast("Still sealed — " + puzzle_hint)
+		_refresh_goal()
 		return
 	if _living_count() > 0:
-		stairs_node.locked_reason = "Sealed — clear the level"
+		_refresh_goal()
 		return
 	stairs_node.unlock()
 	if hud:
 		hud.toast("The stairway opens")
+	_refresh_goal()
 
 
 func _place_contraptions() -> void:
@@ -1031,7 +1041,7 @@ func _place_braziers(rooms: Array, count: int) -> void:
 	var n: int = mini(count, spots.size())
 	puzzle_need = n
 	puzzle_have = 0
-	puzzle_hint = "light the braziers"
+	puzzle_hint = "light %d braziers" % n if n > 1 else "light the brazier"
 	for i in n:
 		var room: Room = spots[i] as Room
 		var flame := FloorPuzzle.new()
@@ -1064,7 +1074,7 @@ func _place_bars(rooms: Array) -> void:
 	needs_lever = true
 	puzzle_need = 1
 	puzzle_have = 0
-	puzzle_hint = "turn the wheel"
+	puzzle_hint = "turn the wheel to lift the gate"
 	var dist := _distances(links, Vector2i.ZERO)
 	var placed := false
 	for key in room_by.keys():
@@ -1104,9 +1114,70 @@ func _place_lever(rooms: Array) -> void:
 	_place_levers(rooms, 1)
 
 
+func _checkpoint_level(from_level: int) -> int:
+	var level := maxi(1, from_level)
+	return int((level - 1) / 5) * 5 + 1
+
+
+func floor_goal() -> String:
+	if in_lobby:
+		return ""
+	if in_finale:
+		return "Kill the Heart"
+	if is_boss_floor():
+		return "Kill the boss"
+	var foes := _living_count() > 0
+	var seal := needs_lever and not lever_open
+	if not foes and not seal:
+		return "The stairs are open"
+	if foes and not seal:
+		return "Kill every enemy to open the stairs"
+	var job := _puzzle_job()
+	if not foes and seal:
+		return job + " to open the stairs"
+	return "Kill every enemy. " + job + "."
+
+
+func _puzzle_job() -> String:
+	var left := maxi(0, puzzle_need - puzzle_have)
+	if puzzle == "brazier":
+		if puzzle_need <= 1:
+			return "Light the brazier"
+		if left < puzzle_need and left > 0:
+			return "Light the braziers — %d left" % left
+		return "Light %d braziers" % puzzle_need
+	if puzzle == "lever":
+		if puzzle_need > 1:
+			if left < puzzle_need and left > 0:
+				return "Throw both levers — %d left" % left
+			return "Throw both levers"
+		return "Throw the lever"
+	if puzzle == "bars":
+		return "Turn the wheel to lift the gate"
+	if puzzle == "runes":
+		if left < puzzle_need and left > 0:
+			return "Step the runes in order — %d left" % left
+		return "Step the runes in order"
+	if puzzle_hint != "":
+		return puzzle_hint
+	return "Finish the seal"
+
+
+func _refresh_goal() -> void:
+	var line := floor_goal()
+	if stairs_node != null and is_instance_valid(stairs_node) and not stairs_node.unlocked:
+		if line != "" and line != "The stairs are open":
+			stairs_node.locked_reason = line
+	if hud and hud.has_method("set_goal"):
+		hud.set_goal(line)
+
+
 func _living_count() -> int:
+	var tree := get_tree()
+	if tree == null:
+		return 0
 	var n := 0
-	for node in get_tree().get_nodes_in_group("enemies"):
+	for node in tree.get_nodes_in_group("enemies"):
 		if is_instance_valid(node) and node.alive and not node.is_boss:
 			n += 1
 	return n
@@ -1346,14 +1417,17 @@ func fail_world() -> void:
 	traveling = true
 	death_from_heart = in_finale
 	in_finale = false
+	var resume := 1
 	if death_from_heart:
 		if not debug_worlds:
 			world_index = 3
 			depth = 0
 			run_open = false
 	else:
-		depth = 0
+		resume = _checkpoint_level(depth)
+		depth = resume - 1
 		run_open = true
+	death_resume = resume
 	if player:
 		player.revive_for_world()
 		player.begin_travel()
@@ -1371,7 +1445,7 @@ func _after_death() -> void:
 		if death_from_heart:
 			hud.show_heart_death()
 		else:
-			hud.show_world_death(world_title())
+			hud.show_world_death(world_title(), death_resume)
 
 
 func reset_progress() -> void:

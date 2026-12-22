@@ -47,6 +47,7 @@ var gear_sig := ""
 
 var dead := false
 var attack_cd := 0.0
+var dry_notice := 0.0
 var dodge_left := 0.0
 var dodge_cd := 0.0
 var invuln := 0.0
@@ -147,6 +148,7 @@ func _physics_process(delta: float) -> void:
 	if dead:
 		return
 	attack_cd = maxf(attack_cd - delta, 0.0)
+	dry_notice = maxf(dry_notice - delta, 0.0)
 	dodge_cd = maxf(dodge_cd - delta, 0.0)
 	invuln = maxf(invuln - delta, 0.0)
 	hit_flash = maxf(hit_flash - delta, 0.0)
@@ -232,6 +234,11 @@ func _attack(heavy: bool) -> void:
 	if heavy:
 		cost *= 1.65
 	var training: bool = _in_training()
+	var magic_cast: bool = str(w.get("attack", "melee")) == "magic"
+	if cost > 0.0 and not training and spirit < cost:
+		if magic_cast:
+			_dry_strike(w, heavy)
+		return
 	if cost > 0.0 and not training:
 		if spirit < cost:
 			return
@@ -254,6 +261,29 @@ func _attack(heavy: bool) -> void:
 		_cast_magic(w, aim, dmg, heavy)
 	else:
 		_melee(w, aim, dmg, heavy, crit)
+
+
+func _dry_strike(w: Dictionary, heavy: bool) -> void:
+	var raw := float(w.get("damage", 10.0)) * damage_mult * 0.22
+	var dmg := clampf(raw, 4.0, 11.0) * randf_range(0.92, 1.06)
+	if heavy:
+		dmg *= 1.15
+	attack_cd = 0.52
+	var aim := _aim_dir()
+	lunge = aim * 3.0
+	var bash := {
+		"range": 66.0 if heavy else 54.0,
+		"arc": 0.32,
+		"knock": 42.0,
+		"style": "bash",
+	}
+	_melee(bash, aim, dmg, false, false)
+	if dry_notice > 0.0:
+		return
+	dry_notice = 2.6
+	var hud := get_tree().get_first_node_in_group("hud")
+	if hud and hud.has_method("toast"):
+		hud.toast("No spirit. A weak strike.")
 
 
 func _cast_magic(w: Dictionary, aim: Vector2, dmg: float, heavy: bool) -> void:
