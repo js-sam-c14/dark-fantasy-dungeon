@@ -290,6 +290,29 @@ static func talisman_texture(effect: String, tint: Color) -> Texture2D:
 			_fill_circle(img, 24, 24, 10, tint)
 			_fill_circle(img, 24, 24, 4, Color(0.05, 0.04, 0.06))
 			_fill_rect(img, 28, 16, 4, 4, lit)
+		"haste":
+			_fill_poly(img, PackedVector2Array([Vector2(8, 12), Vector2(30, 18), Vector2(8, 24)]), edge)
+			_fill_poly(img, PackedVector2Array([Vector2(16, 22), Vector2(42, 28), Vector2(16, 36)]), tint)
+			_fill_rect(img, 22, 8, 4, 8, lit)
+		"lifesteal":
+			_fill_rect(img, 20, 8, 8, 32, edge)
+			_fill_rect(img, 8, 20, 32, 8, edge)
+			_fill_circle(img, 24, 38, 5, tint)
+			_fill_rect(img, 22, 22, 4, 4, lit)
+		"spirit":
+			_fill_poly(img, PackedVector2Array([Vector2(24, 6), Vector2(40, 18), Vector2(34, 40), Vector2(14, 40), Vector2(8, 18)]), edge)
+			_fill_poly(img, PackedVector2Array([Vector2(24, 12), Vector2(34, 20), Vector2(30, 36), Vector2(18, 36), Vector2(14, 20)]), tint)
+			_fill_circle(img, 24, 24, 3, lit)
+		"gems":
+			_fill_poly(img, PackedVector2Array([Vector2(24, 4), Vector2(42, 18), Vector2(34, 42), Vector2(14, 42), Vector2(6, 18)]), edge)
+			_fill_poly(img, PackedVector2Array([Vector2(24, 12), Vector2(34, 20), Vector2(30, 36), Vector2(18, 36), Vector2(14, 20)]), tint)
+			_fill_rect(img, 22, 20, 4, 10, lit)
+		"regen":
+			_fill_circle(img, 24, 24, 16, edge)
+			_fill_circle(img, 24, 24, 12, Color(0.05, 0.04, 0.06))
+			_fill_rect(img, 21, 12, 6, 24, tint)
+			_fill_rect(img, 12, 21, 24, 6, tint)
+			_fill_rect(img, 22, 22, 4, 4, lit)
 		_:
 			_fill_poly(img, PackedVector2Array([Vector2(24, 40), Vector2(8, 16), Vector2(18, 16), Vector2(24, 6), Vector2(30, 16), Vector2(40, 16)]), edge)
 			_fill_poly(img, PackedVector2Array([Vector2(24, 34), Vector2(14, 18), Vector2(20, 18), Vector2(24, 10), Vector2(28, 18), Vector2(34, 18)]), tint)

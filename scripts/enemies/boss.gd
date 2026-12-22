@@ -17,6 +17,8 @@ var world_id := "crypt"
 var boss_id := "grave_knight"
 var pending_move := "slam_short"
 var kit: Array[String] = []
+var leap_at := Vector2.ZERO
+var landing: Node2D
 var intro := false
 var intro_t := 0.0
 
@@ -76,24 +78,24 @@ func _load_stats() -> void:
 
 func _profile(wid: String, tier: int) -> Dictionary:
 	var crypt: Array = [
-		{"id": "grave_knight", "name": "Grave Knight", "kind": 0, "shape": "square", "tint": Color(0.55, 0.2, 0.18), "shot": Color(0.92, 0.78, 0.55), "drop": "bone", "hp": 340.0, "dmg": 16.0, "speed": 92.0, "range": 78.0, "height": 84.0, "radius": 16.0, "kit": ["charge", "bone_javelin", "slam_short"]},
-		{"id": "ossuary_choir", "name": "Ossuary Choir", "kind": 0, "shape": "diamond", "tint": Color(0.72, 0.62, 0.48), "shot": Color(0.9, 0.8, 0.58), "drop": "bone", "hp": 520.0, "dmg": 18.0, "speed": 64.0, "range": 120.0, "height": 88.0, "radius": 16.0, "kit": ["bone_fan", "bone_ring", "hex_bolt", "slam_wide"]},
-		{"id": "grave_warden", "name": "Grave Warden", "kind": 0, "shape": "hex", "tint": Color(0.72, 0.16, 0.14), "shot": Color(1.2, 0.32, 0.18), "drop": "bone", "hp": 760.0, "dmg": 22.0, "speed": 74.0, "range": 96.0, "height": 96.0, "radius": 18.0, "kit": ["slam_wide", "hex_bolt", "bone_fan", "heavy_charge"]},
+		{"id": "grave_knight", "name": "Grave Knight", "kind": 0, "shape": "square", "tint": Color(0.55, 0.2, 0.18), "shot": Color(0.92, 0.78, 0.55), "drop": "bone", "hp": 340.0, "dmg": 16.0, "speed": 92.0, "range": 78.0, "height": 84.0, "radius": 16.0, "kit": ["leap", "bone_javelin", "slam_short"]},
+		{"id": "ossuary_choir", "name": "Ossuary Choir", "kind": 0, "shape": "diamond", "tint": Color(0.72, 0.62, 0.48), "shot": Color(0.9, 0.8, 0.58), "drop": "bone", "hp": 520.0, "dmg": 18.0, "speed": 64.0, "range": 120.0, "height": 88.0, "radius": 16.0, "kit": ["gap_ring", "bone_fan", "summon", "bone_ring"]},
+		{"id": "grave_warden", "name": "Grave Warden", "kind": 0, "shape": "hex", "tint": Color(0.72, 0.16, 0.14), "shot": Color(1.2, 0.32, 0.18), "drop": "bone", "hp": 760.0, "dmg": 22.0, "speed": 74.0, "range": 96.0, "height": 96.0, "radius": 18.0, "kit": ["leap", "heavy_charge", "bone_fan", "slam_wide"]},
 	]
 	var tombs: Array = [
-		{"id": "scarab_matron", "name": "Scarab Matron", "kind": 1, "shape": "circle", "tint": Color(0.62, 0.42, 0.16), "shot": Color(0.9, 0.62, 0.22), "drop": "orb", "hp": 480.0, "dmg": 18.0, "speed": 104.0, "range": 90.0, "height": 80.0, "radius": 15.0, "kit": ["sand_fan", "charge", "sand_ring"]},
-		{"id": "tomb_guardian", "name": "Tomb Guardian", "kind": 1, "shape": "square", "tint": Color(0.78, 0.58, 0.28), "shot": Color(0.95, 0.7, 0.28), "drop": "orb", "hp": 720.0, "dmg": 22.0, "speed": 58.0, "range": 100.0, "height": 98.0, "radius": 19.0, "kit": ["sand_ball", "slam_wide", "sand_fan", "drop_charge"]},
-		{"id": "dust_pharaoh", "name": "Dust Pharaoh", "kind": 1, "shape": "circle", "tint": Color(0.92, 0.72, 0.32), "shot": Color(1.05, 0.74, 0.24), "drop": "orb", "hp": 1040.0, "dmg": 26.0, "speed": 68.0, "range": 112.0, "height": 96.0, "radius": 18.0, "kit": ["sand_ring", "sun_lance", "sand_fan", "heavy_charge"]},
+		{"id": "scarab_matron", "name": "Scarab Matron", "kind": 1, "shape": "circle", "tint": Color(0.62, 0.42, 0.16), "shot": Color(0.9, 0.62, 0.22), "drop": "orb", "hp": 480.0, "dmg": 18.0, "speed": 104.0, "range": 90.0, "height": 80.0, "radius": 15.0, "kit": ["spill", "sand_fan", "leap"]},
+		{"id": "tomb_guardian", "name": "Tomb Guardian", "kind": 1, "shape": "square", "tint": Color(0.78, 0.58, 0.28), "shot": Color(0.95, 0.7, 0.28), "drop": "orb", "hp": 720.0, "dmg": 22.0, "speed": 58.0, "range": 100.0, "height": 98.0, "radius": 19.0, "kit": ["summon", "sand_ball", "slam_wide", "drop_charge"]},
+		{"id": "dust_pharaoh", "name": "Dust Pharaoh", "kind": 1, "shape": "circle", "tint": Color(0.92, 0.72, 0.32), "shot": Color(1.05, 0.74, 0.24), "drop": "orb", "hp": 1040.0, "dmg": 26.0, "speed": 68.0, "range": 112.0, "height": 96.0, "radius": 18.0, "kit": ["gap_ring", "sun_lance", "spill", "heavy_charge"]},
 	]
 	var works: Array = [
-		{"id": "valve_fiend", "name": "Valve Fiend", "kind": 2, "shape": "shard", "tint": Color(0.32, 0.55, 0.36), "shot": Color(0.5, 0.95, 0.55), "drop": "cinder", "hp": 660.0, "dmg": 22.0, "speed": 98.0, "range": 86.0, "height": 78.0, "radius": 15.0, "kit": ["steam_jet", "rivet", "charge"]},
-		{"id": "pipe_warden", "name": "Pipe Warden", "kind": 2, "shape": "square", "tint": Color(0.38, 0.48, 0.4), "shot": Color(0.55, 0.85, 0.5), "drop": "cinder", "hp": 980.0, "dmg": 26.0, "speed": 52.0, "range": 100.0, "height": 102.0, "radius": 20.0, "kit": ["rivet_line", "steam_ring", "slam_wide"]},
-		{"id": "boiler_king", "name": "Boiler King", "kind": 2, "shape": "star", "tint": Color(0.42, 0.5, 0.32), "shot": Color(0.45, 0.95, 0.4), "drop": "cinder", "hp": 1380.0, "dmg": 32.0, "speed": 46.0, "range": 108.0, "height": 112.0, "radius": 23.0, "kit": ["pressure", "heavy_charge", "steam_ring", "slam_wide"]},
+		{"id": "valve_fiend", "name": "Valve Fiend", "kind": 2, "shape": "shard", "tint": Color(0.32, 0.55, 0.36), "shot": Color(0.5, 0.95, 0.55), "drop": "cinder", "hp": 660.0, "dmg": 22.0, "speed": 98.0, "range": 86.0, "height": 78.0, "radius": 15.0, "kit": ["spill", "steam_jet", "leap"]},
+		{"id": "pipe_warden", "name": "Pipe Warden", "kind": 2, "shape": "square", "tint": Color(0.38, 0.48, 0.4), "shot": Color(0.55, 0.85, 0.5), "drop": "cinder", "hp": 980.0, "dmg": 26.0, "speed": 52.0, "range": 100.0, "height": 102.0, "radius": 20.0, "kit": ["rivet_line", "gap_ring", "slam_wide"]},
+		{"id": "boiler_king", "name": "Boiler King", "kind": 2, "shape": "star", "tint": Color(0.42, 0.5, 0.32), "shot": Color(0.45, 0.95, 0.4), "drop": "cinder", "hp": 1380.0, "dmg": 32.0, "speed": 46.0, "range": 108.0, "height": 112.0, "radius": 23.0, "kit": ["pressure", "spill", "heavy_charge", "steam_ring"]},
 	]
 	var pit: Array = [
-		{"id": "the_gaoler", "name": "The Gaoler", "kind": 0, "shape": "square", "tint": Color(0.34, 0.38, 0.44), "shot": Color(0.55, 0.68, 0.82), "drop": "shard", "hp": 980.0, "dmg": 24.0, "speed": 84.0, "range": 88.0, "height": 90.0, "radius": 17.0, "kit": ["charge", "iron_bolt", "chain_fan"]},
-		{"id": "the_rack", "name": "The Rack", "kind": 2, "shape": "square", "tint": Color(0.28, 0.32, 0.36), "shot": Color(0.5, 0.62, 0.74), "drop": "shard", "hp": 1420.0, "dmg": 30.0, "speed": 48.0, "range": 108.0, "height": 108.0, "radius": 22.0, "kit": ["grate_slam", "chain_fan", "iron_ring", "drip"]},
-		{"id": "pit_warden", "name": "Pit Warden", "kind": 2, "shape": "hex", "tint": Color(0.22, 0.26, 0.32), "shot": Color(0.4, 0.58, 0.78), "drop": "orb", "hp": 1980.0, "dmg": 36.0, "speed": 58.0, "range": 112.0, "height": 112.0, "radius": 22.0, "kit": ["iron_ring", "drip", "heavy_charge", "grate_slam"]},
+		{"id": "the_gaoler", "name": "The Gaoler", "kind": 0, "shape": "square", "tint": Color(0.34, 0.38, 0.44), "shot": Color(0.55, 0.68, 0.82), "drop": "shard", "hp": 980.0, "dmg": 24.0, "speed": 84.0, "range": 88.0, "height": 90.0, "radius": 17.0, "kit": ["leap", "iron_bolt", "summon"]},
+		{"id": "the_rack", "name": "The Rack", "kind": 2, "shape": "square", "tint": Color(0.28, 0.32, 0.36), "shot": Color(0.5, 0.62, 0.74), "drop": "shard", "hp": 1420.0, "dmg": 30.0, "speed": 48.0, "range": 108.0, "height": 108.0, "radius": 22.0, "kit": ["grate_slam", "gap_ring", "chain_fan", "drip"]},
+		{"id": "pit_warden", "name": "Pit Warden", "kind": 2, "shape": "hex", "tint": Color(0.22, 0.26, 0.32), "shot": Color(0.4, 0.58, 0.78), "drop": "orb", "hp": 1980.0, "dmg": 36.0, "speed": 58.0, "range": 112.0, "height": 112.0, "radius": 22.0, "kit": ["iron_ring", "spill", "heavy_charge", "summon"]},
 	]
 	var book: Array = crypt
 	if wid == "tombs":
@@ -117,7 +119,7 @@ func _profile(wid: String, tier: int) -> Dictionary:
 			"range": 130.0,
 			"height": 130.0,
 			"radius": 28.0,
-			"kit": ["heart_pulse", "sand_ring", "iron_ring", "bone_fan", "heavy_charge", "drip", "grate_slam"],
+			"kit": ["heart_pulse", "gap_ring", "leap", "sand_ring", "iron_ring", "bone_fan", "heavy_charge", "spill"],
 		}
 	return book[clampi(tier, 0, 2)] as Dictionary
 
@@ -390,6 +392,7 @@ func _process(delta: float) -> void:
 
 
 func _die() -> void:
+	_clear_landing()
 	Sfx.world("die_boss", global_position, 0.0, 1.0)
 	Sfx.duck(-8.0)
 	Sfx.set_tension(false)
@@ -438,6 +441,7 @@ func _ai(delta: float) -> void:
 			wants_separate = true
 			warning = false
 			_hide_telegraph()
+			_clear_landing()
 			velocity = _goal_velocity(p.global_position, speed * (1.15 if phase2 else 1.0))
 			if state_time <= 0.0 and dist < 480.0:
 				aim = dir
@@ -445,6 +449,9 @@ func _ai(delta: float) -> void:
 				phase_state = "windup"
 				state_time = _windup_for(pending_move)
 				_show_telegraph(_tele_for(pending_move))
+				if pending_move == "leap" or pending_move == "spill":
+					leap_at = _landing_point(p.global_position)
+					_mark_landing(leap_at, pending_move)
 		"windup":
 			wants_separate = false
 			warning = true
@@ -491,6 +498,10 @@ func _next_move() -> String:
 func _windup_for(move: String) -> float:
 	if move.ends_with("charge"):
 		return 0.48
+	if move == "leap":
+		return 0.72
+	if move == "gap_ring" or move == "spill" or move == "summon":
+		return 0.55
 	if move == "pressure" or move == "slam_wide" or move == "sand_ring" or move == "iron_ring" or move == "grate_slam":
 		return 0.7
 	if move == "heart_pulse":
@@ -501,6 +512,10 @@ func _windup_for(move: String) -> float:
 func _tele_for(move: String) -> float:
 	if move.ends_with("charge"):
 		return 150.0
+	if move == "leap" or move == "gap_ring":
+		return 124.0
+	if move == "spill" or move == "summon":
+		return 96.0
 	if move == "slam_wide" or move == "pressure" or move == "grate_slam" or move == "heart_pulse":
 		return 130.0
 	return 78.0
@@ -553,6 +568,14 @@ func _play_move(move: String, dir: Vector2, phase2: bool) -> void:
 			_slam(136.0, 1.4, Color(0.45, 0.58, 0.72))
 		"heart_pulse":
 			_heart_pulse(dir)
+		"leap":
+			_leap()
+		"gap_ring":
+			_gap_ring(dir, phase2)
+		"summon":
+			_summon(phase2)
+		"spill":
+			_spill(phase2)
 		"glass_line":
 			_fan(dir, 4, 0.04, 0.6, 560.0, 3.0, Color(0.86, 0.74, 1.08), "shard", 0.62, 3)
 		"hymn_ring":
@@ -655,3 +678,144 @@ func _hurt_player(amount: float) -> void:
 		return
 	p.take_damage(amount * randf_range(0.92, 1.08), "melee")
 	hit_cd = 0.55
+
+
+func _landing_point(want: Vector2) -> Vector2:
+	var host = get_tree().get_first_node_in_group("dungeon")
+	if host == null or not host.has_method("blocked"):
+		return want
+	if not host.blocked(global_position, want):
+		return want
+	var delta: Vector2 = want - global_position
+	var dist := delta.length()
+	if dist < 12.0:
+		return global_position
+	var step := delta / dist
+	var safe := global_position
+	var walked := 0.0
+	while walked + 18.0 < dist:
+		var nxt: Vector2 = safe + step * 18.0
+		if host.blocked(safe, nxt):
+			break
+		safe = nxt
+		walked += 18.0
+	return safe
+
+
+func _mark_landing(at: Vector2, move: String) -> void:
+	_clear_landing()
+	var parent := get_parent()
+	if parent == null:
+		return
+	var root := Node2D.new()
+	root.z_index = 6
+	parent.add_child(root)
+	root.global_position = at
+	var line := Line2D.new()
+	line.width = 2.2
+	line.default_color = shot_color
+	line.closed = true
+	line.joint_mode = Line2D.LINE_JOINT_ROUND
+	var n := 16
+	var radius := 40.0 if move == "leap" else 30.0
+	var pts := PackedVector2Array()
+	for i in n:
+		pts.append(Vector2.from_angle(TAU * float(i) / float(n)) * radius)
+	line.points = pts
+	root.add_child(line)
+	landing = root
+	Vfx.pulse(get_tree().current_scene, at, shot_color, 0.42)
+
+
+func _clear_landing() -> void:
+	if landing != null and is_instance_valid(landing):
+		landing.queue_free()
+	landing = null
+
+
+func _leap() -> void:
+	_clear_landing()
+	var from := global_position
+	global_position = leap_at
+	Vfx.afterimage(get_parent(), from, shot_color)
+	Sfx.world("gust", leap_at, -6.0, 0.78)
+	_slam(78.0, 1.3, shot_color)
+
+
+func _gap_ring(dir: Vector2, phase2: bool) -> void:
+	Sfx.world("magic", global_position, -2.0, 0.84)
+	var n := 12 if phase2 else 9
+	var safe := wrapf(dir.angle() + PI * 0.5, -PI, PI)
+	var gap := 0.62
+	var parent := get_parent()
+	if parent != null:
+		for i in n:
+			var ang := TAU * float(i) / float(n)
+			if absf(wrapf(ang - safe, -PI, PI)) < gap:
+				continue
+			var shot_dir := Vector2.from_angle(ang)
+			var shot := Projectile.spawn(parent, global_position + shot_dir * 18.0, shot_dir, damage * 0.5 * randf_range(0.92, 1.08), false, 168.0, 6.0, shot_color, drop_style, 1.25, 1, "magic")
+			shot.hit_kind = "magic"
+	Vfx.pulse(get_tree().current_scene, global_position, shot_color, 0.4)
+	phase_state = "recover"
+	state_time = 0.5
+
+
+func _summon(phase2: bool) -> void:
+	Sfx.world("bone", global_position, -3.0, 0.74)
+	var kind := _aide_kind()
+	if boss_id == "the_gaoler" and phase2:
+		kind = "lurker"
+	var count := 2 if phase2 else 1
+	var host = get_tree().get_first_node_in_group("dungeon")
+	if host != null and host.has_method("spawn_aide"):
+		for i in count:
+			var ang := TAU * float(i) / float(maxi(1, count)) + 0.6
+			host.spawn_aide(kind, global_position + Vector2.from_angle(ang) * 78.0)
+	Vfx.pulse(get_tree().current_scene, global_position, shot_color, 0.36)
+	phase_state = "recover"
+	state_time = 0.5
+
+
+func _aide_kind() -> String:
+	if boss_id == "tomb_guardian":
+		return "crawler"
+	if boss_id == "the_gaoler":
+		return "knight"
+	if boss_id == "pit_warden" or world_id == "heart":
+		return "lurker"
+	if world_id == "tombs":
+		return "crawler"
+	return "skeleton"
+
+
+func _spill(phase2: bool) -> void:
+	_clear_landing()
+	var kind := _spill_kind(phase2)
+	var parent := get_parent()
+	var count := 3 if phase2 else 2
+	if parent != null:
+		for i in count:
+			var ang := TAU * float(i) / float(count) + randf_range(-0.25, 0.25)
+			var spot := leap_at + Vector2.from_angle(ang) * randf_range(16.0, 52.0)
+			var hazard := FloorHazard.new()
+			hazard.setup(kind, damage * 0.55, 7.5)
+			parent.add_child(hazard)
+			hazard.global_position = spot
+	Sfx.world("hiss", global_position, -2.0, 0.88)
+	Vfx.pulse(get_tree().current_scene, leap_at, shot_color, 0.34)
+	phase_state = "recover"
+	state_time = 0.46
+
+
+func _spill_kind(phase2: bool) -> String:
+	if world_id == "tombs":
+		return "geyser" if phase2 else "scarab"
+	if world_id == "basements":
+		return "steam" if phase2 else "valve"
+	if world_id == "pit":
+		return "drip" if phase2 else "snare"
+	if world_id == "heart":
+		var mix: Array[String] = ["bone", "geyser", "steam", "drip"]
+		return mix[randi() % mix.size()]
+	return "ribs" if phase2 else "bone"

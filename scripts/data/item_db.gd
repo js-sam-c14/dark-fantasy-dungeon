@@ -109,7 +109,7 @@ static func describe(reward: Dictionary) -> String:
 	return "%s\n%s\n%s" % [rarity, title, blurb]
 
 
-static func roll_reward(depth: int, luck: int, world_index: int = 0) -> Dictionary:
+static func roll_reward(depth: int, luck: int, world_index: int = 0, owned: Array = []) -> Dictionary:
 	var rarity := _roll_rarity(depth, luck, world_index)
 	var cut := 0.22
 	if world_index >= 2:
@@ -118,7 +118,10 @@ static func roll_reward(depth: int, luck: int, world_index: int = 0) -> Dictiona
 	if roll < cut:
 		return _consumable_reward(rarity)
 	if roll < cut + 0.16:
-		return _wrap_talisman(_pick(_talismans(), rarity, world_index))
+		var charm := _pick_talisman(rarity, world_index, owned)
+		if not charm.is_empty():
+			return _wrap_talisman(charm)
+		return _wrap_weapon(_pick(_weapons(), rarity, world_index))
 	if roll < cut + 0.48:
 		return _wrap_weapon(_pick(_weapons(), rarity, world_index))
 	return _wrap_armor(_pick(_armors(), rarity, world_index))
@@ -204,6 +207,18 @@ static func _roll_rarity(depth: int, luck: int, world_index: int = 0) -> String:
 		if pick < acc:
 			return tiers[i]
 	return "common"
+
+
+static func _pick_talisman(rarity: String, world_index: int, owned: Array) -> Dictionary:
+	var pool: Array = []
+	for item in _talismans():
+		var row: Dictionary = item
+		if owned.has(str(row.get("id", ""))):
+			continue
+		pool.append(row)
+	if pool.is_empty():
+		return {}
+	return _pick(pool, rarity, world_index)
 
 
 static func _pick(pool: Array, rarity: String, world_index: int) -> Dictionary:
@@ -375,9 +390,18 @@ static func _talismans() -> Array:
 		_t("martyr_stone", "Martyr Stone", "epic", "health", 45.0, "Max health +45"),
 		_t("tyrant_seal", "Tyrant Seal", "legendary", "damage", 0.25, "Damage +25%"),
 		_t("grave_ward", "Grave Ward", "legendary", "reduction", 0.22, "Damage taken -22%"),
+		_t("bone_needle", "Bone Needle", "uncommon", "lifesteal", 6.0, "Heals 6 on a kill"),
+		_t("grave_bell", "Grave Bell", "rare", "spirit", 20.0, "Max spirit +20"),
+		_t("lantern_wick", "Lantern Wick", "rare", "haste", 0.14, "Attacks come faster"),
 		_t("scarab_heart", "Scarab Heart", "rare", "damage", 0.12, "Damage +12%", 1),
+		_t("sun_coin", "Sun Coin", "rare", "gems", 1.0, "Kills drop +1 diamond", 1),
+		_t("dune_heart", "Dune Heart", "epic", "lifesteal", 8.0, "Heals 8 on a kill", 1),
 		_t("pressure_seal", "Pressure Seal", "epic", "reduction", 0.18, "Damage taken -18%", 2),
+		_t("gauge_heart", "Gauge Heart", "rare", "regen", 2.0, "Slowly restores health", 2),
+		_t("rivet_tempo", "Rivet Tempo", "epic", "haste", 0.18, "Attacks come faster", 2),
 		_t("hymn_stone", "Pit Stone", "legendary", "crit", 0.16, "Crit chance +16%", 3),
+		_t("warden_pulse", "Warden Pulse", "epic", "lifesteal", 10.0, "Heals 10 on a kill", 3),
+		_t("iron_lung", "Iron Lung", "legendary", "spirit", 30.0, "Max spirit +30", 3),
 	]
 
 

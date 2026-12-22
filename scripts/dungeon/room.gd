@@ -393,6 +393,8 @@ func _decor() -> void:
 			_candle_cluster(clutter, Vector2(size.x * 0.72, size.y * 0.7))
 	if world_id == "tombs" and room_type == "treasure":
 		_coin_glints(clutter)
+	if world_id != "crypt" and room_type != "start" and room_type != "boss" and room_type != "lobby":
+		_world_structure()
 	for _i in count:
 		var p := Vector2(randf_range(70, size.x - 70), randf_range(70, size.y - 70))
 		if p.distance_to(size * 0.5) < 80.0:
@@ -400,6 +402,200 @@ func _decor() -> void:
 		if _near_door(p):
 			continue
 		_rubble(clutter, p)
+
+
+func _world_structure() -> void:
+	var variant := absi(cell.x * 3 + cell.y * 5) % 3
+	if world_id == "tombs":
+		if variant == 0:
+			_statues()
+		elif variant == 1:
+			_sarcophagus()
+		else:
+			_colonnade()
+	elif world_id == "basements":
+		if variant == 0:
+			_crawl_pipe(true)
+		elif variant == 1:
+			_crawl_pipe(false)
+		else:
+			_pipe_island()
+	elif world_id == "pit":
+		if variant == 0:
+			_chain_posts()
+		elif variant == 1:
+			_iron_lane()
+		else:
+			_cage_block()
+
+
+func _block(rect: Rect2, color: Color) -> void:
+	if wall_body == null or rect.size.x < 4.0 or rect.size.y < 4.0:
+		return
+	if _near_door(rect.position + rect.size * 0.5):
+		return
+	var shape := RectangleShape2D.new()
+	shape.size = rect.size
+	var col := CollisionShape2D.new()
+	col.shape = shape
+	col.position = rect.position + rect.size * 0.5
+	wall_body.add_child(col)
+	_rect(rect, color, 3)
+	var occ := LightOccluder2D.new()
+	var poly := OccluderPolygon2D.new()
+	poly.cull_mode = OccluderPolygon2D.CULL_DISABLED
+	poly.polygon = PackedVector2Array([
+		rect.position,
+		rect.position + Vector2(rect.size.x, 0),
+		rect.position + rect.size,
+		rect.position + Vector2(0, rect.size.y),
+	])
+	occ.occluder = poly
+	add_child(occ)
+
+
+func _statues() -> void:
+	_statue(Vector2(size.x * 0.26, size.y * 0.4))
+	_statue(Vector2(size.x * 0.74, size.y * 0.6))
+
+
+func _statue(p: Vector2) -> void:
+	if _near_door(p):
+		return
+	_block(Rect2(p + Vector2(-11, -4), Vector2(22, 28)), Color(0.55, 0.4, 0.22))
+	var head := Polygon2D.new()
+	head.polygon = _circle_pts(7.0)
+	head.color = Color(0.78, 0.64, 0.4)
+	head.position = p + Vector2(0, -16)
+	head.z_index = 4
+	add_child(head)
+	var crown := Polygon2D.new()
+	crown.polygon = PackedVector2Array([
+		Vector2(-8, -4), Vector2(-4, -12), Vector2(0, -4), Vector2(4, -12), Vector2(8, -4)
+	])
+	crown.color = Color(0.9, 0.72, 0.28)
+	crown.position = p + Vector2(0, -22)
+	crown.z_index = 5
+	add_child(crown)
+
+
+func _circle_pts(radius: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in 10:
+		pts.append(Vector2.from_angle(TAU * float(i) / 10.0) * radius)
+	return pts
+
+
+func _sarcophagus() -> void:
+	var rect := Rect2(Vector2(size.x * 0.5 - 36, size.y * 0.5 - 16), Vector2(72, 34))
+	_block(rect, Color(0.48, 0.34, 0.18))
+	var lid := Polygon2D.new()
+	lid.polygon = PackedVector2Array([
+		Vector2(-28, -8), Vector2(28, -8), Vector2(22, 6), Vector2(-22, 6)
+	])
+	lid.color = Color(0.72, 0.56, 0.3)
+	lid.position = rect.position + rect.size * 0.5 + Vector2(0, -8)
+	lid.z_index = 4
+	add_child(lid)
+
+
+func _colonnade() -> void:
+	var y := size.y * 0.5
+	if doors.has("n") or doors.has("s"):
+		y = size.y * 0.32
+	for i in 3:
+		var x := size.x * (0.28 + float(i) * 0.22)
+		var p := Vector2(x, y)
+		if _near_door(p):
+			continue
+		_block(Rect2(p + Vector2(-8, -8), Vector2(16, 16)), Color(0.5, 0.38, 0.2))
+
+
+func _crawl_pipe(horizontal: bool) -> void:
+	var iron := Color(0.28, 0.36, 0.34)
+	if horizontal:
+		if doors.has("n") and doors.has("s"):
+			_pipe_island()
+			return
+		var y := 86.0 if doors.has("s") else size.y - 128.0
+		var length := size.x - 150.0
+		var x0 := 75.0
+		_block(Rect2(x0, y, length, 9), iron)
+		_block(Rect2(x0, y + 42.0, length, 9), iron)
+		_pipe_mouth(Vector2(x0, y + 21.0))
+		_pipe_mouth(Vector2(x0 + length, y + 21.0))
+	else:
+		if doors.has("e") and doors.has("w"):
+			_pipe_island()
+			return
+		var x := 86.0 if doors.has("e") else size.x - 128.0
+		var length := size.y - 150.0
+		var y0 := 75.0
+		_block(Rect2(x, y0, 9, length), iron)
+		_block(Rect2(x + 42.0, y0, 9, length), iron)
+		_pipe_mouth(Vector2(x + 21.0, y0))
+		_pipe_mouth(Vector2(x + 21.0, y0 + length))
+
+
+func _pipe_mouth(p: Vector2) -> void:
+	var ring := Polygon2D.new()
+	ring.polygon = _circle_pts(8.0)
+	ring.color = Color(0.16, 0.22, 0.2, 0.9)
+	ring.position = p
+	ring.z_index = 4
+	add_child(ring)
+
+
+func _pipe_island() -> void:
+	var p := Vector2(size.x * 0.62, size.y * 0.48)
+	if _near_door(p):
+		p = Vector2(size.x * 0.38, size.y * 0.55)
+	_block(Rect2(p + Vector2(-18, -18), Vector2(36, 36)), Color(0.24, 0.32, 0.3))
+	var wheel := Polygon2D.new()
+	wheel.polygon = _circle_pts(8.0)
+	wheel.color = Color(0.45, 0.72, 0.48)
+	wheel.position = p
+	wheel.z_index = 5
+	add_child(wheel)
+
+
+func _chain_posts() -> void:
+	var spots: Array[Vector2] = [
+		Vector2(size.x * 0.32, size.y * 0.34),
+		Vector2(size.x * 0.68, size.y * 0.34),
+		Vector2(size.x * 0.32, size.y * 0.68),
+		Vector2(size.x * 0.68, size.y * 0.68),
+	]
+	for p in spots:
+		if _near_door(p):
+			continue
+		_block(Rect2(p + Vector2(-7, -7), Vector2(14, 14)), Color(0.34, 0.38, 0.44))
+
+
+func _iron_lane() -> void:
+	if doors.has("n") and doors.has("s"):
+		_chain_posts()
+		return
+	var y := size.y * 0.5 - 28.0
+	_block(Rect2(Vector2(90, y), Vector2(size.x - 180, 8)), Color(0.3, 0.34, 0.4))
+	_block(Rect2(Vector2(90, y + 48), Vector2(size.x - 180, 8)), Color(0.3, 0.34, 0.4))
+
+
+func _cage_block() -> void:
+	var p := Vector2(size.x * 0.5, size.y * 0.55)
+	if _near_door(p):
+		p = Vector2(size.x * 0.34, size.y * 0.4)
+	_block(Rect2(p + Vector2(-22, -16), Vector2(44, 36)), Color(0.16, 0.18, 0.22))
+	for i in 3:
+		var bar := Polygon2D.new()
+		var x := -12.0 + float(i) * 12.0
+		bar.polygon = PackedVector2Array([
+			Vector2(x, -14), Vector2(x + 2, -14), Vector2(x + 2, 14), Vector2(x, 14)
+		])
+		bar.color = Color(0.55, 0.6, 0.66)
+		bar.position = p
+		bar.z_index = 5
+		add_child(bar)
 
 
 func _rubble(host: Node2D, p: Vector2) -> void:

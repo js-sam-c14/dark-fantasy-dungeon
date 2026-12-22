@@ -472,6 +472,18 @@ func _spawn_enemy(kind: String, room: Room, elite: bool) -> void:
 	enemy.died.connect(_on_minion_died)
 
 
+func spawn_aide(kind: String, at: Vector2) -> void:
+	if actors == null or _living_count() >= 8:
+		return
+	var enemy := Enemy.new()
+	enemy.archetype = kind
+	enemy.variant_id = "normal"
+	enemy.floor_index = threat_level()
+	actors.add_child(enemy)
+	enemy.global_position = at
+	enemy.died.connect(_on_minion_died)
+
+
 func _spawn_boss(room: Room) -> void:
 	var boss := BossEnemy.new()
 	boss.floor_index = threat_level()
@@ -562,7 +574,10 @@ func _chest(room: Room, luck: int) -> TreasureChest:
 	var bonus: int = luck
 	if mood == "rich":
 		bonus += 2
-	chest.setup(depth, bonus, world_index)
+	var owned: Array = []
+	if player and player.has_method("owned_talisman_ids"):
+		owned = player.owned_talisman_ids()
+	chest.setup(depth, bonus, world_index, owned)
 	actors.add_child(chest)
 	chest.global_position = room.random_point(90.0)
 	chest_rooms.append(room.cell)
@@ -626,7 +641,7 @@ func _arrive_lobby() -> void:
 	in_lobby = true
 	sync_world()
 	Sfx.set_world(world)
-	Sfx.set_tension(false)
+	Sfx.set_place("hall")
 	_wipe()
 	_roll_wares()
 	_apply_mood()

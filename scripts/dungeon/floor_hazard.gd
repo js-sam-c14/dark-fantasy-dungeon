@@ -11,11 +11,13 @@ var hit_kind := "melee"
 var body: Polygon2D
 var warn: Polygon2D
 var hit_cd := 0.0
+var life := -1.0
 
 
-func setup(hazard_kind: String, amount: float) -> void:
+func setup(hazard_kind: String, amount: float, seconds: float = -1.0) -> void:
 	kind = hazard_kind
 	damage = amount
+	life = seconds
 
 
 func _ready() -> void:
@@ -98,6 +100,11 @@ func _process(delta: float) -> void:
 	if spent:
 		return
 	phase += delta
+	if life >= 0.0:
+		life -= delta
+		if life <= 0.0:
+			queue_free()
+			return
 	hit_cd = maxf(0.0, hit_cd - delta)
 	var player: Node = get_tree().get_first_node_in_group("player")
 	if player == null or not player.has_method("take_damage"):

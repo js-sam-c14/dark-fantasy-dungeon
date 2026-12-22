@@ -29,6 +29,11 @@ var damage_mult := 1.0
 var reduction := 0.0
 var crit_chance := 0.05
 var spirit_on_kill := 8.0
+var haste := 1.0
+var life_on_kill := 0.0
+var gem_on_kill := 0
+var life_regen := 0.0
+var regen_bank := 0.0
 var diamonds := 0
 var bonus_hp := 0.0
 var bonus_spirit := 0.0
@@ -173,6 +178,12 @@ func _physics_process(delta: float) -> void:
 		if stamina_delay <= 0.0:
 			stamina = minf(max_stamina, stamina + 24.0 * delta)
 	stamina_changed.emit(stamina, max_stamina)
+	if life_regen > 0.0 and health < max_health:
+		regen_bank += life_regen * delta
+		if regen_bank >= 1.0:
+			var tick := floorf(regen_bank)
+			regen_bank -= tick
+			heal(tick)
 	if Input.is_action_just_pressed("dodge") and oath != "still" and dodge_cd <= 0.0 and input.length() > 0.1 and stamina >= 12.0:
 		stamina = maxf(0.0, stamina - 12.0)
 		stamina_delay = 0.45
@@ -245,7 +256,8 @@ func _attack(heavy: bool) -> void:
 		spirit = maxf(0.0, spirit - cost)
 		spirit_changed.emit(spirit, max_spirit)
 	var spd := maxf(0.35, float(w.get("speed", 1.0)))
-	attack_cd = (0.66 if heavy else 0.38) / spd
+	var attack_cd_scale := (0.66 if heavy else 0.38) / spd
+	attack_cd = attack_cd_scale / maxf(0.7, haste)
 	var dmg := float(w.get("damage", 10.0)) * damage_mult * randf_range(0.92, 1.08)
 	var magic: bool = str(w.get("attack", "melee")) == "magic"
 	if magic:
@@ -550,6 +562,17 @@ func equip_weapon(item: Dictionary):
 	return old
 
 
+func owned_talisman_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for item in talismans:
+		if item == null:
+			continue
+		var id := str(item.get("id", ""))
+		if id != "" and not ids.has(id):
+			ids.append(id)
+	return ids
+
+
 func equip_talisman(item: Dictionary):
 	var copy := item.duplicate(true)
 	if talismans[0] == null:
@@ -614,7 +637,12 @@ func _recompute() -> void:
 	reduction = 0.0
 	crit_chance = 0.05
 	spirit_on_kill = 8.0
+	haste = 1.0
+	life_on_kill = 0.0
+	gem_on_kill = 0
+	life_regen = 0.0
 	max_health = BASE_HP + bonus_hp
+	var spirit_from_charm := 0.0
 	var t = talismans[active_talisman]
 	if t != null:
 		var v := float(t.get("value", 0.0))
@@ -631,6 +659,16 @@ func _recompute() -> void:
 				reduction += v
 			"crit":
 				crit_chance += v
+			"haste":
+				haste += v
+			"lifesteal":
+				life_on_kill += v
+			"spirit":
+				spirit_from_charm += v
+			"gems":
+				gem_on_kill += int(v)
+			"regen":
+				life_regen += v
 	reduction = clampf(reduction, 0.0, 0.6)
 	melee_resist = 0.0
 	magic_resist = 0.0
@@ -642,7 +680,7 @@ func _recompute() -> void:
 		max_health += float(piece.get("hp", 0.0))
 	melee_resist = clampf(melee_resist, 0.0, 0.65)
 	magic_resist = clampf(magic_resist, 0.0, 0.65)
-	max_spirit = BASE_SPIRIT + bonus_spirit
+	max_spirit = BASE_SPIRIT + bonus_spirit + spirit_from_charm
 	if oath == "well":
 		max_spirit = maxf(20.0, max_spirit - 35.0)
 	if max_health > old_max:
@@ -782,6 +820,10 @@ func add_spirit_from_kill(amount: float) -> void:
 	var bonus := maxf(0.0, spirit_on_kill - 8.0)
 	spirit = minf(max_spirit, spirit + amount + bonus)
 	spirit_changed.emit(spirit, max_spirit)
+	if life_on_kill > 0.0:
+		heal(life_on_kill)
+	if gem_on_kill > 0:
+		add_diamonds(gem_on_kill)
 
 
 func heal(amount: float) -> void:
@@ -1164,10 +1206,13 @@ func snap_camera() -> void:
 		camera.reset_smoothing()
 
 
-func restock_world() -> void:
-	consumables["stimpack"] = 2
-	consumables["spirit_vial"] = 1
-	selected_item = "stimpack"
+func restock_world(force: bool = false) -> void:
+	if force or int(consumables.get("stimpack", 0)) < 2:
+		consumables["stimpack"] = 2
+	if force or int(consumables.get("spirit_vial", 0)) < 1:
+		consumables["spirit_vial"] = 1
+	if selected_item != "stimpack" and selected_item != "spirit_vial":
+		selected_item = "stimpack"
 	stamina = max_stamina
 	_recompute()
 	health = max_health
@@ -1197,8 +1242,10 @@ func wipe_campaign() -> void:
 	bonus_spirit = 0.0
 	oath = ""
 	dead = false
+	consumables["stimpack"] = 0
+	consumables["spirit_vial"] = 0
 	diamonds_changed.emit(diamonds)
-	restock_world()
+	restock_world(true)
 	_sync_held()
 	_sync_armor()
 

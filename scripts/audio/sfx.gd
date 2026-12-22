@@ -53,6 +53,16 @@ var tension: AudioStreamPlayer
 var music: AudioStreamPlayer
 var heartbeat: AudioStreamPlayer
 var bed_db := -17.0
+var music_db := -13.0
+var tension_db := -20.0
+var torch_db := -23.0
+var place := "delve"
+var pitch_base := 1.0
+var pitch_target := 1.0
+var music_target := -13.0
+var bed_target := -17.0
+var tension_target := -60.0
+var torch_target := -23.0
 var drip_time := 1.6
 var rumble_time := 7.0
 var whisper_time := 16.0
@@ -85,13 +95,14 @@ static func step(at: Vector2, heavy: bool, volume_db: float, pitch: float) -> vo
 
 
 static func set_tension(on: bool) -> void:
-	if current == null or current.tension == null:
+	set_place("boss" if on else "delve")
+
+
+static func set_place(id: String) -> void:
+	if current == null:
 		return
-	if on:
-		if not current.tension.playing:
-			current.tension.play()
-	elif current.tension.playing:
-		current.tension.stop()
+	current.place = id
+	current._retarget()
 
 
 static func set_world(id: String) -> void:
@@ -99,18 +110,37 @@ static func set_world(id: String) -> void:
 		return
 	var pitch := 1.0
 	if id == "tombs":
-		pitch = 0.9
+		pitch = 0.94
 	elif id == "basements":
-		pitch = 1.07
+		pitch = 1.04
 	elif id == "pit":
-		pitch = 0.84
+		pitch = 0.9
 	elif id == "heart":
-		pitch = 0.7
-	if current.music:
-		current.music.pitch_scale = pitch
-	if current.bed:
-		current.bed.pitch_scale = pitch
+		pitch = 0.82
+	current.pitch_base = pitch
 	current.world_id = id
+	current._retarget()
+
+
+func _retarget() -> void:
+	if place == "hall":
+		music_target = -26.0
+		bed_target = -11.0
+		tension_target = -58.0
+		torch_target = -15.0
+		pitch_target = pitch_base * 0.9
+	elif place == "boss":
+		music_target = -9.0
+		bed_target = -19.0
+		tension_target = -13.0
+		torch_target = -25.0
+		pitch_target = pitch_base * 0.93
+	else:
+		music_target = music_db
+		bed_target = bed_db
+		tension_target = -56.0
+		torch_target = torch_db
+		pitch_target = pitch_base
 
 
 static func duck(amount_db: float) -> void:
@@ -200,8 +230,8 @@ func _pools() -> void:
 func _beds() -> void:
 	bed = _loop_player("ambience", "Ambient", bed_db)
 	torch = _loop_player("torch", "Ambient", -23.0)
-	tension = _loop_player("tension", "Ambient", -20.0)
-	music = _loop_player("music", "Ambient", -13.0)
+	tension = _loop_player("tension", "Ambient", -60.0)
+	music = _loop_player("music", "Ambient", music_db)
 	heartbeat = _loop_player("heartbeat", "Ambient", -22.0)
 	if bed:
 		bed.play()
@@ -209,6 +239,8 @@ func _beds() -> void:
 		torch.play()
 	if music:
 		music.play()
+	if tension:
+		tension.play()
 
 
 func _loop_player(id: String, bus: String, volume_db: float) -> AudioStreamPlayer:
@@ -224,6 +256,7 @@ func _loop_player(id: String, bus: String, volume_db: float) -> AudioStreamPlaye
 
 
 func _process(delta: float) -> void:
+	_glide(delta)
 	drip_time -= delta
 	rumble_time -= delta
 	whisper_time -= delta
@@ -262,6 +295,21 @@ func _process(delta: float) -> void:
 		whisper_time = randf_range(18.0, 36.0)
 		if randf() < 0.65:
 			_world("ghost", _near(host.global_position, 70.0, 240.0), -10.0, randf_range(0.62, 0.82))
+
+
+func _glide(delta: float) -> void:
+	var k := 1.0 - exp(-delta * 1.6)
+	_glide_player(music, music_target, pitch_target, k)
+	_glide_player(bed, bed_target, pitch_target, k)
+	_glide_player(tension, tension_target, pitch_target * 0.98, k)
+	_glide_player(torch, torch_target, 1.0, k)
+
+
+func _glide_player(player: AudioStreamPlayer, volume: float, pitch: float, k: float) -> void:
+	if player == null:
+		return
+	player.volume_db = lerpf(player.volume_db, volume, k)
+	player.pitch_scale = lerpf(player.pitch_scale, pitch, k)
 
 
 func _heartbeat(host: Node2D) -> void:

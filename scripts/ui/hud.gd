@@ -190,10 +190,10 @@ func _build() -> void:
 	add_child(depth_rule)
 	floor_map = FloorMap.new()
 	floor_map.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	floor_map.offset_left = -168.0
-	floor_map.offset_top = 14.0
-	floor_map.offset_right = -14.0
-	floor_map.offset_bottom = 132.0
+	floor_map.offset_left = -206.0
+	floor_map.offset_top = 12.0
+	floor_map.offset_right = -12.0
+	floor_map.offset_bottom = 156.0
 	floor_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	floor_map.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(floor_map)
@@ -1168,21 +1168,9 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("pause"):
-		if mode == "inventory":
-			_set_mode("play")
-		elif mode == "play":
-			_set_mode("pause")
-		elif mode == "pause":
-			_set_mode("play")
-		elif mode == "controls":
-			_set_mode(return_mode)
-		elif mode == "shop":
-			_set_mode("play")
-		elif mode == "oath":
-			_set_mode("play")
-		elif mode == "world":
-			_set_mode(return_mode if return_mode != "" else "play")
+		_on_escape()
 		get_viewport().set_input_as_handled()
+		return
 
 
 func _ui_hit(mp: Vector2) -> Dictionary:
@@ -1336,6 +1324,26 @@ func _tali_real(ui_index: int) -> int:
 	return 1 - player.active_talisman
 
 
+func _on_escape() -> void:
+	match mode:
+		"play":
+			_set_mode("pause")
+		"pause", "inventory", "shop", "oath", "wares":
+			_set_mode("play")
+		"controls":
+			_close_controls()
+		"guide":
+			_close_guide()
+		"world":
+			_close_worlds()
+		"confirm":
+			_cancel_erase()
+		"dead":
+			_resume()
+		_:
+			pass
+
+
 func _set_mode(next: String) -> void:
 	if next != mode and next != "dead":
 		if mode == "chest" and next == "play":
@@ -1485,9 +1493,9 @@ func _on_died() -> void:
 
 func show_world_death(place: String, resume: int = 1) -> void:
 	if resume <= 1:
-		death_floor.text = "The %s starts over at level 1.\nYour other worlds stay open.\nGear stays. Stims and vials are fresh." % place
+		death_floor.text = "The %s starts over at level 1.\nYour other worlds stay open.\nGear stays. Low stims and vials are refilled." % place
 	else:
-		death_floor.text = "The %s sends you back to level %d.\nThe boss on level %d stays beaten.\nGear stays. Stims and vials are fresh." % [place, resume, resume - 1]
+		death_floor.text = "The %s sends you back to level %d.\nThe boss on level %d stays beaten.\nGear stays. Low stims and vials are refilled." % [place, resume, resume - 1]
 	_set_mode("dead")
 
 
@@ -2522,46 +2530,56 @@ func _close_guide() -> void:
 func _build_confirm() -> void:
 	confirm_root = Panel.new()
 	confirm_root.set_anchors_preset(Control.PRESET_CENTER)
-	confirm_root.offset_left = -280
-	confirm_root.offset_top = -170
-	confirm_root.offset_right = 280
-	confirm_root.offset_bottom = 170
+	confirm_root.offset_left = -250
+	confirm_root.offset_top = -148
+	confirm_root.offset_right = 250
+	confirm_root.offset_bottom = 148
 	confirm_root.visible = false
 	confirm_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	confirm_root.clip_contents = true
 	confirm_root.add_theme_stylebox_override("panel", _box(Color(0.07, 0.03, 0.03, 0.98), Color(0.72, 0.28, 0.22), 2))
 	add_child(confirm_root)
 	var title := Label.new()
 	title.text = "Erase the campaign?"
-	title.position = Vector2(0, 18)
-	title.size = Vector2(560, 32)
+	title.position = Vector2(24, 16)
+	title.size = Vector2(452, 32)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 22)
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 20)
 	title.add_theme_color_override("font_color", Color(0.95, 0.62, 0.48))
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	confirm_root.add_child(title)
-	var body := Label.new()
-	body.text = "This wipes every world, your weapons, armour, diamonds, and oaths. You start again in the Crypt with nothing you earned. It cannot be undone."
-	body.position = Vector2(36, 62)
-	body.size = Vector2(488, 120)
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	body.add_theme_font_size_override("font_size", 15)
-	body.add_theme_color_override("font_color", Color(0.9, 0.82, 0.76))
-	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	confirm_root.add_child(body)
+	var lines: Array[String] = [
+		"This wipes every world.",
+		"Weapons, armour, diamonds, and oaths go too.",
+		"You start again in the Crypt.",
+		"This cannot be undone.",
+	]
+	for i in lines.size():
+		var line := Label.new()
+		line.text = lines[i]
+		line.position = Vector2(24, 56 + i * 26)
+		line.size = Vector2(452, 24)
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		line.clip_text = true
+		line.add_theme_font_size_override("font_size", 15)
+		line.add_theme_color_override("font_color", Color(0.9, 0.82, 0.76))
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		confirm_root.add_child(line)
 	var yes := Button.new()
-	yes.text = "Yes, erase everything"
-	yes.position = Vector2(36, 210)
-	yes.size = Vector2(230, 40)
-	yes.custom_minimum_size = Vector2(230, 40)
+	yes.text = "Erase everything"
+	yes.position = Vector2(36, 176)
+	yes.size = Vector2(200, 40)
+	yes.custom_minimum_size = Vector2(200, 40)
 	yes.pressed.connect(_erase_campaign)
 	_style_button(yes)
 	confirm_root.add_child(yes)
 	var no := Button.new()
 	no.text = "Keep my progress"
-	no.position = Vector2(294, 210)
-	no.size = Vector2(230, 40)
-	no.custom_minimum_size = Vector2(230, 40)
+	no.position = Vector2(264, 176)
+	no.size = Vector2(200, 40)
+	no.custom_minimum_size = Vector2(200, 40)
 	no.pressed.connect(_cancel_erase)
 	_style_button(no)
 	confirm_root.add_child(no)
@@ -2597,22 +2615,53 @@ func _build_guide() -> void:
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(840, 0)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 14)
 	scroll.add_child(box)
-	_guide_head(box, "The Guild Hall")
-	_guide_body(box, "You begin in the hall, not in a dungeon. The hall takes the colours of the world you are in. Your weapon stays sheathed here, and you cannot attack. Stimpacks and vials do not work in the hall.\n\nNorth-east corner: the hearth merchant. Press E. Under Weapons and Armour, a piece can be raised to level 3. A weapon's damage goes up. Armour's protection goes up. Extra max health costs 28 diamonds. Extra max spirit costs 24. Those bonuses last until you erase the campaign.\n\nWest wall: the gear stall. It sells a weapon or a piece of armour from the world you are standing in, paid in diamonds. The stock changes when you come back to the hall.\n\nSouth-east corner: the oath lectern, facing into the room. One oath at a time. Still Feet seals your dodge, and kills drop 50% more diamonds. Shallow Well cuts max spirit by 35, and kills drop 40% more. Open Vein makes hits hurt 25% more, and kills drop 60% more. Break the oath at the same lectern.\n\nNorth side: the WORLDS map. Press E to continue a world, replay one you cleared, or enter the Heart once the Pit is done.\n\nSouth wall: the door down into the current level.\n\nEast door: the training yard. Crossing it draws or sheathes your weapon, with the sound of it. The dummies take the hit and stay standing. Magic spends no spirit in the yard.")
-	_guide_head(box, "Worlds and checkpoints")
-	_guide_body(box, "There are four worlds, fifteen levels each: the Crypt, the Tombs, the Basements, then the Pit. Clearing a world opens the next one on the map. Weapons, armour, diamonds, and oaths carry over. Stepping into a world fills your health and spirit, and puts stims back to 2 and vials back to 1.\n\nBosses wait on levels 5, 10, and 15. Those mark the checkpoints. Die on levels 1 to 5 and you start again at level 1. Die on 6 to 10 and you start at level 6, with the boss on 5 already beaten. Die on 11 to 15 and you start at level 11. Other worlds stay open. Your gear stays.\n\nReset world, in the pause menu, throws the checkpoint away and starts that world at level 1. Erase campaign, on the world map, is the only full wipe. It asks first.")
-	_guide_head(box, "What a level wants")
-	_guide_body(box, "The line under the level name says how the stairs open. It changes as you work.\n\nMost floors: kill every enemy. Some floors also seal the stairs until a puzzle is done, and both have to be finished.\n\nLevers: walk up and press E. One lever, or both. Braziers: press E at each one. The line says how many, and how many are left. A wheel: turn it to lift the iron gate in a doorway, then clear the floor. Runes: step on the plates in the order marked on them. Step the wrong one and they all snap shut.\n\nBoss levels: kill the boss. Your health fills when that level starts. After level 5 and level 10 you return to the hall. Level 15 ends the world.\n\nThe map in the corner shows the floor. Gold is the stairs. Red is a lever or a wheel. Blue is a brazier or a rune. Pale is a gate. The bright mark is you.\n\nDoorways are etched, very faintly, in the middle of the opening. FOES is a room of enemies. ELITE is an elite. CHEST only shows when a chest is really there. STAIRS is the way on. Every level has at least one chest.")
-	_guide_head(box, "Fighting")
-	_guide_body(box, "WASD or the arrow keys move. Shift sprints. Space dodges, unless you swore Still Feet. The mouse aims. Left click attacks. Clicking the scroll wheel is the heavy attack. The scroll wheel, or the keys 1, 2, and 3, changes weapon.\n\nRight click uses the selected item. R swaps the stimpack and the spirit vial. E interacts. F opens the inventory. T swaps the talisman. G drops the weapon in your hand. Esc pauses.\n\nMines and traps sit off the path, and they get meaner in later worlds. Bone snares, scarab charges, valve mines, chain snares, ribs, geysers, steam vents, cold drips. The weather stays in the rooms. It does not follow you.")
-	_guide_head(box, "Spirit and magic")
-	_guide_body(box, "Magic weapons spend spirit on every cast. A heavy cast costs more. If you have no spirit left, the same weapon still swings: a short, weak strike, so a bag of wands cannot leave you unable to fight. It will not clear a room quickly. Kills and spirit vials put spirit back. In the training yard, magic is free.")
-	_guide_head(box, "Gear and chests")
-	_guide_body(box, "A chest offers three choices. Early crypt chests are mostly common and uncommon. Later worlds lean into rare, epic, and legendary gear from that world, not the rusty leftovers of the first.\n\nThe inventory lists the rarities in order: common grey, uncommon green, rare blue, epic purple, legendary gold.\n\nHelms and chestplates resist either melee hits or magic shots, not both, and not arrows. Armour and weapons start at level 1 and stop at level 3.")
-	_guide_head(box, "The Heart")
-	_guide_body(box, "Clear the Pit and the last door opens on the world map. It is one arena and one boss, built from bone, sand, steam, and iron together. Dying there spits you back to the hall. The Pit stays cleared. Your gear stays.")
+	_guide_card(box, "The Guild Hall", [
+		"You start in the hall. Your weapon stays sheathed. Items do not work here.",
+		"North-east: the merchant. Press E. Upgrade gear to level 3. Health is 28 diamonds, spirit is 24.",
+		"West wall: the stall. Buy a weapon or a piece of armour from this world.",
+		"South-east: the oath lectern. One drawback, more diamonds from kills. Break it there.",
+		"North: the Worlds map. Continue, replay, or enter the Heart.",
+		"South door goes down. East door is the training yard. Magic is free in there.",
+	])
+	_guide_card(box, "Worlds", [
+		"Crypt, Tombs, Basements, Pit. Fifteen levels each.",
+		"Gear, diamonds, and oaths carry over. Health and spirit refill when you enter.",
+		"Stims return to 2, and vials to 1, only if you have fewer. Extras stay.",
+		"Bosses are on levels 5, 10, and 15.",
+		"Die on 1-5 and you restart at 1. Die on 6-10 and you restart at 6. Die on 11-15 and you restart at 11.",
+		"The hall is quiet. The floors carry the melody. A boss fades the tension in.",
+		"Reset world, in the pause menu, throws that checkpoint away.",
+		"Erase campaign asks first. It wipes everything.",
+	])
+	_guide_card(box, "The Floor", [
+		"The line under the level name says what opens the stairs.",
+		"Kill every enemy. Some floors also want levers, braziers, a wheel, or runes in order.",
+		"Braziers glow even before you light them. Press E.",
+		"Wrong rune order snaps them shut.",
+		"The corner map is the floor. You are the bright mark. Gold is the stairs.",
+		"Door etchings: FOES, ELITE, CHEST, STAIRS. Every level has a chest.",
+	])
+	_guide_card(box, "Fighting", [
+		"WASD moves. Shift sprints. Space dodges, unless you swore Still Feet.",
+		"Left click attacks. Wheel-click is heavy. Wheel or 1 2 3 swaps weapons.",
+		"Right click uses the item. R swaps stim and vial. E interacts.",
+		"F inventory. T talisman. G drops the weapon. Esc closes a menu, or pauses.",
+		"Out of spirit, a magic weapon still makes a weak swing.",
+		"Bosses leap onto a marked spot, leave a gap in a ring, call help, or spill hazards.",
+		"Mines, vents, and weather stay in the rooms. They do not follow you.",
+	])
+	_guide_card(box, "Gear", [
+		"Chests offer three choices. Early floors are mostly common. Later floors are not.",
+		"Rarities, in order: grey, green, blue, purple, gold.",
+		"A talisman you already carry will not show up in a chest.",
+		"Armour stops melee or magic, not arrows, and not both unless it says so.",
+	])
+	_guide_card(box, "The Heart", [
+		"Clear the Pit and the last door opens.",
+		"One arena. One boss. Dying there does not reset the Pit.",
+	])
 	var back := Button.new()
 	back.text = "Back"
 	back.position = Vector2(370, 554)
@@ -2623,32 +2672,41 @@ func _build_guide() -> void:
 	_trim(guide_root)
 
 
-func _guide_head(box: VBoxContainer, text: String) -> void:
-	var label := Label.new()
-	label.text = text
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size = Vector2(820, 0)
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.add_theme_font_size_override("font_size", 16)
-	label.add_theme_color_override("font_color", Color(0.9, 0.76, 0.42))
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(label)
-
-
-func _guide_body(box: VBoxContainer, text: String) -> void:
-	var label := Label.new()
-	label.text = text
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size = Vector2(820, 0)
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.add_theme_font_size_override("font_size", 14)
-	label.add_theme_color_override("font_color", Color(0.82, 0.78, 0.7))
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(label)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 10)
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(gap)
+func _guide_card(box: VBoxContainer, title: String, lines: Array) -> void:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var plate := _box(Color(0.09, 0.07, 0.06, 0.94), Color(0.55, 0.4, 0.2, 0.9), 1)
+	plate.content_margin_left = 16
+	plate.content_margin_right = 16
+	plate.content_margin_top = 12
+	plate.content_margin_bottom = 12
+	plate.shadow_size = 0
+	card.add_theme_stylebox_override("panel", plate)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 5)
+	card.add_child(inner)
+	var head := Label.new()
+	head.text = title
+	head.add_theme_font_size_override("font_size", 16)
+	head.add_theme_color_override("font_color", Color(0.95, 0.8, 0.46))
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(head)
+	var rule := ColorRect.new()
+	rule.custom_minimum_size = Vector2(0, 1)
+	rule.color = Color(0.62, 0.46, 0.22, 0.85)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(rule)
+	for item in lines:
+		var lab := Label.new()
+		lab.text = str(item)
+		lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lab.custom_minimum_size = Vector2(760, 0)
+		lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lab.add_theme_font_size_override("font_size", 14)
+		lab.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68))
+		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_child(lab)
+	box.add_child(card)
 
 
 func _close_worlds() -> void:

@@ -8,6 +8,7 @@ var lit := false
 var armed := true
 var flame: Polygon2D
 var plate: Polygon2D
+var glow: PointLight2D
 
 
 func setup(host, puzzle_kind: String, mark: int) -> void:
@@ -26,19 +27,56 @@ func _ready() -> void:
 
 
 func _build_brazier() -> void:
+	var disc := Polygon2D.new()
+	disc.polygon = _ring(22.0)
+	disc.color = Color(0.55, 0.22, 0.06, 0.28)
+	disc.z_index = 0
+	add_child(disc)
+	var foot := Polygon2D.new()
+	foot.polygon = PackedVector2Array([
+		Vector2(-14, 10), Vector2(14, 10), Vector2(11, 16), Vector2(-11, 16)
+	])
+	foot.color = Color(0.22, 0.18, 0.14)
+	foot.z_index = 2
+	add_child(foot)
+	var stem := Polygon2D.new()
+	stem.polygon = PackedVector2Array([
+		Vector2(-4, 10), Vector2(4, 10), Vector2(5, -2), Vector2(-5, -2)
+	])
+	stem.color = Color(0.32, 0.26, 0.2)
+	stem.z_index = 2
+	add_child(stem)
 	var bowl := Polygon2D.new()
 	bowl.polygon = PackedVector2Array([
-		Vector2(-10, 0), Vector2(10, 0), Vector2(7, 8), Vector2(-7, 8)
+		Vector2(-16, -2), Vector2(16, -2), Vector2(12, 8), Vector2(-12, 8)
 	])
-	bowl.color = Color(0.28, 0.22, 0.16)
+	bowl.color = Color(0.4, 0.3, 0.18)
+	bowl.z_index = 3
 	add_child(bowl)
+	var coal := Polygon2D.new()
+	coal.polygon = PackedVector2Array([
+		Vector2(-8, 0), Vector2(8, 0), Vector2(5, 4), Vector2(-5, 4)
+	])
+	coal.color = Color(0.85, 0.28, 0.08, 0.95)
+	coal.position = Vector2(0, -2)
+	coal.z_index = 4
+	add_child(coal)
 	flame = Polygon2D.new()
 	flame.polygon = PackedVector2Array([
-		Vector2(0, -16), Vector2(5, -2), Vector2(0, 2), Vector2(-5, -2)
+		Vector2(0, -28), Vector2(7, -8), Vector2(3, 0), Vector2(0, -4), Vector2(-3, 0), Vector2(-7, -8)
 	])
-	flame.color = Color(0.25, 0.18, 0.12, 0.4)
-	flame.position = Vector2(0, -2)
+	flame.color = Color(1.05, 0.46, 0.12, 0.88)
+	flame.position = Vector2(0, -4)
+	flame.z_index = 5
+	flame.add_to_group("flames")
+	flame.set_meta("phase", randf() * TAU)
 	add_child(flame)
+	glow = PointLight2D.new()
+	Art.configure_light(glow, Color(1.0, 0.48, 0.16), 0.55, 1.7)
+	glow.set_meta("base_energy", 0.55)
+	glow.set_meta("phase", randf() * TAU)
+	glow.add_to_group("torches")
+	add_child(glow)
 
 
 func _build_rune() -> void:
@@ -80,14 +118,14 @@ func interact(_player) -> void:
 func _light() -> void:
 	lit = true
 	if flame:
-		flame.color = Color(1.05, 0.62, 0.22, 0.95)
+		flame.color = Color(1.25, 0.78, 0.28, 1.0)
+		flame.scale = Vector2(1.25, 1.35)
+	if glow:
+		glow.color = Color(1.0, 0.72, 0.32)
+		glow.set_meta("base_energy", 1.15)
+		glow.energy = 1.15
 	Sfx.world("unlock", global_position, -4.0, 1.15)
-	var light := PointLight2D.new()
-	Art.configure_light(light, Color(1.0, 0.62, 0.28), 0.7, 0.8)
-	light.set_meta("base_energy", 0.7)
-	light.set_meta("phase", randf() * TAU)
-	light.add_to_group("torches")
-	add_child(light)
+	Vfx.pulse(get_tree().current_scene, global_position, Color(1.0, 0.62, 0.2), 0.45)
 
 
 func sink() -> void:
@@ -106,6 +144,13 @@ func reset_rune() -> void:
 		plate.color = Color(0.55, 0.2, 0.16)
 		var tw := create_tween()
 		tw.tween_property(plate, "color", Color(0.22, 0.24, 0.3), 0.35)
+
+
+func _ring(radius: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in 14:
+		pts.append(Vector2.from_angle(TAU * float(i) / 14.0) * radius)
+	return pts
 
 
 func _process(_delta: float) -> void:
