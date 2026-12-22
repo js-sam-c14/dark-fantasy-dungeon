@@ -368,7 +368,6 @@ func _build_finale() -> void:
 	hud.set_depth(1, "Heart")
 	hud.reveal_boss(false)
 	hud.toast("The Heart. Everything the dungeon kept.")
-	Sfx.world("roar", boss.global_position, -3.0, 0.55)
 	Sfx.world("heartbeat", boss.global_position, -8.0, 0.66)
 	_sync_fx()
 	if player:
@@ -543,7 +542,6 @@ func _spawn_boss(room: Room) -> void:
 	boss.died.connect(_on_boss_died)
 	hud.on_boss_health(boss.health, boss.max_health)
 	hud.set_boss_name(boss.display_name)
-	Sfx.world("roar", boss.global_position, -1.0, 0.66)
 
 
 func _spawn_stairs(room: Room, boss_floor: bool) -> void:

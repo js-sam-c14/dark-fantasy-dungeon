@@ -140,6 +140,17 @@ var card_can_pick := false
 var card_busy := false
 var card_chip: Label
 var held_card_id := ""
+var banner: Label
+var banner_time := 0.0
+var boss_announced := false
+var goal_was := ""
+var taught := false
+var pause_reset: Button
+var pause_reset_arm := false
+var ending_title: Label
+var ending_body: Label
+var ending_reset: Button
+var ending_reset_arm := false
 
 const STATS := ["sweep", "range", "strength", "speed"]
 const STAT_NAMES := ["Sweep", "Range", "Strength", "Speed"]
@@ -224,6 +235,13 @@ func _build() -> void:
 	goal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	goal_label.add_theme_color_override("font_color", Color(0.9, 0.8, 0.55))
 	goal_label.visible = false
+	banner = _anchored_label(Control.PRESET_CENTER, Vector2(-340, -40), Vector2(340, 24), 32)
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	banner.add_theme_color_override("font_color", Color(0.95, 0.84, 0.62))
+	banner.add_theme_constant_override("outline_size", 8)
+	banner.modulate.a = 0.0
+	banner.text = ""
 	var depth_rule := ColorRect.new()
 	depth_rule.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	depth_rule.offset_left = -28
@@ -546,27 +564,32 @@ func _menu_panel(wide: float, tall: float) -> Panel:
 
 
 func _build_pause() -> void:
-	pause_root = _menu_panel(360, 560)
+	pause_root = _menu_panel(580, 340)
 	var title := _center_title(pause_root, "Paused", 22, 16)
-	title.size = Vector2(360, 32)
+	title.size = Vector2(580, 30)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var body := Label.new()
 	body.text = "The dark holds."
-	body.position = Vector2(0, 52)
-	body.size = Vector2(360, 24)
+	body.position = Vector2(0, 48)
+	body.size = Vector2(580, 22)
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_theme_font_size_override("font_size", 13)
 	body.add_theme_color_override("font_color", Color(0.7, 0.66, 0.58))
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pause_root.add_child(body)
-	_menu_button(pause_root, "Resume", Vector2(90, 88), _resume)
-	_menu_button(pause_root, "Saves", Vector2(90, 132), _open_saves)
-	_menu_button(pause_root, "Worlds", Vector2(90, 176), _open_worlds_from_here)
-	_menu_button(pause_root, "Guide", Vector2(90, 220), _open_guide)
-	_menu_button(pause_root, "Controls", Vector2(90, 264), _open_controls)
-	_menu_button(pause_root, "Settings", Vector2(90, 308), _open_settings)
-	_menu_button(pause_root, "Online", Vector2(90, 352), _open_online)
-	_menu_button(pause_root, "Reset world", Vector2(90, 396), _reset_world)
-	_menu_button(pause_root, "Quit", Vector2(90, 440), _quit_game)
+	var resume := _menu_button(pause_root, "Resume", Vector2(160, 78), _resume)
+	resume.custom_minimum_size = Vector2(260, 42)
+	resume.add_theme_font_size_override("font_size", 18)
+	resume.add_theme_stylebox_override("normal", _box(Color(0.16, 0.11, 0.07), Color(0.9, 0.74, 0.38), 2))
+	var labels: Array[String] = ["Saves", "Worlds", "Guide", "Controls", "Settings", "Online"]
+	var calls: Array[Callable] = [_open_saves, _open_worlds_from_here, _open_guide, _open_controls, _open_settings, _open_online]
+	for i in labels.size():
+		var button := _menu_button(pause_root, labels[i], Vector2(24 + (i % 3) * 184, 136 + int(i / 3.0) * 46), calls[i])
+		button.custom_minimum_size = Vector2(172, 36)
+	pause_reset = _menu_button(pause_root, "Reset world", Vector2(24, 244), _reset_world)
+	pause_reset.custom_minimum_size = Vector2(260, 36)
+	var quit := _menu_button(pause_root, "Quit", Vector2(296, 244), _quit_game)
+	quit.custom_minimum_size = Vector2(260, 36)
 	_trim(pause_root)
 
 
@@ -913,9 +936,9 @@ func _build_death() -> void:
 	death_title.text = "YOU DIED"
 	death_title.set_anchors_preset(Control.PRESET_CENTER)
 	death_title.offset_left = -220
-	death_title.offset_top = -180
+	death_title.offset_top = -188
 	death_title.offset_right = 220
-	death_title.offset_bottom = -110
+	death_title.offset_bottom = -118
 	death_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	death_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	death_title.add_theme_font_size_override("font_size", 52)
@@ -930,61 +953,42 @@ func _build_death() -> void:
 	death_rule.set_anchors_preset(Control.PRESET_CENTER)
 	death_rule.offset_left = -110
 	death_rule.offset_right = 110
-	death_rule.offset_top = -108
-	death_rule.offset_bottom = -105
-	death_rule.pivot_offset = Vector2(110, 1.5)
+	death_rule.offset_top = -86
+	death_rule.offset_bottom = -82
+	death_rule.pivot_offset = Vector2(110, 2)
 	death_root.add_child(death_rule)
 	death_floor = Label.new()
 	death_floor.set_anchors_preset(Control.PRESET_CENTER)
-	death_floor.offset_left = -280
-	death_floor.offset_top = -122
-	death_floor.offset_right = 280
-	death_floor.offset_bottom = -8
+	death_floor.offset_left = -340
+	death_floor.offset_top = -70
+	death_floor.offset_right = 340
+	death_floor.offset_bottom = 36
 	death_floor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	death_floor.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	death_floor.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	death_floor.add_theme_font_size_override("font_size", 16)
 	death_floor.add_theme_color_override("font_color", Color(0.9, 0.82, 0.76))
 	death_root.add_child(death_floor)
-	var again := Button.new()
-	again.text = "Back to hall"
-	again.set_anchors_preset(Control.PRESET_CENTER)
-	again.offset_left = -90
-	again.offset_top = 10
-	again.offset_right = 90
-	again.offset_bottom = 50
-	again.pressed.connect(_resume)
-	_style_button(again)
-	death_root.add_child(again)
-	var controls := Button.new()
-	controls.text = "Controls"
-	controls.set_anchors_preset(Control.PRESET_CENTER)
-	controls.offset_left = -90
-	controls.offset_top = 62
-	controls.offset_right = 90
-	controls.offset_bottom = 102
-	controls.pressed.connect(_open_controls)
-	_style_button(controls)
-	death_root.add_child(controls)
-	var guide := Button.new()
-	guide.text = "Guide"
-	guide.set_anchors_preset(Control.PRESET_CENTER)
-	guide.offset_left = -90
-	guide.offset_top = 114
-	guide.offset_right = 90
-	guide.offset_bottom = 154
-	guide.pressed.connect(_open_guide)
-	_style_button(guide)
-	death_root.add_child(guide)
-	var quit := Button.new()
-	quit.text = "Quit"
-	quit.set_anchors_preset(Control.PRESET_CENTER)
-	quit.offset_left = -90
-	quit.offset_top = 166
-	quit.offset_right = 90
-	quit.offset_bottom = 206
-	quit.pressed.connect(_quit_game)
-	_style_button(quit)
-	death_root.add_child(quit)
+	_death_btn("Back to hall", -330, 52, -70, 96, _resume, true)
+	_death_btn("Controls", -58, 52, 118, 96, _open_controls, false)
+	_death_btn("Guide", 130, 52, 250, 96, _open_guide, false)
+	_death_btn("Quit", 262, 52, 382, 96, _quit_game, false)
+
+
+func _death_btn(text: String, left: float, top: float, right: float, bottom: float, callback: Callable, primary: bool) -> void:
+	var button := Button.new()
+	button.text = text
+	button.set_anchors_preset(Control.PRESET_CENTER)
+	button.offset_left = left
+	button.offset_top = top
+	button.offset_right = right
+	button.offset_bottom = bottom
+	button.pressed.connect(callback)
+	_style_button(button)
+	if primary:
+		button.add_theme_font_size_override("font_size", 18)
+		button.add_theme_stylebox_override("normal", _box(Color(0.22, 0.08, 0.07), Color(0.82, 0.28, 0.2), 2))
+	death_root.add_child(button)
 
 
 func _build_title() -> void:
@@ -1487,6 +1491,9 @@ func _process(delta: float) -> void:
 	if toast_time > 0.0:
 		toast_time -= delta
 		toast_label.modulate.a = 1.0 if toast_time > 0.35 else toast_time / 0.35
+	if banner_time > 0.0 and banner:
+		banner_time = maxf(0.0, banner_time - delta)
+		banner.modulate.a = 1.0 if banner_time > 0.55 else banner_time / 0.55
 	if mode == "spectate" and spectate_hold > 0.0:
 		spectate_hold = maxf(0.0, spectate_hold - delta)
 		if spectate_hold <= 0.0 and spectate_root:
@@ -1771,6 +1778,14 @@ func _set_mode(next: String) -> void:
 	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root, wares_root, oath_root, world_root, guide_root, confirm_root, sell_root, settings_root, ending_root, saves_root, online_root, gate_root, spectate_root, card_root]
 	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop", "wares", "oath", "world", "guide", "confirm", "sell", "settings", "ending", "saves", "online", "gate", "spectate", "cards"]
 	mode = next
+	if next != "pause":
+		pause_reset_arm = false
+		if pause_reset:
+			pause_reset.text = "Reset world"
+	if next != "ending":
+		ending_reset_arm = false
+		if ending_reset:
+			ending_reset.text = "New campaign"
 	for i in panels.size():
 		var node: Control = panels[i]
 		if node == null:
@@ -2159,8 +2174,26 @@ func set_hall(world_name: String = "") -> void:
 func set_goal(text: String) -> void:
 	if goal_label == null:
 		return
+	var opened := text == "The stairs are open" and goal_was != "" and goal_was != text
+	goal_was = text
 	goal_label.text = text
 	goal_label.visible = text != ""
+	if opened:
+		Sfx.ui("unlock", -2.0, 0.94)
+		toast("The stairs are open")
+
+
+func announce(text: String) -> void:
+	if banner == null or text == "":
+		return
+	banner.text = text
+	banner.modulate.a = 1.0
+	banner.pivot_offset = Vector2(340, 32)
+	banner.scale = Vector2(1.28, 1.28)
+	banner_time = 2.3
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(banner, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func toast(text: String) -> void:
@@ -2171,6 +2204,7 @@ func toast(text: String) -> void:
 
 func set_boss_name(value: String) -> void:
 	boss_title.text = value
+	boss_announced = false
 
 
 func on_boss_health(current: float, maximum: float) -> void:
@@ -2179,9 +2213,14 @@ func on_boss_health(current: float, maximum: float) -> void:
 
 
 func reveal_boss(show: bool) -> void:
-	if mode == "dead" or mode == "title":
+	if mode == "dead" or mode == "title" or mode == "cards":
 		show = false
 	boss_box.visible = show
+	if show and not boss_announced and boss_title and boss_title.text != "":
+		boss_announced = true
+		announce(boss_title.text)
+		Sfx.ui("roar", -3.0, 0.72)
+		Sfx.ui("level", -10.0, 0.82)
 
 
 func open_chest(chest, rewards: Array) -> void:
@@ -3033,6 +3072,13 @@ func _begin() -> void:
 	var dungeon := _dungeon()
 	if dungeon and dungeon.has_method("resume_cards"):
 		dungeon.resume_cards()
+	if taught or dungeon == null or dungeon.pending_cards or dungeon.depth > 0 or dungeon.finale_open:
+		return
+	for flag in dungeon.cleared:
+		if bool(flag):
+			return
+	taught = true
+	toast("South door goes down. E talks. F opens your bag.")
 
 
 func _dungeon() -> DungeonGenerator:
@@ -3353,7 +3399,8 @@ func _build_guide() -> void:
 		"Three saves. Saves, on the title and the pause menu, holds a separate campaign. Erase campaign wipes only the one you are in.",
 	], "worlds")
 	_guide_card(box, "The Floor", [
-		"The line under the level name says what opens the stairs.",
+		"The line under the level name says what opens the stairs. When it opens, you hear the lock.",
+		"A boss's name comes up, with a roar, the first time you see it.",
 		"Kill every enemy, or also light braziers, throw levers, turn a wheel, or step runes in order.",
 		"The corner map is the floor. You are the bright mark. Gold is the stairs. Blue is a brazier.",
 		"Press E on a brazier, lever, wheel, or rune. Door etchings: FOES, ELITE, CHEST, STAIRS.",
@@ -3475,6 +3522,15 @@ func _restart() -> void:
 
 
 func _reset_world() -> void:
+	if not pause_reset_arm:
+		pause_reset_arm = true
+		if pause_reset:
+			pause_reset.text = "Reset this world?"
+		toast("Gear stays. This world starts again at the hall.")
+		return
+	pause_reset_arm = false
+	if pause_reset:
+		pause_reset.text = "Reset world"
 	var dungeon := _dungeon()
 	if dungeon and dungeon.has_method("reset_progress"):
 		dungeon.reset_progress()
@@ -3589,52 +3645,71 @@ func _build_ending() -> void:
 	title.add_theme_color_override("font_outline_color", Color(0.12, 0.0, 0.0))
 	title.add_theme_constant_override("outline_size", 6)
 	ending_root.add_child(title)
-	var body := Label.new()
-	body.text = "The dungeon is quiet. Gear you earned is still yours."
-	body.set_anchors_preset(Control.PRESET_CENTER)
-	body.offset_left = -320
-	body.offset_top = -130
-	body.offset_right = 320
-	body.offset_bottom = -70
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	body.add_theme_font_size_override("font_size", 16)
-	body.add_theme_color_override("font_color", Color(0.9, 0.82, 0.74))
-	ending_root.add_child(body)
+	ending_title = title
+	ending_body = Label.new()
+	ending_body.text = "You walked every world.\nThe Heart is still.\nWhat you earned is waiting in the hall."
+	ending_body.set_anchors_preset(Control.PRESET_CENTER)
+	ending_body.offset_left = -380
+	ending_body.offset_top = -120
+	ending_body.offset_right = 380
+	ending_body.offset_bottom = -20
+	ending_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ending_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ending_body.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	ending_body.add_theme_font_size_override("font_size", 18)
+	ending_body.add_theme_color_override("font_color", Color(0.9, 0.82, 0.74))
+	ending_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ending_root.add_child(ending_body)
 	var hall := Button.new()
 	hall.text = "Return to the hall"
 	hall.set_anchors_preset(Control.PRESET_CENTER)
-	hall.offset_left = -120
-	hall.offset_top = -20
-	hall.offset_right = 120
-	hall.offset_bottom = 24
+	hall.offset_left = -360
+	hall.offset_top = 24
+	hall.offset_right = -80
+	hall.offset_bottom = 72
 	hall.pressed.connect(_ending_hall)
 	_style_button(hall)
+	hall.add_theme_font_size_override("font_size", 16)
+	hall.add_theme_stylebox_override("normal", _box(Color(0.2, 0.07, 0.07), Color(0.82, 0.28, 0.2), 2))
 	ending_root.add_child(hall)
-	var reset := Button.new()
-	reset.text = "Reset progress"
-	reset.set_anchors_preset(Control.PRESET_CENTER)
-	reset.offset_left = -120
-	reset.offset_top = 40
-	reset.offset_right = 120
-	reset.offset_bottom = 84
-	reset.pressed.connect(_ending_reset)
-	_style_button(reset)
-	ending_root.add_child(reset)
+	ending_reset = Button.new()
+	ending_reset.text = "New campaign"
+	ending_reset.set_anchors_preset(Control.PRESET_CENTER)
+	ending_reset.offset_left = -70
+	ending_reset.offset_top = 24
+	ending_reset.offset_right = 150
+	ending_reset.offset_bottom = 72
+	ending_reset.pressed.connect(_ending_reset)
+	_style_button(ending_reset)
+	ending_root.add_child(ending_reset)
 	var quit := Button.new()
 	quit.text = "Quit"
 	quit.set_anchors_preset(Control.PRESET_CENTER)
-	quit.offset_left = -120
-	quit.offset_top = 100
-	quit.offset_right = 120
-	quit.offset_bottom = 144
+	quit.offset_left = 162
+	quit.offset_top = 24
+	quit.offset_right = 320
+	quit.offset_bottom = 72
 	quit.pressed.connect(_quit_game)
 	_style_button(quit)
 	ending_root.add_child(quit)
 
 
 func show_ending() -> void:
+	ending_reset_arm = false
+	if ending_reset:
+		ending_reset.text = "New campaign"
+	if ending_body:
+		ending_body.text = "You walked every world.\nThe Heart is still.\nWhat you earned is waiting in the hall."
 	_set_mode("ending")
+	Sfx.ui("magic", -6.0, 0.58)
+	Sfx.ui("level", -8.0, 0.78)
+	Sfx.ui("unlock", -4.0, 0.7)
+	if ending_title:
+		ending_title.pivot_offset = Vector2(360, 30)
+		ending_title.scale = Vector2(1.4, 1.4)
+		var tw := create_tween()
+		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		tw.tween_property(ending_title, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _ending_hall() -> void:
@@ -3642,6 +3717,12 @@ func _ending_hall() -> void:
 
 
 func _ending_reset() -> void:
+	if not ending_reset_arm:
+		ending_reset_arm = true
+		if ending_reset:
+			ending_reset.text = "Erase this save?"
+		toast("This wipes the campaign in this save.")
+		return
 	var dungeon := _dungeon()
 	if dungeon:
 		dungeon.new_campaign()
