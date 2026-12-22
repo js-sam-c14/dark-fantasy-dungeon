@@ -1523,7 +1523,7 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SLASH:
+	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SLASH:
 		var dungeon := _dungeon()
 		if dungeon:
 			var open: bool = dungeon.toggle_debug_worlds()
@@ -3106,7 +3106,7 @@ func _refresh_worlds() -> void:
 		"Wet stone, chains, and iron grates.",
 	]
 	if world_hint:
-		if dungeon and dungeon.debug_worlds:
+		if OS.is_debug_build() and dungeon and dungeon.debug_worlds:
 			world_hint.text = "Debug: every world is open. Press / to lock them again."
 		elif world_announce and dungeon:
 			world_hint.text = "The %s is finished. Continue on the map." % dungeon.world_title()
