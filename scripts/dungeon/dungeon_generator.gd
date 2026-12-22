@@ -612,12 +612,23 @@ func _on_boss_died() -> void:
 	boss_node = null
 	if hud:
 		hud.reveal_boss(false)
+	_restore_vitals(true)
 	if in_finale:
 		finish_finale()
 	elif depth >= WORLD_LEN:
 		finish_world()
 	else:
 		travel_to_lobby()
+
+
+func _restore_vitals(announce: bool) -> void:
+	if player and player.has_method("fill_vitals"):
+		player.fill_vitals()
+	if announce and hud:
+		hud.toast("Health and spirit restored.")
+	var coop := get_tree().get_first_node_in_group("coop")
+	if coop and coop.has_method("fill_party"):
+		coop.fill_party(announce)
 
 
 func travel_to_lobby() -> void:
@@ -1497,6 +1508,7 @@ func fail_world() -> void:
 		player.forfeit_diamonds()
 		player.revive_for_world()
 		player.begin_travel()
+	_restore_vitals(false)
 	Campaign.save_run(self, player)
 	if hud and hud.has_method("fade_through"):
 		hud.fade_through(0.72, 0.98, _arrive_lobby, _after_death)

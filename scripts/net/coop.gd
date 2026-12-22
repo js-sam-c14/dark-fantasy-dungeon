@@ -623,10 +623,63 @@ func pulled(x: float, y: float) -> void:
 	body.snap_camera()
 
 
+func fill_party(announce: bool) -> void:
+	if not hosting:
+		return
+	var gone: Array = tombs.keys()
+	for id in gone:
+		_clear_tomb(int(id))
+	for id in ghosts.keys():
+		var ghost: Player = ghosts[id]
+		if ghost == null or not is_instance_valid(ghost):
+			continue
+		ghost.set_corpse(false)
+		ghost.dead = false
+		ghost.invuln = 1.2
+		ghost.velocity = Vector2.ZERO
+		ghost.set_physics_process(true)
+		if ghost.has_method("fill_vitals"):
+			ghost.fill_vitals()
+	if multiplayer.multiplayer_peer != null:
+		refilled.rpc(announce)
+
+
+@rpc("authority", "reliable")
+func refilled(announce: bool) -> void:
+	if hosting:
+		return
+	_apply_refill(announce)
+
+
+func _apply_refill(announce: bool) -> void:
+	spectating = false
+	var gone: Array = tombs.keys()
+	for id in gone:
+		_clear_tomb(int(id))
+	var body := _main_player()
+	if body:
+		body.set_corpse(false)
+		body.dead = false
+		body.velocity = Vector2.ZERO
+		body.set_physics_process(true)
+		if body.has_method("fill_vitals"):
+			body.fill_vitals()
+		if body.camera:
+			body.camera.position = Vector2.ZERO
+			body.camera.position_smoothing_enabled = true
+			body.snap_camera()
+	var hud := _hud()
+	if hud and hud.has_method("hide_downed"):
+		hud.hide_downed()
+	if announce and hud and hud.has_method("toast"):
+		hud.toast("Health and spirit restored.")
+
+
 @rpc("authority", "reliable")
 func party_down(from_heart: bool, place: String, resume: int) -> void:
 	if hosting or not guest:
 		return
+	_apply_refill(false)
 	var hud := _hud()
 	if hud == null:
 		_toast("The host fell. The run is over.")
@@ -1164,12 +1217,17 @@ func _finish_raise(id: int, reviver: Player, sender: int) -> void:
 	_clear_tomb(id)
 	ghost.set_corpse(false)
 	ghost.dead = false
-	ghost.health = maxf(1.0, ghost.max_health * 0.6)
 	ghost.invuln = 1.4
 	ghost.velocity = Vector2.ZERO
 	ghost.set_physics_process(true)
 	ghost.global_position = spot
-	ghost.health_changed.emit(ghost.health, ghost.max_health)
+	if ghost.has_method("fill_vitals"):
+		ghost.fill_vitals()
+	else:
+		ghost.health = ghost.max_health
+		ghost.spirit = ghost.max_spirit
+		ghost.health_changed.emit(ghost.health, ghost.max_health)
+		ghost.spirit_changed.emit(ghost.spirit, ghost.max_spirit)
 	var who := str(names.get(id, "Friend"))
 	if sender > 0:
 		_toast("%s raised %s." % [str(names.get(sender, "A friend")), who])
@@ -1270,13 +1328,16 @@ func _end_spectate(at: Vector2, hp: float, max_hp: float) -> void:
 	if body:
 		body.set_corpse(false)
 		body.dead = false
-		body.max_health = max_hp
-		body.health = hp
 		body.invuln = 1.4
 		body.velocity = Vector2.ZERO
 		body.set_physics_process(true)
 		body.global_position = at
-		body.health_changed.emit(body.health, body.max_health)
+		if body.has_method("fill_vitals"):
+			body.fill_vitals()
+		else:
+			body.max_health = max_hp
+			body.health = hp
+			body.health_changed.emit(body.health, body.max_health)
 		if body.camera:
 			body.camera.position = Vector2.ZERO
 			body.camera.position_smoothing_enabled = true

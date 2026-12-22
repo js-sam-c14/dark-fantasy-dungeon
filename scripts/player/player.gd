@@ -1465,6 +1465,14 @@ func snap_camera() -> void:
 		camera.reset_smoothing()
 
 
+func fill_vitals() -> void:
+	_recompute()
+	health = max_health
+	spirit = max_spirit
+	health_changed.emit(health, max_health)
+	spirit_changed.emit(spirit, max_spirit)
+
+
 func restock_world(force: bool = false) -> void:
 	if force or int(consumables.get("stimpack", 0)) < 2:
 		consumables["stimpack"] = 2
@@ -1473,11 +1481,7 @@ func restock_world(force: bool = false) -> void:
 	if selected_item != "stimpack" and selected_item != "spirit_vial":
 		selected_item = "stimpack"
 	stamina = max_stamina
-	_recompute()
-	health = max_health
-	spirit = max_spirit
-	health_changed.emit(health, max_health)
-	spirit_changed.emit(spirit, max_spirit)
+	fill_vitals()
 	stamina_changed.emit(stamina, max_stamina)
 	inventory_changed.emit()
 

@@ -1895,14 +1895,14 @@ func _on_died() -> void:
 
 func show_world_death(place: String, resume: int = 1) -> void:
 	if resume <= 1:
-		death_floor.text = "The %s starts over at level 1.\nYour other worlds stay open.\nGear stays. Diamonds are lost." % place
+		death_floor.text = "The %s starts over at level 1.\nYour other worlds stay open.\nGear stays. Diamonds are lost.\nHealth and spirit are full." % place
 	else:
-		death_floor.text = "The %s sends you back to level %d.\nThe boss on level %d stays beaten.\nGear stays. Diamonds are lost." % [place, resume, resume - 1]
+		death_floor.text = "The %s sends you back to level %d.\nThe boss on level %d stays beaten.\nGear stays. Diamonds are lost.\nHealth and spirit are full." % [place, resume, resume - 1]
 	_set_mode("dead")
 
 
 func show_heart_death() -> void:
-	death_floor.text = "The Heart spits you out.\nThe Pit stays cleared.\nGear stays. Diamonds are lost."
+	death_floor.text = "The Heart spits you out.\nThe Pit stays cleared.\nGear stays. Diamonds are lost.\nHealth and spirit are full."
 	_set_mode("dead")
 
 
@@ -3163,12 +3163,12 @@ func _build_guide() -> void:
 		"The hall door waits. The screen shows how many have stepped in, out of the party. The floor starts when everyone has.",
 		"Chests, levers, braziers, gates, and stairs are on every screen. A chest you open stays open for you and closed for everyone else.",
 		"A lever, a brazier, a rune, or a gate is shared. The host still takes the stairs down.",
-		"If you fall and the host lives, your body becomes a gravestone and you watch the host. A friend stands at the stone and presses E. Raising you costs 10 diamonds. Enemies leave the stone alone. If the host falls, the run ends together.",
+		"If you fall and the host lives, your body becomes a gravestone and you watch the host. A friend stands at the stone and presses E. Raising you costs 10 diamonds, and you get up with full health and spirit. Enemies leave the stone alone. If the host falls, the run ends together.",
 	], "together")
 	_guide_card(box, "Worlds", [
 		"Crypt, Tombs, Basements, Pit. Fifteen levels each. Each world hits harder.",
 		"Gear and oaths carry over. Diamonds do not survive a death.",
-		"Health and spirit refill when you enter a world.",
+		"Health and spirit refill after a boss, when you die, and when you enter a world.",
 		"Stims return to 2, and vials to 1, only if you have fewer.",
 		"Bosses are on levels 5, 10, and 15.",
 		"Die on 1-5 and you restart at 1. Die on 6-10 and you restart at 6. Die on 11-15 and you restart at 11.",
