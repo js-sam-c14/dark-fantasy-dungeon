@@ -6,6 +6,7 @@ var unlocked := false
 var silenced := false
 var locked_reason := "Sealed"
 var steps: Array = []
+var net_replica := false
 
 
 func setup(generator) -> void:
@@ -65,10 +66,24 @@ func can_interact() -> bool:
 func prompt_text() -> String:
 	if silenced:
 		return ""
+	if net_replica and unlocked:
+		return "The host leads the way"
 	return "Descend" if unlocked else locked_reason
 
 
+func apply_net(open: bool, reason: String) -> void:
+	if reason != "":
+		locked_reason = reason
+	if open and not unlocked:
+		unlock()
+
+
 func interact(_player) -> void:
+	if net_replica:
+		var hud := get_tree().get_first_node_in_group("hud")
+		if hud and hud.has_method("toast"):
+			hud.toast("The host leads the way.")
+		return
 	if not unlocked or silenced or dungeon == null:
 		return
 	dungeon.descend()

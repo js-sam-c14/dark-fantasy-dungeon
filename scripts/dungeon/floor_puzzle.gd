@@ -9,6 +9,7 @@ var armed := true
 var flame: Polygon2D
 var plate: Polygon2D
 var glow: PointLight2D
+var net_replica := false
 
 
 func setup(host, puzzle_kind: String, mark: int) -> void:
@@ -108,11 +109,35 @@ func prompt_text() -> String:
 
 
 func interact(_player) -> void:
+	if net_replica:
+		_ask_host()
+		return
 	if kind != "brazier" or lit:
 		return
 	_light()
 	if dungeon and dungeon.has_method("puzzle_ping"):
 		dungeon.puzzle_ping()
+
+
+func show_lit() -> void:
+	if lit:
+		return
+	_light()
+
+
+func show_rune(down: bool) -> void:
+	if down:
+		if not lit:
+			sink()
+		return
+	if lit:
+		reset_rune()
+
+
+func _ask_host() -> void:
+	var coop := get_tree().get_first_node_in_group("coop")
+	if coop and coop.has_method("request_prop"):
+		coop.request_prop(int(get_meta("net_uid", 0)))
 
 
 func _light() -> void:
@@ -158,7 +183,7 @@ func _process(_delta: float) -> void:
 		var beat := 1.0 + sin(float(Time.get_ticks_msec()) / 90.0) * 0.16
 		flame.scale = Vector2(beat, beat)
 		return
-	if kind != "rune" or lit or dungeon == null:
+	if kind != "rune" or lit:
 		return
 	var player := get_tree().get_first_node_in_group("player") as Node2D
 	if player == null or bool(player.get("dead")):
@@ -170,5 +195,8 @@ func _process(_delta: float) -> void:
 	if not armed:
 		return
 	armed = false
-	if dungeon.has_method("press_rune"):
+	if net_replica:
+		_ask_host()
+		return
+	if dungeon and dungeon.has_method("press_rune"):
 		dungeon.press_rune(self)

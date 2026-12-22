@@ -52,6 +52,7 @@ var death_resume := 1
 var wares: Array = []
 var ware_sold: Array[bool] = [false, false, false]
 var net_guest := false
+var net_sigils := false
 
 const WORLD_LEN := 15
 const WORLD_IDS: Array[String] = ["crypt", "tombs", "basements", "pit"]
@@ -105,6 +106,8 @@ func is_boss_floor() -> bool:
 func _wipe() -> void:
 	boss_node = null
 	stairs_node = null
+	net_sigils = false
+	chest_rooms.clear()
 	room_by.clear()
 	links.clear()
 	var doomed: Array = []
@@ -673,9 +676,15 @@ func _arrive_lobby() -> void:
 
 
 func leave_lobby() -> void:
+	var coop := get_tree().get_first_node_in_group("coop")
+	if coop and bool(coop.get("active")) and coop.has_method("queue_depart"):
+		coop.queue_depart()
+		return
+	_leave_lobby_now()
+
+
+func _leave_lobby_now() -> void:
 	if net_guest:
-		if hud:
-			hud.toast("The host leads the way down.")
 		return
 	if traveling:
 		return

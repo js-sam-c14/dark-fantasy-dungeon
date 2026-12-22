@@ -25,10 +25,15 @@ var puppets := {}
 var shot_dolls := {}
 var hazard_dolls := {}
 var fx_dolls := {}
+var prop_nodes := {}
 var pose_t := 0.0
 var world_t := 0.0
 var beacon_t := 0.0
 var down := {}
+var delve_ready := {}
+var delve_arming := false
+var waiting_delve := false
+var prop_block := 0
 var suppress_kit := false
 var seek_udp: PacketPeerUDP
 var seek_until := 0
@@ -180,7 +185,7 @@ func join_game(address: String, listen_port: int, who: String, secret: String = 
 	hosting = false
 	guest = false
 	active = true
-	status_text = "Joining the server..."
+	status_text = "Joining the server as %s..." % my_name
 	_refresh_ui()
 	return ""
 
@@ -203,6 +208,9 @@ func leave_session() -> void:
 	public_ip = ""
 	names.clear()
 	down.clear()
+	delve_ready.clear()
+	delve_arming = false
+	waiting_delve = false
 	_free_ghosts()
 	_free_views()
 	status_text = "Not connected"
@@ -223,6 +231,7 @@ func on_world_ready() -> void:
 	if multiplayer.multiplayer_peer == null:
 		return
 	push_world.rpc(packet)
+	_push_props()
 
 
 func _process(delta: float) -> void:
@@ -241,6 +250,7 @@ func _process(delta: float) -> void:
 		if world_t >= 0.1:
 			world_t = 0.0
 			_broadcast_actors()
+			_push_props()
 			_broadcast_vitals()
 	elif guest:
 		if pose_t >= 0.05:
@@ -317,10 +327,12 @@ func _on_peer_disconnected(id: int) -> void:
 	ghosts.erase(id)
 	names.erase(id)
 	down.erase(id)
+	delve_ready.erase(id)
 	_drop_doll(id)
 	if hosting:
 		status_text = "Hosting on port %d. %s" % [port, local_addresses()]
 		roster.rpc(_roster_packet())
+		_sync_delve()
 	_refresh_ui()
 
 
@@ -380,8 +392,8 @@ func welcome(roster_packet: Array, world_packet: Dictionary, _your_id: int) -> v
 	_apply_world(world_packet)
 	if body:
 		body.snap_camera()
-	status_text = "In the host's world."
-	_toast("You are in. The host leads the doors.")
+	status_text = "In as %s. Host is %s. Only the password has to match." % [my_name, str(names.get(1, "the host"))]
+	_toast("You are in as %s." % my_name)
 	var hud := _hud()
 	if hud and hud.has_method("_set_mode"):
 		hud._set_mode("play")
@@ -595,6 +607,333 @@ func actors(enemies: Array, shots: Array, hazards: Array, rings: Array) -> void:
 	_apply_rings(rings)
 
 
+@rpc("any_peer", "reliable")
+func use_prop(id: int) -> void:
+	if not hosting or id <= 0:
+		return
+	var node := _prop_by_id(id)
+	if node == null:
+		return
+	if node is TreasureChest or node is Stairway:
+		return
+	var dungeon := _dungeon()
+	if node is FloorPuzzle and str(node.get("kind")) == "rune":
+		if dungeon:
+			dungeon.press_rune(node)
+	elif node.has_method("interact"):
+		node.interact(_main_player())
+	_push_props()
+
+
+@rpc("authority", "unreliable")
+func props(token: int, rows: Array, goal: String) -> void:
+	if hosting or not guest:
+		return
+	if token != seen_token:
+		return
+	_apply_props(rows)
+	var hud := _hud()
+	if hud and hud.has_method("set_goal"):
+		hud.set_goal(goal)
+
+
+@rpc("any_peer", "reliable")
+func delve_ready_rpc(want: bool) -> void:
+	if not hosting:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	if id <= 0:
+		return
+	if want:
+		delve_ready[id] = true
+	else:
+		delve_ready.erase(id)
+	_sync_delve()
+
+
+@rpc("authority", "reliable")
+func delve_state(ready_n: int, total: int) -> void:
+	if hosting:
+		return
+	_show_delve(ready_n, total)
+
+
+func queue_depart() -> void:
+	var dungeon := _dungeon()
+	if dungeon == null or not dungeon.in_lobby or dungeon.traveling:
+		return
+	if hosting:
+		delve_ready[1] = true
+		_sync_delve()
+		return
+	waiting_delve = true
+	delve_ready_rpc.rpc_id(1, true)
+	var hud := _hud()
+	if hud and hud.has_method("show_gate"):
+		hud.show_gate(1, maxi(1, names.size()))
+
+
+func cancel_depart() -> void:
+	if hosting:
+		delve_ready.erase(1)
+		delve_arming = false
+		_sync_delve()
+		return
+	waiting_delve = false
+	if guest:
+		delve_ready_rpc.rpc_id(1, false)
+	var hud := _hud()
+	if hud and hud.has_method("hide_gate"):
+		hud.hide_gate()
+
+
+func request_prop(id: int) -> void:
+	if not guest or id <= 0:
+		return
+	var now := Time.get_ticks_msec()
+	if now < prop_block:
+		return
+	prop_block = now + 180
+	use_prop.rpc_id(1, id)
+
+
+func _sync_delve() -> void:
+	if not hosting:
+		return
+	var total := _delve_total()
+	var ready_n := _delve_count()
+	if multiplayer.multiplayer_peer != null:
+		delve_state.rpc(ready_n, total)
+	_show_delve(ready_n, total)
+	if ready_n >= total and total > 0:
+		if not delve_arming:
+			delve_arming = true
+			get_tree().create_timer(0.45, true).timeout.connect(_launch_delve)
+	else:
+		delve_arming = false
+
+
+func _launch_delve() -> void:
+	if not delve_arming:
+		return
+	if _delve_count() < _delve_total():
+		delve_arming = false
+		_sync_delve()
+		return
+	delve_arming = false
+	delve_ready.clear()
+	var hud := _hud()
+	if hud and hud.has_method("hide_gate"):
+		hud.hide_gate()
+	var dungeon := _dungeon()
+	if dungeon:
+		dungeon._leave_lobby_now()
+
+
+func _show_delve(ready_n: int, total: int) -> void:
+	var mine := false
+	if hosting:
+		mine = bool(delve_ready.get(1, false))
+	else:
+		mine = waiting_delve
+	var hud := _hud()
+	if hud == null:
+		return
+	if mine and hud.has_method("show_gate"):
+		hud.show_gate(ready_n, total)
+	elif hud.has_method("hide_gate"):
+		hud.hide_gate()
+
+
+func _delve_total() -> int:
+	return maxi(1, names.size())
+
+
+func _delve_count() -> int:
+	var n := 0
+	for key in names.keys():
+		if bool(delve_ready.get(int(key), false)):
+			n += 1
+	return n
+
+
+func _push_props() -> void:
+	if not hosting or multiplayer.multiplayer_peer == null:
+		return
+	var goal := ""
+	var dungeon := _dungeon()
+	if dungeon:
+		goal = dungeon.floor_goal()
+	props.rpc(world_token, _pack_props(), goal)
+
+
+func _pack_props() -> Array:
+	var out: Array = []
+	var dungeon := _dungeon()
+	if dungeon == null or dungeon.actors == null:
+		return out
+	for raw in dungeon.actors.get_children():
+		var node := raw as Node2D
+		if node == null or not _is_prop(node):
+			continue
+		var id := _uid(node)
+		var kind := _prop_kind(node)
+		var text := ""
+		var n0 := 0
+		var n1 := 0
+		var n2 := 0
+		if node is TreasureChest:
+			n0 = int(node.roll_depth)
+			n1 = int(node.roll_luck)
+			n2 = int(node.roll_world)
+		elif node is Stairway:
+			n0 = 1 if node.unlocked else 0
+			text = str(node.locked_reason)
+		elif node is FloorLever:
+			n0 = 1 if node.thrown else 0
+		elif node is FloorPuzzle:
+			if str(node.kind) == "rune":
+				kind = "rune"
+				n0 = int(node.index)
+				n1 = 1 if node.lit else 0
+			else:
+				kind = "brazier"
+				n0 = 1 if node.lit else 0
+		elif node is Portcullis:
+			n0 = 1 if node.raised else 0
+			text = "x" if node.lift.x != 0.0 else "y"
+		out.append([id, kind, node.global_position.x, node.global_position.y, n0, n1, n2, text])
+	return out
+
+
+func _apply_props(rows: Array) -> void:
+	var dungeon := _dungeon()
+	if dungeon == null or dungeon.actors == null:
+		return
+	var seen := {}
+	for row in rows:
+		if not (row is Array):
+			continue
+		var data: Array = row
+		if data.size() < 8:
+			continue
+		var id := int(data[0])
+		seen[id] = true
+		var node: Node2D = prop_nodes.get(id, null)
+		if node == null or not is_instance_valid(node):
+			node = _make_prop(data)
+			if node == null:
+				continue
+			prop_nodes[id] = node
+		node.global_position = Vector2(float(data[2]), float(data[3]))
+		_touch_prop(node, data)
+	var stale: Array = []
+	for key in prop_nodes.keys():
+		if not seen.has(int(key)):
+			stale.append(key)
+	for key in stale:
+		var gone: Node = prop_nodes[key]
+		if is_instance_valid(gone):
+			gone.queue_free()
+		prop_nodes.erase(key)
+	if rows.is_empty() or dungeon.net_sigils:
+		return
+	dungeon.chest_rooms.clear()
+	for key in prop_nodes.keys():
+		var prop: Node = prop_nodes[key]
+		if prop is TreasureChest:
+			var room := dungeon.room_at(prop.global_position)
+			if room:
+				dungeon.chest_rooms.append(room.cell)
+	dungeon._paint_sigils()
+	dungeon.net_sigils = true
+
+
+func _make_prop(data: Array) -> Node2D:
+	var dungeon := _dungeon()
+	if dungeon == null or dungeon.actors == null:
+		return null
+	var kind := str(data[1])
+	var node: Node2D = null
+	if kind == "chest":
+		var chest := TreasureChest.new()
+		var owned: Array = []
+		var body := _main_player()
+		if body and body.has_method("owned_talisman_ids"):
+			owned = body.owned_talisman_ids()
+		chest.setup(int(data[4]), int(data[5]), int(data[6]), owned)
+		node = chest
+	elif kind == "stairs":
+		var stairs := Stairway.new()
+		stairs.net_replica = true
+		stairs.setup(dungeon)
+		node = stairs
+	elif kind == "lever":
+		var lever := FloorLever.new()
+		lever.net_replica = true
+		lever.setup(dungeon)
+		node = lever
+	elif kind == "brazier" or kind == "rune":
+		var plate := FloorPuzzle.new()
+		plate.net_replica = true
+		plate.setup(dungeon, "rune" if kind == "rune" else "brazier", int(data[4]))
+		node = plate
+	elif kind == "gate":
+		var gate := Portcullis.new()
+		gate.setup("e" if str(data[7]) == "x" else "s")
+		node = gate
+	if node == null:
+		return null
+	node.set_meta("net_uid", int(data[0]))
+	dungeon.actors.add_child(node)
+	return node
+
+
+func _touch_prop(node: Node2D, data: Array) -> void:
+	var kind := str(data[1])
+	if kind == "stairs" and node is Stairway:
+		node.apply_net(int(data[4]) == 1, str(data[7]))
+	elif kind == "lever" and node is FloorLever:
+		if int(data[4]) == 1:
+			node.show_thrown()
+	elif kind == "brazier" and node is FloorPuzzle:
+		if int(data[4]) == 1:
+			node.show_lit()
+	elif kind == "rune" and node is FloorPuzzle:
+		node.show_rune(int(data[5]) == 1)
+	elif kind == "gate" and node is Portcullis:
+		if int(data[4]) == 1 and node.has_method("raise"):
+			node.raise()
+
+
+func _prop_by_id(id: int) -> Node:
+	var dungeon := _dungeon()
+	if dungeon == null or dungeon.actors == null:
+		return null
+	for node in dungeon.actors.get_children():
+		if _is_prop(node) and _uid(node) == id:
+			return node
+	return null
+
+
+func _is_prop(node: Node) -> bool:
+	return node is TreasureChest or node is Stairway or node is FloorLever or node is FloorPuzzle or node is Portcullis
+
+
+func _prop_kind(node: Node) -> String:
+	if node is TreasureChest:
+		return "chest"
+	if node is Stairway:
+		return "stairs"
+	if node is FloorLever:
+		return "lever"
+	if node is Portcullis:
+		return "gate"
+	if node is FloorPuzzle:
+		return "rune" if str(node.get("kind")) == "rune" else "brazier"
+	return ""
+
+
 func _on_guest_kit(_amount = null) -> void:
 	_push_kit()
 
@@ -803,6 +1142,7 @@ func _pack_world() -> Dictionary:
 		"sx": sx,
 		"sy": sy,
 		"goal": dungeon.floor_goal() if dungeon else "",
+		"props": _pack_props(),
 	}
 
 
@@ -818,6 +1158,8 @@ func _apply_world(packet: Dictionary) -> void:
 	_drop_missing(fx_dolls, {})
 	puppets.clear()
 	hazard_dolls.clear()
+	prop_nodes.clear()
+	dungeon.net_sigils = false
 	dungeon.net_guest = true
 	dungeon.accept_saves = false
 	dungeon.in_lobby = bool(packet.get("lobby", false))
@@ -891,6 +1233,11 @@ func _apply_world(packet: Dictionary) -> void:
 		body.global_position += Vector2(34.0 * float(slot), 10.0)
 		body.snap_camera()
 		body._sync_held()
+	_apply_props(packet.get("props", []))
+	waiting_delve = false
+	var gate := _hud()
+	if gate and gate.has_method("hide_gate"):
+		gate.hide_gate()
 
 
 func _apply_enemies(rows: Array) -> void:
@@ -1221,6 +1568,10 @@ func _free_views() -> void:
 	_drop_missing(shot_dolls, {})
 	_drop_missing(hazard_dolls, {})
 	_drop_missing(fx_dolls, {})
+	for id in prop_nodes.keys():
+		if is_instance_valid(prop_nodes[id]):
+			prop_nodes[id].queue_free()
+	prop_nodes.clear()
 
 
 func _restore_home() -> void:
@@ -1432,7 +1783,7 @@ func _kick_peer(id: int) -> void:
 
 
 func _clean_name(raw: String) -> String:
-	var text := raw.strip_edges()
+	var text := raw.strip_edges().replace("@", "")
 	if text.length() > 16:
 		text = text.substr(0, 16)
 	if text == "":

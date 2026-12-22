@@ -10,9 +10,15 @@ var body: Polygon2D
 var inside: Polygon2D
 var glow: PointLight2D
 var clasp: Polygon2D
+var roll_depth := 1
+var roll_luck := 0
+var roll_world := 0
 
 
 func setup(depth: int, luck: int, world_index: int = 0, owned: Array = []) -> void:
+	roll_depth = depth
+	roll_luck = luck
+	roll_world = world_index
 	rewards.clear()
 	var seen: Array[String] = []
 	var guard := 0

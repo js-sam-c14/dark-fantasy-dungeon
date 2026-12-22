@@ -93,6 +93,9 @@ func prompt_text() -> String:
 		floor_n = int(dungeon.depth)
 	if dungeon != null and dungeon.get("run_open") == false:
 		return "Open the world map"
+	var coop := get_tree().get_first_node_in_group("coop")
+	if coop != null and bool(coop.get("active")):
+		return "Step in with the party"
 	var name := "crypt"
 	if dungeon != null and dungeon.has_method("world_title"):
 		name = str(dungeon.world_title()).to_lower()

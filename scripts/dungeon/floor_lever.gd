@@ -4,6 +4,7 @@ class_name FloorLever
 var dungeon = null
 var thrown := false
 var arm: Polygon2D
+var net_replica := false
 
 
 func setup(host) -> void:
@@ -61,20 +62,37 @@ func prompt_text() -> String:
 
 
 func interact(_player) -> void:
+	if net_replica:
+		_ask_host()
+		return
 	if thrown:
 		return
-	thrown = true
-	var tw := create_tween()
-	tw.set_parallel(true)
-	if arm:
-		tw.tween_property(arm, "position", Vector2(-6, 0), 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_property(arm, "rotation", 0.7, 0.2)
-		arm.color = Color(0.45, 0.7, 0.4)
-	var knob := get_node_or_null("Knob")
-	if knob is Polygon2D:
-		tw.tween_property(knob, "position", Vector2(-6, 0), 0.2)
-		tw.tween_property(knob, "rotation", 0.7, 0.2)
-		knob.color = Color(0.45, 0.85, 0.4)
+	_snap_thrown()
 	Sfx.world("unlock", global_position, -2.0, 0.8)
 	if dungeon and dungeon.has_method("throw_lever"):
 		dungeon.throw_lever()
+
+
+func show_thrown() -> void:
+	if thrown:
+		return
+	_snap_thrown()
+
+
+func _snap_thrown() -> void:
+	thrown = true
+	if arm:
+		arm.position = Vector2(-6, 0)
+		arm.rotation = 0.7
+		arm.color = Color(0.45, 0.7, 0.4)
+	var knob := get_node_or_null("Knob")
+	if knob is Polygon2D:
+		knob.position = Vector2(-6, 0)
+		knob.rotation = 0.7
+		knob.color = Color(0.45, 0.85, 0.4)
+
+
+func _ask_host() -> void:
+	var coop := get_tree().get_first_node_in_group("coop")
+	if coop and coop.has_method("request_prop"):
+		coop.request_prop(int(get_meta("net_uid", 0)))

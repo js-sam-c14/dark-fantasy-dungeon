@@ -114,6 +114,9 @@ var online_port: LineEdit
 var online_status: Label
 var online_roster: Label
 var online_label: Label
+var gate_root: Control
+var gate_count: Label
+var gate_sub: Label
 var ending_root: Control
 var saves_root: Panel
 var save_labels: Array = []
@@ -231,6 +234,7 @@ func _build() -> void:
 	_build_chest()
 	_build_pause()
 	_build_online()
+	_build_gate()
 	_build_death()
 	_build_title()
 	_build_controls()
@@ -556,7 +560,7 @@ func _build_online() -> void:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	online_root.add_child(title)
 	var note := Label.new()
-	note.text = "Host a server and pick a password. Friends join with that password. Three players. You keep your gear. The host takes doors, stairs, and chests."
+	note.text = "Your name is only what friends see. It does not have to match the host. The password is the only thing that has to match. Three players. Chests open for you alone. Levers, stairs, and the rest are shared."
 	note.position = Vector2(28, 52)
 	note.size = Vector2(504, 64)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -564,10 +568,11 @@ func _build_online() -> void:
 	note.add_theme_color_override("font_color", Color(0.78, 0.74, 0.66))
 	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	online_root.add_child(note)
-	online_name = _online_edit("Name", Vector2(28, 128))
-	online_password = _online_edit("Password", Vector2(28, 176))
+	online_name = _online_edit("Display name", Vector2(28, 128))
+	online_password = _online_edit("Server password", Vector2(28, 176))
 	online_name.text = "Adventurer"
-	online_password.placeholder_text = "pick one, or paste the host's"
+	online_name.placeholder_text = "friends see this. it is not checked"
+	online_password.placeholder_text = "this is the only thing that must match"
 	_menu_button(online_root, "Host server", Vector2(28, 228), _host_online)
 	_menu_button(online_root, "Join server", Vector2(220, 228), _join_online)
 	_menu_button(online_root, "Copy", Vector2(28, 276), _copy_server_line)
@@ -596,16 +601,16 @@ func _online_edit(caption: String, at: Vector2) -> LineEdit:
 	var lab := Label.new()
 	lab.text = caption
 	lab.position = at
-	lab.size = Vector2(88, 36)
+	lab.size = Vector2(140, 36)
 	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lab.add_theme_font_size_override("font_size", 14)
 	lab.add_theme_color_override("font_color", Color(0.8, 0.74, 0.62))
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	online_root.add_child(lab)
 	var edit := LineEdit.new()
-	edit.position = at + Vector2(96, 0)
-	edit.size = Vector2(400, 36)
-	edit.custom_minimum_size = Vector2(400, 36)
+	edit.position = at + Vector2(148, 0)
+	edit.size = Vector2(348, 36)
+	edit.custom_minimum_size = Vector2(348, 36)
 	edit.add_theme_font_size_override("font_size", 14)
 	edit.add_theme_color_override("font_color", Color(0.94, 0.9, 0.82))
 	edit.add_theme_stylebox_override("normal", _box(Color(0.08, 0.07, 0.09), Color(0.55, 0.44, 0.26), 1))
@@ -706,6 +711,88 @@ func _coop():
 func _coop_live() -> bool:
 	var coop = _coop()
 	return coop != null and bool(coop.get("active"))
+
+
+func _build_gate() -> void:
+	gate_root = ColorRect.new()
+	gate_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	gate_root.color = Color(0.02, 0.015, 0.02, 0.94)
+	gate_root.visible = false
+	gate_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(gate_root)
+	var title := Label.new()
+	title.text = "ENTERING THE DUNGEON"
+	title.set_anchors_preset(Control.PRESET_CENTER)
+	title.offset_left = -320
+	title.offset_top = -120
+	title.offset_right = 320
+	title.offset_bottom = -70
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_color_override("font_color", Color(0.93, 0.82, 0.55))
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gate_root.add_child(title)
+	gate_count = Label.new()
+	gate_count.text = "0/0"
+	gate_count.set_anchors_preset(Control.PRESET_CENTER)
+	gate_count.offset_left = -200
+	gate_count.offset_top = -60
+	gate_count.offset_right = 200
+	gate_count.offset_bottom = 20
+	gate_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gate_count.add_theme_font_size_override("font_size", 64)
+	gate_count.add_theme_color_override("font_color", Color(0.95, 0.9, 0.78))
+	gate_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gate_root.add_child(gate_count)
+	gate_sub = Label.new()
+	gate_sub.text = "Waiting for the party"
+	gate_sub.set_anchors_preset(Control.PRESET_CENTER)
+	gate_sub.offset_left = -280
+	gate_sub.offset_top = 28
+	gate_sub.offset_right = 280
+	gate_sub.offset_bottom = 70
+	gate_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gate_sub.add_theme_font_size_override("font_size", 16)
+	gate_sub.add_theme_color_override("font_color", Color(0.78, 0.72, 0.62))
+	gate_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gate_root.add_child(gate_sub)
+	var back := Button.new()
+	back.text = "Step back"
+	back.set_anchors_preset(Control.PRESET_CENTER)
+	back.offset_left = -90
+	back.offset_top = 90
+	back.offset_right = 90
+	back.offset_bottom = 130
+	back.pressed.connect(_step_back_gate)
+	_style_button(back)
+	gate_root.add_child(back)
+
+
+func show_gate(ready: int, total: int) -> void:
+	if gate_count:
+		gate_count.text = "%d/%d" % [ready, total]
+	if gate_sub:
+		if ready >= total and total > 0:
+			gate_sub.text = "The floor is opening"
+		else:
+			gate_sub.text = "Everyone in the hall has to step in"
+	if mode != "gate":
+		_set_mode("gate")
+
+
+func hide_gate() -> void:
+	if mode == "gate":
+		_set_mode("play")
+	elif gate_root:
+		gate_root.visible = false
+
+
+func _step_back_gate() -> void:
+	var coop = _coop()
+	if coop and coop.has_method("cancel_depart"):
+		coop.cancel_depart()
+	else:
+		hide_gate()
 
 
 func _build_death() -> void:
@@ -1588,6 +1675,8 @@ func _on_escape() -> void:
 			_close_saves()
 		"online":
 			_close_online()
+		"gate":
+			_step_back_gate()
 		"guide":
 			_close_guide()
 		"world":
@@ -1610,8 +1699,8 @@ func _set_mode(next: String) -> void:
 			Sfx.ui("ui")
 		else:
 			Sfx.ui("ui_open")
-	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root, wares_root, oath_root, world_root, guide_root, confirm_root, sell_root, settings_root, ending_root, saves_root, online_root]
-	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop", "wares", "oath", "world", "guide", "confirm", "sell", "settings", "ending", "saves", "online"]
+	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root, wares_root, oath_root, world_root, guide_root, confirm_root, sell_root, settings_root, ending_root, saves_root, online_root, gate_root]
+	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop", "wares", "oath", "world", "guide", "confirm", "sell", "settings", "ending", "saves", "online", "gate"]
 	mode = next
 	for i in panels.size():
 		var node: Control = panels[i]
@@ -1632,7 +1721,7 @@ func _animate_panel(node: Control, opening: bool) -> void:
 		var old: Tween = node.get_meta("pop")
 		if old != null and is_instance_valid(old):
 			old.kill()
-	var fullscreen: bool = node == title_root or node == death_root or node == ending_root
+	var fullscreen: bool = node == title_root or node == death_root or node == ending_root or node == gate_root
 	if opening:
 		node.visible = true
 		node.modulate = Color(1, 1, 1, 0)
@@ -3017,12 +3106,13 @@ func _build_guide() -> void:
 	], "hall")
 	_guide_card(box, "Together", [
 		"Online is on the title screen and the pause menu.",
-		"Host a server, type a password, and press Host server. Three players.",
-		"Friends press Join server and type that password. On your Wi-Fi, that is enough.",
+		"Your name is what friends see. It does not have to match the host, or anyone else.",
+		"Host a server, type a password, and press Host server. Friends join with that password. On your Wi-Fi, that is enough.",
 		"If a friend is somewhere else, send the longer line the server shows, like ember@1.2.3.4.",
-		"You keep your gear. The host takes doors, stairs, and chests. Everyone fights.",
+		"The hall door waits. The screen shows how many have stepped in, out of the party. The floor starts when everyone has.",
+		"Chests, levers, braziers, gates, and stairs are on every screen. A chest you open stays open for you and closed for everyone else.",
+		"A lever, a brazier, a rune, or a gate is shared. The host still takes the stairs down.",
 		"If you fall and the host lives, the party pulls you up. If the host falls, the run ends together.",
-		"Leave closes your server, or drops you back in your own hall.",
 	], "together")
 	_guide_card(box, "Worlds", [
 		"Crypt, Tombs, Basements, Pit. Fifteen levels each. Each world hits harder.",
