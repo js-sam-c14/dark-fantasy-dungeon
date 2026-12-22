@@ -211,6 +211,7 @@ func _build() -> void:
 		room.build()
 		_lift_sorted(room)
 		room_by[c] = room
+	_paint_sigils()
 	var start_room: Room = room_by[Vector2i.ZERO]
 	player.global_position = start_room.center()
 	player.snap_camera()
@@ -479,18 +480,32 @@ func _depart_lobby() -> void:
 
 
 func _build_lobby() -> void:
-	var room := Room.new()
-	room.room_type = "lobby"
-	room.size = Vector2(840, 560)
-	room.cell = Vector2i.ZERO
-	room.tint = Color(1, 0.97, 0.9)
-	_crypt_skirt(room.size)
-	rooms_root.add_child(room)
-	room.position = Vector2.ZERO
-	room.build()
-	_lift_sorted(room)
-	room_by[Vector2i.ZERO] = room
-	player.global_position = room.global_position + Vector2(420, 450)
+	var hall_size := Vector2(700, 460)
+	var yard_size := Vector2(480, 460)
+	var hall := Room.new()
+	hall.room_type = "lobby"
+	hall.size = hall_size
+	hall.cell = Vector2i.ZERO
+	hall.tint = Color(1, 0.97, 0.9)
+	hall.doors = {"e": 96.0}
+	var yard := Room.new()
+	yard.room_type = "training"
+	yard.size = yard_size
+	yard.cell = Vector2i(1, 0)
+	yard.tint = Color(1, 0.97, 0.9)
+	yard.doors = {"w": 96.0}
+	_crypt_skirt(Vector2(hall_size.x + yard_size.x, hall_size.y))
+	rooms_root.add_child(hall)
+	hall.position = Vector2.ZERO
+	hall.build()
+	rooms_root.add_child(yard)
+	yard.position = Vector2(hall_size.x, 0)
+	yard.build()
+	_lift_sorted(hall)
+	_lift_sorted(yard)
+	room_by[Vector2i.ZERO] = hall
+	room_by[Vector2i(1, 0)] = yard
+	player.global_position = hall.global_position + Vector2(340, 360)
 	player.snap_camera()
 	player._sync_held()
 	if hud:
@@ -498,18 +513,70 @@ func _build_lobby() -> void:
 	var keeper := Shopkeeper.new()
 	keeper.setup(hud)
 	actors.add_child(keeper)
-	keeper.global_position = room.global_position + Vector2(640, 188)
+	keeper.global_position = hall.global_position + Vector2(500, 148)
+	var oath := Oathkeeper.new()
+	oath.setup(hud)
+	actors.add_child(oath)
+	oath.global_position = hall.global_position + Vector2(600, 392)
 	var door := HearthDoor.new()
 	door.setup(self)
 	actors.add_child(door)
-	door.global_position = room.global_position + Vector2(420, 534)
-	var spots: Array[Vector2] = [Vector2(170, 410), Vector2(560, 400), Vector2(400, 190)]
+	door.global_position = hall.global_position + Vector2(350, hall_size.y - 26.0)
+	var spots: Array[Vector2] = [Vector2(150, 310), Vector2(250, 360), Vector2(320, 110)]
 	var colors: Array[Color] = [Color(0.46, 0.48, 0.54), Color(0.52, 0.42, 0.34), Color(0.4, 0.46, 0.4)]
 	for i in 3:
 		var guest := HearthGuest.new()
-		guest.setup(colors[i], room.global_position + spots[i])
+		guest.setup(colors[i], hall.global_position + spots[i])
 		actors.add_child(guest)
-		guest.global_position = room.global_position + spots[i]
+		guest.global_position = hall.global_position + spots[i]
+	var posts: Array[Vector2] = [Vector2(150, 130), Vector2(150, 250), Vector2(300, 190)]
+	for spot in posts:
+		var dummy := TrainingDummy.new()
+		actors.add_child(dummy)
+		dummy.global_position = yard.global_position + spot
+
+
+func player_in_training() -> bool:
+	if not in_lobby or player == null:
+		return false
+	var room: Room = room_at(player.global_position)
+	if room != null and room.room_type == "training":
+		return true
+	var hall: Room = room_by.get(Vector2i.ZERO, null)
+	if hall == null or hall.room_type != "lobby":
+		return false
+	var local: Vector2 = player.global_position - hall.global_position
+	return local.x > hall.size.x - hall.wall_t - 6.0 and local.y > 170.0 and local.y < 292.0
+
+
+func _paint_sigils() -> void:
+	for key in room_by.keys():
+		var cell: Vector2i = key
+		var room: Room = room_by[cell]
+		if room == null:
+			continue
+		if room.room_type == "lobby" or room.room_type == "training":
+			continue
+		for dir in room.doors.keys():
+			var dir_name := str(dir)
+			if not DIRS.has(dir_name):
+				continue
+			var step: Vector2i = DIRS[dir_name]
+			var nb: Vector2i = cell + step
+			if not room_by.has(nb):
+				continue
+			var other: Room = room_by[nb]
+			var kind := ""
+			if other.room_type == "elite":
+				kind = "elite"
+			elif other.room_type == "treasure":
+				kind = "chest"
+			elif other.room_type == "exit" or other.room_type == "boss":
+				kind = "stairs"
+			if kind == "":
+				continue
+			var local: Vector2 = room.door_inside(dir_name) - room.global_position
+			room.add_sigil(local, kind)
 
 
 func _lift_sorted(root: Node) -> void:

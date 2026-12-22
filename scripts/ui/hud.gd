@@ -65,8 +65,12 @@ var armor_panels: Array = []
 var armor_icons: Array = []
 var armor_labels: Array = []
 var drag_label: Label
+var drag_ghost: Panel
+var drag_ghost_label: Label
+var drag_from: Control
 var drag_kind := ""
 var drag_index := -1
+var drag_flying := false
 var mode := "play"
 var return_mode := "play"
 var controls_root: Control
@@ -85,6 +89,8 @@ var shop_weapon_buttons: Array = []
 var shop_armor_buttons: Array = []
 var shop_hp_button: Button
 var shop_sp_button: Button
+var oath_root: Panel
+var oath_buttons: Array = []
 
 const STATS := ["sweep", "range", "strength", "speed"]
 const STAT_NAMES := ["Sweep", "Range", "Strength", "Speed"]
@@ -181,6 +187,7 @@ func _build() -> void:
 	_build_controls()
 	_build_inventory()
 	_build_shop()
+	_build_oath()
 	_build_veil()
 
 
@@ -943,6 +950,26 @@ func _build_inventory() -> void:
 	drag_label.add_theme_color_override("font_color", Color(1, 0.92, 0.7))
 	drag_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(drag_label)
+	drag_ghost = Panel.new()
+	drag_ghost.visible = false
+	drag_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	drag_ghost.z_index = 40
+	drag_ghost.size = Vector2(72, 72)
+	drag_ghost.add_theme_stylebox_override("panel", _box(Color(0.12, 0.09, 0.07, 0.94), Color(0.9, 0.74, 0.38), 2))
+	add_child(drag_ghost)
+	drag_ghost_label = Label.new()
+	drag_ghost_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	drag_ghost_label.offset_left = 4
+	drag_ghost_label.offset_top = 4
+	drag_ghost_label.offset_right = -4
+	drag_ghost_label.offset_bottom = -4
+	drag_ghost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	drag_ghost_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	drag_ghost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	drag_ghost_label.add_theme_font_size_override("font_size", 11)
+	drag_ghost_label.add_theme_color_override("font_color", Color(1, 0.94, 0.78))
+	drag_ghost_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	drag_ghost.add_child(drag_ghost_label)
 	_trim(inventory_root)
 
 
@@ -1006,50 +1033,47 @@ func _process(delta: float) -> void:
 		else:
 			c.a = floor_a
 		pain.color = c
-	if drag_label and drag_kind != "":
-		drag_label.visible = true
-		drag_label.global_position = get_viewport().get_mouse_position() + Vector2(14, 12)
-	elif drag_label:
+	if drag_ghost and drag_ghost.visible and drag_kind != "" and not drag_flying:
+		var want: Vector2 = get_viewport().get_mouse_position() - drag_ghost.size * 0.5
+		drag_ghost.global_position = drag_ghost.global_position.lerp(want, 1.0 - exp(-18.0 * delta))
+	if drag_label:
 		drag_label.visible = false
 
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and mode == "inventory":
+		if drag_flying:
+			return
 		if event.pressed:
-			var hit := _ui_hit()
+			var hit := _ui_hit(event.position)
 			var kind := str(hit.get("kind", ""))
 			var index := int(hit.get("index", -1))
 			if kind == "item":
 				if player:
 					player.selected_item = "stimpack" if index == 0 else "spirit_vial"
 					player.inventory_changed.emit()
-				drag_kind = ""
-			elif kind == "weapon":
+				_cancel_drag()
+			elif kind == "weapon" or kind == "talisman":
 				if not _can_drag(kind, index):
-					drag_kind = ""
+					_cancel_drag()
 				else:
-					drag_kind = kind
-					drag_index = index
-					drag_label.text = "Swap"
-					player.select_weapon(index)
-			elif kind == "talisman":
-				if not _can_drag(kind, index):
-					drag_kind = ""
-				else:
-					drag_kind = kind
-					drag_index = index
-					drag_label.text = "Swap"
+					if kind == "weapon" and player:
+						player.select_weapon(index)
+					_begin_drag(kind, index)
 		elif drag_kind != "":
-			var hit2 := _ui_hit()
+			var hit2 := _ui_hit(event.position)
 			var kind2 := str(hit2.get("kind", ""))
 			var index2 := int(hit2.get("index", -1))
+			var swapped := false
+			var dest: Control = null
 			if player and kind2 == drag_kind and index2 >= 0 and index2 != drag_index:
+				swapped = true
+				dest = _slot_panel(kind2, index2)
 				if drag_kind == "weapon":
 					player.swap_weapons(drag_index, index2)
 				else:
 					player.swap_talismans(_tali_real(drag_index), _tali_real(index2))
-			drag_kind = ""
-			drag_index = -1
+			_finish_drag(swapped, dest)
 		return
 	if event.is_action_pressed("inventory"):
 		if mode == "play":
@@ -1069,11 +1093,12 @@ func _input(event: InputEvent) -> void:
 			_set_mode(return_mode)
 		elif mode == "shop":
 			_set_mode("play")
+		elif mode == "oath":
+			_set_mode("play")
 		get_viewport().set_input_as_handled()
 
 
-func _ui_hit() -> Dictionary:
-	var mp := get_viewport().get_mouse_position()
+func _ui_hit(mp: Vector2) -> Dictionary:
 	for i in inv_weapon_panels.size():
 		var panel: Control = inv_weapon_panels[i]
 		if panel.get_global_rect().has_point(mp):
@@ -1087,6 +1112,122 @@ func _ui_hit() -> Dictionary:
 	if vial_panel and vial_panel.get_global_rect().has_point(mp):
 		return {"kind": "item", "index": 1}
 	return {"kind": "", "index": -1}
+
+
+func _slot_panel(kind: String, index: int) -> Control:
+	if kind == "weapon":
+		if index >= 0 and index < inv_weapon_panels.size():
+			return inv_weapon_panels[index] as Control
+		return null
+	if index >= 0 and index < inv_tali_panels.size():
+		return inv_tali_panels[index] as Control
+	return null
+
+
+func _slot_title(kind: String, index: int) -> String:
+	if player == null:
+		return "Item"
+	if kind == "weapon":
+		var w = player.weapons[index]
+		if w == null:
+			return "Empty"
+		return str(w.get("name", "Weapon"))
+	var real := _tali_real(index)
+	if real < 0 or real >= player.talismans.size():
+		return "Empty"
+	var talisman = player.talismans[real]
+	if talisman == null:
+		return "Empty"
+	return str(talisman.get("name", "Talisman"))
+
+
+func _begin_drag(kind: String, index: int) -> void:
+	_restore_slot(drag_from)
+	drag_kind = kind
+	drag_index = index
+	drag_flying = false
+	var source := _slot_panel(kind, index)
+	drag_from = source
+	var title := _slot_title(kind, index)
+	if drag_label:
+		drag_label.text = title
+		drag_label.visible = false
+	if drag_ghost == null or source == null:
+		return
+	var rect := source.get_global_rect()
+	drag_ghost.size = rect.size
+	drag_ghost.global_position = rect.position
+	drag_ghost.scale = Vector2(0.86, 0.86)
+	_set_pivot(drag_ghost)
+	if drag_ghost_label:
+		drag_ghost_label.text = title
+	drag_ghost.visible = true
+	source.modulate = Color(1, 1, 1, 0.35)
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(drag_ghost, "scale", Vector2(1.04, 1.04), 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func _finish_drag(swapped: bool, dest: Control) -> void:
+	var from_panel: Control = drag_from
+	var ghost_target := Vector2.ZERO
+	if drag_ghost:
+		ghost_target = drag_ghost.global_position
+	if not swapped and from_panel:
+		ghost_target = from_panel.global_position
+	elif swapped and dest:
+		ghost_target = dest.global_position
+	drag_kind = ""
+	drag_index = -1
+	drag_flying = true
+	if drag_label:
+		drag_label.visible = false
+	if drag_ghost == null or not drag_ghost.visible:
+		_land_drag(from_panel, dest, swapped)
+		return
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(drag_ghost, "global_position", ghost_target, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(_land_drag.bind(from_panel, dest, swapped))
+
+
+func _land_drag(from_panel: Control, dest: Control, swapped: bool) -> void:
+	drag_flying = false
+	if drag_ghost:
+		drag_ghost.visible = false
+		drag_ghost.scale = Vector2.ONE
+	_restore_slot(from_panel)
+	if swapped:
+		_punch_slot(from_panel)
+		_punch_slot(dest)
+
+
+func _cancel_drag() -> void:
+	drag_kind = ""
+	drag_index = -1
+	drag_flying = false
+	if drag_label:
+		drag_label.visible = false
+	if drag_ghost:
+		drag_ghost.visible = false
+		drag_ghost.scale = Vector2.ONE
+	_restore_slot(drag_from)
+	drag_from = null
+
+
+func _restore_slot(panel: Control) -> void:
+	if panel and is_instance_valid(panel):
+		panel.modulate = Color.WHITE
+
+
+func _punch_slot(panel: Control) -> void:
+	if panel == null or not is_instance_valid(panel):
+		return
+	_set_pivot(panel)
+	panel.scale = Vector2(1.08, 1.08)
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(panel, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _can_drag(kind: String, index: int) -> bool:
@@ -1116,8 +1257,8 @@ func _set_mode(next: String) -> void:
 			Sfx.ui("ui")
 		else:
 			Sfx.ui("ui_open")
-	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root]
-	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop"]
+	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root, oath_root]
+	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop", "oath"]
 	mode = next
 	for i in panels.size():
 		var node: Control = panels[i]
@@ -1125,7 +1266,7 @@ func _set_mode(next: String) -> void:
 			continue
 		_animate_panel(node, names[i] == next)
 	if next != "inventory":
-		drag_kind = ""
+		_cancel_drag()
 	get_tree().paused = next != "play"
 
 
@@ -1689,6 +1830,138 @@ func _build_shop() -> void:
 	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shop_root.add_child(note)
 	_trim(shop_root)
+
+
+func _build_oath() -> void:
+	oath_root = Panel.new()
+	oath_root.set_anchors_preset(Control.PRESET_CENTER)
+	oath_root.offset_left = -300
+	oath_root.offset_top = -250
+	oath_root.offset_right = 300
+	oath_root.offset_bottom = 250
+	oath_root.visible = false
+	oath_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	oath_root.add_theme_stylebox_override("panel", _box(Color(0.05, 0.045, 0.06, 0.98), Color(0.62, 0.5, 0.78), 2))
+	add_child(oath_root)
+	var title := Label.new()
+	title.text = "Swear an Oath"
+	title.position = Vector2(0, 14)
+	title.size = Vector2(600, 28)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", Color(0.9, 0.82, 0.96))
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	oath_root.add_child(title)
+	var hint := Label.new()
+	hint.text = "One oath at a time. Kills drop more diamonds."
+	hint.position = Vector2(0, 46)
+	hint.size = Vector2(600, 22)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 13)
+	hint.add_theme_color_override("font_color", Color(0.72, 0.68, 0.78))
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	oath_root.add_child(hint)
+	var ids: Array[String] = ["still", "well", "vein"]
+	var titles: Array[String] = ["Still Feet", "Shallow Well", "Open Vein"]
+	var blurbs: Array[String] = [
+		"Dodge is sealed. Kills drop 50% more diamonds.",
+		"Max spirit -35. Kills drop 40% more diamonds.",
+		"Hits hurt 25% more. Kills drop 60% more diamonds.",
+	]
+	for i in 3:
+		var button := Button.new()
+		button.position = Vector2(28, 78 + i * 72)
+		button.size = Vector2(544, 64)
+		button.custom_minimum_size = Vector2(544, 64)
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.set_meta("oath_id", ids[i])
+		button.set_meta("oath_title", titles[i])
+		button.set_meta("oath_blurb", blurbs[i])
+		button.pressed.connect(_pick_oath.bind(ids[i]))
+		_style_button(button)
+		oath_root.add_child(button)
+		oath_buttons.append(button)
+	var break_button := Button.new()
+	break_button.text = "Break oath"
+	break_button.position = Vector2(28, 302)
+	break_button.size = Vector2(260, 40)
+	break_button.custom_minimum_size = Vector2(260, 40)
+	break_button.pressed.connect(_break_oath)
+	_style_button(break_button)
+	oath_root.add_child(break_button)
+	oath_buttons.append(break_button)
+	var close := Button.new()
+	close.text = "Close"
+	close.position = Vector2(312, 302)
+	close.size = Vector2(260, 40)
+	close.custom_minimum_size = Vector2(260, 40)
+	close.pressed.connect(_close_oath)
+	_style_button(close)
+	oath_root.add_child(close)
+	var note := Label.new()
+	note.text = "The oath holds until you break it or the run ends."
+	note.position = Vector2(0, 356)
+	note.size = Vector2(600, 22)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.add_theme_font_size_override("font_size", 12)
+	note.add_theme_color_override("font_color", Color(0.62, 0.58, 0.68))
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	oath_root.add_child(note)
+	_trim(oath_root)
+
+
+func open_oath() -> void:
+	if mode != "play" or player == null:
+		return
+	_refresh_oath()
+	_set_mode("oath")
+
+
+func _close_oath() -> void:
+	if mode == "oath":
+		_set_mode("play")
+
+
+func _refresh_oath() -> void:
+	if player == null:
+		return
+	for i in 3:
+		if i >= oath_buttons.size():
+			break
+		var button: Button = oath_buttons[i]
+		var id := str(button.get_meta("oath_id", ""))
+		var title := str(button.get_meta("oath_title", ""))
+		var blurb := str(button.get_meta("oath_blurb", ""))
+		var sworn: bool = player.oath == id
+		button.text = "%s\n%s%s" % [title, blurb, "\nSworn" if sworn else ""]
+		button.disabled = sworn
+	if oath_buttons.size() > 3:
+		var break_button: Button = oath_buttons[3]
+		break_button.disabled = player.oath == ""
+
+
+func _pick_oath(id: String) -> void:
+	if player == null:
+		return
+	player.set_oath(id)
+	Sfx.ui("ui")
+	var spoken := "Still Feet"
+	if id == "well":
+		spoken = "Shallow Well"
+	elif id == "vein":
+		spoken = "Open Vein"
+	toast("Sworn: %s" % spoken)
+	_refresh_oath()
+
+
+func _break_oath() -> void:
+	if player == null or player.oath == "":
+		return
+	player.set_oath("")
+	Sfx.ui("ui")
+	toast("The oath is broken")
+	_refresh_oath()
 
 
 func open_shop() -> void:

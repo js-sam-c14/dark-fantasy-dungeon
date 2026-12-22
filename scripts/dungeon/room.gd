@@ -15,6 +15,8 @@ func build() -> void:
 	_make_walls()
 	if room_type == "lobby":
 		_dress_home()
+	elif room_type == "training":
+		_dress_training()
 	else:
 		_decor()
 		_torches()
@@ -22,6 +24,80 @@ func build() -> void:
 
 func center() -> Vector2:
 	return global_position + size * 0.5
+
+
+func add_sigil(local_pos: Vector2, kind: String) -> void:
+	var mark := Node2D.new()
+	mark.position = local_pos
+	mark.z_index = 1
+	mark.add_to_group("door_sigils")
+	add_child(mark)
+	var ink := Color(0.86, 0.28, 0.22)
+	var word := "ELITE"
+	if kind == "chest":
+		ink = Color(0.9, 0.74, 0.34)
+		word = "CHEST"
+		_sigil_chest(mark, ink)
+	elif kind == "stairs":
+		ink = Color(0.78, 0.84, 0.96)
+		word = "STAIRS"
+		_sigil_stairs(mark, ink)
+	else:
+		_sigil_elite(mark, ink)
+	var label := Label.new()
+	label.text = word
+	label.position = Vector2(-24, 10)
+	label.add_theme_font_size_override("font_size", 11)
+	label.add_theme_color_override("font_color", ink)
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	label.add_theme_constant_override("outline_size", 4)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.z_index = 2
+	mark.add_child(label)
+
+
+func _sigil_elite(mark: Node2D, ink: Color) -> void:
+	var gem := Polygon2D.new()
+	gem.polygon = PackedVector2Array([
+		Vector2(0, -10), Vector2(8, 0), Vector2(0, 10), Vector2(-8, 0)
+	])
+	gem.color = ink
+	mark.add_child(gem)
+	var core := Polygon2D.new()
+	core.polygon = PackedVector2Array([
+		Vector2(0, -4), Vector2(3, 0), Vector2(0, 4), Vector2(-3, 0)
+	])
+	core.color = Color(0.2, 0.04, 0.04)
+	core.z_index = 1
+	mark.add_child(core)
+
+
+func _sigil_chest(mark: Node2D, ink: Color) -> void:
+	var box := Polygon2D.new()
+	box.polygon = PackedVector2Array([
+		Vector2(-9, -4), Vector2(9, -4), Vector2(9, 7), Vector2(-9, 7)
+	])
+	box.color = ink
+	mark.add_child(box)
+	var lid := Polygon2D.new()
+	lid.polygon = PackedVector2Array([
+		Vector2(-10, -8), Vector2(10, -8), Vector2(8, -3), Vector2(-8, -3)
+	])
+	lid.color = ink.darkened(0.2)
+	lid.z_index = 1
+	mark.add_child(lid)
+
+
+func _sigil_stairs(mark: Node2D, ink: Color) -> void:
+	for i in 3:
+		var step := Polygon2D.new()
+		var w := 16.0 - float(i) * 4.0
+		step.polygon = PackedVector2Array([
+			Vector2(-w * 0.5, 0), Vector2(w * 0.5, 0), Vector2(w * 0.5, 3), Vector2(-w * 0.5, 3)
+		])
+		step.position = Vector2(0, -8 + float(i) * 5)
+		step.color = ink
+		mark.add_child(step)
 
 
 func random_point(margin: float) -> Vector2:
@@ -586,32 +662,82 @@ func _dress_home() -> void:
 	home.name = "HomeDress"
 	home.z_index = 2
 	add_child(home)
-	_guild_rug(home, Vector2(220, 250))
-	_guild_fire(home, Vector2(72, 34))
-	_guild_banner(home, Vector2(280, 28), Color(0.34, 0.1, 0.1))
-	_guild_banner(home, Vector2(360, 28), Color(0.28, 0.22, 0.12))
-	_guild_banner(home, Vector2(440, 28), Color(0.14, 0.16, 0.26))
-	_guild_banner(home, Vector2(520, 28), Color(0.2, 0.12, 0.14))
-	_notice(home, Vector2(250, 36))
-	_trophy(home, Vector2(690, 36))
-	_hall_chains(home, Vector2(640, 32))
-	_weapon_rack(home, Vector2(46, 150))
-	_weapon_rack(home, Vector2(46, 280))
-	_shield_row(home, Vector2(792, 130))
-	_guild_table(home, Vector2(250, 286))
-	_bench(home, Vector2(274, 258))
-	_bench(home, Vector2(274, 384))
-	_hall_pillar(home, Vector2(210, 340))
-	_hall_pillar(home, Vector2(560, 340))
-	_dummy(home, Vector2(150, 450))
-	_barrel(home, Vector2(700, 470))
-	_barrel(home, Vector2(748, 440))
-	_crate(home, Vector2(660, 490))
-	_guild_sign(home, Vector2(348, 78))
-	_torch(Vector2(78, 78), Color(1.0, 0.52, 0.2), 0.78)
-	_torch(Vector2(size.x - 78, 78), Color(1.0, 0.52, 0.2), 0.78)
-	_torch(Vector2(78, size.y - 78), Color(1.0, 0.48, 0.18), 0.62)
-	_torch(Vector2(size.x - 78, size.y - 78), Color(1.0, 0.48, 0.18), 0.62)
+	_guild_rug(home, Vector2(190, 168))
+	_guild_fire(home, Vector2(44, 32))
+	_guild_banner(home, Vector2(220, 28), Color(0.34, 0.1, 0.1))
+	_guild_banner(home, Vector2(300, 28), Color(0.28, 0.22, 0.12))
+	_guild_banner(home, Vector2(380, 28), Color(0.14, 0.16, 0.26))
+	_notice(home, Vector2(450, 34))
+	_weapon_rack(home, Vector2(40, 118))
+	_weapon_rack(home, Vector2(40, 220))
+	_guild_table(home, Vector2(196, 156))
+	_bench(home, Vector2(216, 136))
+	_bench(home, Vector2(216, 256))
+	_hall_pillar(home, Vector2(168, 210))
+	_barrel(home, Vector2(78, 390))
+	_crate(home, Vector2(118, 378))
+	_guild_sign(home, Vector2(236, 58))
+	_yard_mark(home, Vector2(size.x - 118, size.y * 0.5 - 28))
+	_torch(Vector2(70, 70), Color(1.0, 0.52, 0.2), 0.72)
+	_torch(Vector2(size.x - 70, 78), Color(1.0, 0.52, 0.2), 0.72)
+	_torch(Vector2(70, size.y - 70), Color(1.0, 0.48, 0.18), 0.55)
+	_torch(Vector2(size.x - 78, size.y - 78), Color(1.0, 0.48, 0.18), 0.55)
+
+
+func _dress_training() -> void:
+	var yard := Node2D.new()
+	yard.name = "YardDress"
+	yard.z_index = 2
+	add_child(yard)
+	_weapon_rack(yard, Vector2(size.x - 64, 120))
+	_weapon_rack(yard, Vector2(size.x - 64, 240))
+	_barrel(yard, Vector2(70, size.y - 80))
+	var board := Polygon2D.new()
+	board.polygon = PackedVector2Array([
+		Vector2(-8, -4), Vector2(120, -4), Vector2(120, 22), Vector2(-8, 22)
+	])
+	board.color = Color(0.16, 0.11, 0.08)
+	board.position = Vector2(size.x * 0.5 - 60, 48)
+	board.z_index = 5
+	yard.add_child(board)
+	var sign := Label.new()
+	sign.text = "TRAINING"
+	sign.position = board.position + Vector2(18, 0)
+	sign.add_theme_font_size_override("font_size", 13)
+	sign.add_theme_color_override("font_color", Color(0.72, 0.62, 0.4))
+	sign.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	sign.add_theme_constant_override("outline_size", 4)
+	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sign.z_index = 6
+	yard.add_child(sign)
+	for spot in [Vector2(150, 130), Vector2(150, 250), Vector2(300, 190)]:
+		_disc(yard, spot, 18.0, Color(0.1, 0.08, 0.09), 1)
+		_disc(yard, spot, 12.0, Color(0.16, 0.12, 0.1), 1)
+	_torch(Vector2(64, 64), Color(1.0, 0.5, 0.18), 0.7)
+	_torch(Vector2(size.x - 64, 64), Color(1.0, 0.5, 0.18), 0.7)
+	_torch(Vector2(64, size.y - 64), Color(1.0, 0.46, 0.16), 0.55)
+	_torch(Vector2(size.x - 64, size.y - 64), Color(1.0, 0.46, 0.16), 0.55)
+
+
+func _yard_mark(host: Node, at: Vector2) -> void:
+	var board := Polygon2D.new()
+	board.polygon = PackedVector2Array([
+		Vector2(0, 0), Vector2(78, 0), Vector2(78, 22), Vector2(0, 22)
+	])
+	board.color = Color(0.16, 0.11, 0.08)
+	board.position = at
+	board.z_index = 4
+	host.add_child(board)
+	var sign := Label.new()
+	sign.text = "YARD"
+	sign.position = at + Vector2(16, 2)
+	sign.add_theme_font_size_override("font_size", 13)
+	sign.add_theme_color_override("font_color", Color(0.72, 0.62, 0.4))
+	sign.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	sign.add_theme_constant_override("outline_size", 4)
+	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sign.z_index = 5
+	host.add_child(sign)
 
 
 func _fill_light(host: Node, at: Vector2, energy: float, scale: float) -> void:
@@ -1124,45 +1250,109 @@ func _shield_row(host: Node, at: Vector2) -> void:
 func _guild_table(host: Node, at: Vector2) -> void:
 	var bucket := _bucket(host)
 	host = bucket
-	_solid(Rect2(at.x + 10, at.y + 8, 248, 72))
+	_solid(Rect2(at.x + 12, at.y + 10, 244, 78))
+	var shadow := Polygon2D.new()
+	shadow.polygon = PackedVector2Array([
+		Vector2(8, 8), Vector2(276, 8), Vector2(268, 104), Vector2(0, 104)
+	])
+	shadow.color = Color(0, 0, 0, 0.35)
+	shadow.position = at
+	shadow.z_index = 2
+	host.add_child(shadow)
 	var top := Polygon2D.new()
 	top.polygon = PackedVector2Array([
-		Vector2(0, 0), Vector2(268, 0), Vector2(268, 90), Vector2(0, 90)
+		Vector2(0, 0), Vector2(268, 0), Vector2(268, 96), Vector2(0, 96)
 	])
-	top.color = Color(0.22, 0.14, 0.09)
+	top.color = Color(0.18, 0.11, 0.07)
 	top.position = at
 	top.z_index = 3
 	host.add_child(top)
-	var lip := Polygon2D.new()
-	lip.polygon = PackedVector2Array([
-		Vector2(0, 0), Vector2(268, 0), Vector2(268, 5), Vector2(0, 5)
+	var board := Polygon2D.new()
+	board.polygon = PackedVector2Array([
+		Vector2(8, 8), Vector2(260, 8), Vector2(260, 88), Vector2(8, 88)
 	])
-	lip.color = Color(0.34, 0.24, 0.14)
-	lip.position = at
-	lip.z_index = 4
-	host.add_child(lip)
+	board.color = Color(0.32, 0.2, 0.11)
+	board.position = at
+	board.z_index = 4
+	host.add_child(board)
+	for corner in [Vector2(8, 8), Vector2(248, 8), Vector2(8, 76), Vector2(248, 76)]:
+		var tick := Polygon2D.new()
+		tick.polygon = PackedVector2Array([
+			Vector2(0, 0), Vector2(12, 0), Vector2(12, 3), Vector2(0, 3)
+		])
+		tick.color = Color(0.55, 0.42, 0.18)
+		tick.position = at + corner
+		tick.z_index = 5
+		host.add_child(tick)
+	var runner := Polygon2D.new()
+	runner.polygon = PackedVector2Array([
+		Vector2(122, 10), Vector2(148, 10), Vector2(148, 86), Vector2(122, 86)
+	])
+	runner.color = Color(0.28, 0.08, 0.08)
+	runner.position = at
+	runner.z_index = 5
+	host.add_child(runner)
 	var map := Polygon2D.new()
 	map.polygon = PackedVector2Array([
-		Vector2(24, 16), Vector2(118, 14), Vector2(114, 68), Vector2(20, 66)
+		Vector2(18, 16), Vector2(108, 14), Vector2(104, 78), Vector2(16, 74)
 	])
-	map.color = Color(0.3, 0.24, 0.16)
+	map.color = Color(0.4, 0.32, 0.2)
 	map.position = at
-	map.z_index = 5
+	map.z_index = 6
 	host.add_child(map)
-	var ink := Polygon2D.new()
-	ink.polygon = PackedVector2Array([
-		Vector2(36, 28), Vector2(96, 26), Vector2(94, 30), Vector2(38, 32)
+	var ink_a := Polygon2D.new()
+	ink_a.polygon = PackedVector2Array([
+		Vector2(28, 28), Vector2(70, 24), Vector2(92, 40), Vector2(64, 48), Vector2(30, 36)
 	])
-	ink.color = Color(0.14, 0.1, 0.08)
-	ink.position = at
-	ink.z_index = 6
-	host.add_child(ink)
-	_disc(host, at + Vector2(160, 34), 7.0, Color(0.16, 0.11, 0.08), 5)
-	_disc(host, at + Vector2(186, 48), 6.0, Color(0.2, 0.13, 0.09), 5)
-	_disc(host, at + Vector2(214, 32), 5.0, Color(0.14, 0.1, 0.08), 5)
-	_hall_candle(host, at + Vector2(150, 62))
-	_hall_candle(host, at + Vector2(232, 40))
-	_seal(bucket, at + Vector2(134, 90))
+	ink_a.color = Color(0.16, 0.12, 0.1)
+	ink_a.position = at
+	ink_a.z_index = 7
+	host.add_child(ink_a)
+	var ink_b := Polygon2D.new()
+	ink_b.polygon = PackedVector2Array([
+		Vector2(40, 52), Vector2(86, 58), Vector2(84, 62), Vector2(38, 56)
+	])
+	ink_b.color = Color(0.42, 0.14, 0.12)
+	ink_b.position = at
+	ink_b.z_index = 7
+	host.add_child(ink_b)
+	_disc(host, at + Vector2(78, 36), 3.2, Color(0.55, 0.16, 0.12), 8)
+	var book := Polygon2D.new()
+	book.polygon = PackedVector2Array([
+		Vector2(0, 0), Vector2(28, 0), Vector2(28, 18), Vector2(0, 18)
+	])
+	book.color = Color(0.22, 0.1, 0.1)
+	book.position = at + Vector2(168, 16)
+	book.z_index = 6
+	host.add_child(book)
+	var page := Polygon2D.new()
+	page.polygon = PackedVector2Array([
+		Vector2(3, 3), Vector2(25, 3), Vector2(25, 15), Vector2(3, 15)
+	])
+	page.color = Color(0.55, 0.46, 0.3)
+	page.position = book.position
+	page.z_index = 7
+	host.add_child(page)
+	_disc(host, at + Vector2(176, 58), 9.0, Color(0.5, 0.46, 0.38), 6)
+	_disc(host, at + Vector2(176, 58), 5.5, Color(0.24, 0.16, 0.1), 7)
+	_disc(host, at + Vector2(214, 46), 8.0, Color(0.46, 0.42, 0.34), 6)
+	_disc(host, at + Vector2(214, 46), 4.5, Color(0.2, 0.13, 0.08), 7)
+	_disc(host, at + Vector2(196, 74), 4.0, Color(0.28, 0.16, 0.1), 6)
+	_disc(host, at + Vector2(230, 70), 3.4, Color(0.22, 0.14, 0.09), 6)
+	_disc(host, at + Vector2(248, 28), 3.0, Color(0.62, 0.5, 0.22), 7)
+	_disc(host, at + Vector2(240, 34), 2.4, Color(0.7, 0.58, 0.28), 7)
+	var stand := Polygon2D.new()
+	stand.polygon = PackedVector2Array([
+		Vector2(156, 78), Vector2(236, 78), Vector2(236, 84), Vector2(156, 84)
+	])
+	stand.color = Color(0.28, 0.2, 0.12)
+	stand.position = at
+	stand.z_index = 6
+	host.add_child(stand)
+	_hall_candle(host, at + Vector2(168, 74))
+	_hall_candle(host, at + Vector2(196, 72))
+	_hall_candle(host, at + Vector2(224, 74))
+	_seal(bucket, at + Vector2(134, 96))
 
 
 func _hall_candle(host: Node, at: Vector2) -> void:

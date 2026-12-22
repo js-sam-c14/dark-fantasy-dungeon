@@ -69,6 +69,8 @@ var step_t := 0.0
 var shown_aim := Vector2.DOWN
 var held_len := 22.0
 var traveling := false
+var oath := ""
+var _was_training := false
 
 
 func _ready() -> void:
@@ -150,6 +152,7 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		_animate()
 		_shake(delta)
+		_watch_training()
 		return
 	var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var sprint: bool = Input.is_action_pressed("sprint") and input.length() > 0.1 and stamina > 4.0
@@ -163,7 +166,7 @@ func _physics_process(delta: float) -> void:
 		if stamina_delay <= 0.0:
 			stamina = minf(max_stamina, stamina + 24.0 * delta)
 	stamina_changed.emit(stamina, max_stamina)
-	if Input.is_action_just_pressed("dodge") and dodge_cd <= 0.0 and input.length() > 0.1 and stamina >= 12.0:
+	if Input.is_action_just_pressed("dodge") and oath != "still" and dodge_cd <= 0.0 and input.length() > 0.1 and stamina >= 12.0:
 		stamina = maxf(0.0, stamina - 12.0)
 		stamina_delay = 0.45
 		stamina_changed.emit(stamina, max_stamina)
@@ -199,6 +202,7 @@ func _physics_process(delta: float) -> void:
 	_update_prompt()
 	_animate()
 	_shake(delta)
+	_watch_training()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -213,7 +217,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _attack(heavy: bool) -> void:
-	if attack_cd > 0.0 or dead or _in_hall():
+	if attack_cd > 0.0 or dead or (_in_hall() and not _in_training()):
 		return
 	var w := _weapon()
 	if w.is_empty():
@@ -221,9 +225,10 @@ func _attack(heavy: bool) -> void:
 	var cost := float(w.get("spirit", 0.0))
 	if heavy:
 		cost *= 1.65
-	if cost > 0.0 and spirit < cost:
-		return
-	if cost > 0.0:
+	var training: bool = _in_training()
+	if cost > 0.0 and not training:
+		if spirit < cost:
+			return
 		spirit = maxf(0.0, spirit - cost)
 		spirit_changed.emit(spirit, max_spirit)
 	var spd := maxf(0.35, float(w.get("speed", 1.0)))
@@ -602,6 +607,8 @@ func _recompute() -> void:
 	melee_resist = clampf(melee_resist, 0.0, 0.65)
 	magic_resist = clampf(magic_resist, 0.0, 0.65)
 	max_spirit = BASE_SPIRIT + bonus_spirit
+	if oath == "well":
+		max_spirit = maxf(20.0, max_spirit - 35.0)
 	if max_health > old_max:
 		health += max_health - old_max
 	health = minf(health, max_health)
@@ -619,8 +626,26 @@ func add_diamonds(n: int) -> void:
 	var gain: int = maxi(0, n)
 	if gain <= 0:
 		return
-	diamonds += gain
+	var scaled: int = int(round(float(gain) * oath_rate()))
+	if scaled < gain:
+		scaled = gain
+	diamonds += scaled
 	diamonds_changed.emit(diamonds)
+
+
+func set_oath(id: String) -> void:
+	oath = id
+	_recompute()
+
+
+func oath_rate() -> float:
+	if oath == "still":
+		return 1.5
+	if oath == "well":
+		return 1.4
+	if oath == "vein":
+		return 1.6
+	return 1.0
 
 
 func weapon_level(w) -> int:
@@ -739,6 +764,8 @@ func take_damage(amount: float, kind: String = "melee") -> void:
 	elif kind == "magic":
 		resist = magic_resist
 	var dealt := maxf(1.0, amount * (1.0 - reduction) * (1.0 - resist))
+	if oath == "vein":
+		dealt *= 1.25
 	health = maxf(0.0, health - dealt)
 	hit_flash = 0.12
 	add_shake(7.0)
@@ -796,7 +823,7 @@ func _nearest():
 func _sync_held() -> void:
 	if held == null:
 		return
-	if _in_hall():
+	if _in_hall() and not _in_training():
 		held.visible = false
 		if weapon_glow:
 			weapon_glow.visible = false
@@ -1034,6 +1061,21 @@ func _in_hall() -> bool:
 	if node == null:
 		return false
 	return bool(node.get("in_lobby"))
+
+
+func _in_training() -> bool:
+	var node := get_tree().get_first_node_in_group("dungeon")
+	if node == null or not node.has_method("player_in_training"):
+		return false
+	return bool(node.player_in_training())
+
+
+func _watch_training() -> void:
+	var now: bool = _in_training()
+	if now == _was_training:
+		return
+	_was_training = now
+	_sync_held()
 
 
 func snap_camera() -> void:
