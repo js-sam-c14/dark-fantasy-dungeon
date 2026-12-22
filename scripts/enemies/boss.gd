@@ -12,7 +12,11 @@ var spinner: Node2D
 var boss_kind := 0
 var charge_speed := 270.0
 var drop_on_recover := false
+var drop_style := "orb"
 var world_id := "crypt"
+var boss_id := "grave_knight"
+var pending_move := "slam_short"
+var kit: Array[String] = []
 
 
 func _init() -> void:
@@ -22,7 +26,6 @@ func _init() -> void:
 func _load_stats() -> void:
 	is_boss = true
 	is_ranged = false
-	var rank := maxi(1, int(floor_index / 5.0))
 	var wid := "crypt"
 	var local := 5
 	var node := get_tree().get_first_node_in_group("dungeon")
@@ -36,65 +39,66 @@ func _load_stats() -> void:
 		tier = 2
 	elif local >= 10:
 		tier = 1
-	var hp_m := 1.0 + float(rank - 1) * 0.22
-	var dmg_m := 1.0 + float(rank - 1) * 0.1
-	if tier == 2:
-		hp_m *= 1.18
-		dmg_m *= 1.08
-	elif tier == 1:
-		hp_m *= 1.08
+	var row := _profile(wid, tier)
+	boss_id = str(row["id"])
+	display_name = str(row["name"])
+	boss_kind = int(row["kind"])
+	shape_kind = str(row["shape"])
+	tint = row["tint"] as Color
+	shot_color = row["shot"] as Color
+	drop_style = str(row["drop"])
+	max_health = float(row["hp"])
+	damage = float(row["dmg"])
+	speed = float(row["speed"])
+	attack_range = float(row["range"])
+	sprite_height = float(row["height"])
+	body_radius = float(row["radius"])
+	kit.clear()
+	var moves: Variant = row["kit"]
+	if moves is Array:
+		for item in moves:
+			kit.append(str(item))
+	if kit.is_empty():
+		kit.append("slam_short")
 	var mood_m := _mood_scale()
-	hp_m *= mood_m
-	dmg_m *= mood_m
-	boss_kind = 0
-	display_name = _boss_title(wid, tier)
-	shape_kind = "hex"
-	tint = Color(0.72, 0.16, 0.14)
-	max_health = 260.0 * hp_m
-	damage = 17.0 * dmg_m
-	speed = 76.0
-	attack_range = 86.0
-	sprite_height = 92.0
-	body_radius = 18.0
-	shot_color = Color(1.3, 0.32, 0.2)
-	if wid == "tombs":
-		boss_kind = 1
-		shape_kind = "circle"
-		tint = Color(0.9, 0.7, 0.32)
-		max_health = 250.0 * hp_m
-		damage = 16.0 * dmg_m
-		speed = 70.0
-		attack_range = 104.0
-		sprite_height = 90.0
-		body_radius = 17.0
-		shot_color = Color(1.1, 0.78, 0.28)
-	elif wid == "basements":
-		boss_kind = 2
-		shape_kind = "star"
-		tint = Color(0.42, 0.5, 0.38)
-		max_health = 340.0 * hp_m
-		damage = 21.0 * dmg_m
-		speed = 48.0
-		attack_range = 96.0
-		sprite_height = 108.0
-		body_radius = 22.0
-		shot_color = Color(0.45, 0.9, 0.5)
-	elif wid == "choir":
-		boss_kind = 1
-		shape_kind = "circle"
-		tint = Color(0.7, 0.56, 0.95)
-		max_health = 280.0 * hp_m
-		damage = 16.0 * dmg_m
-		speed = 64.0
-		attack_range = 108.0
-		sprite_height = 92.0
-		body_radius = 17.0
-		shot_color = Color(0.78, 0.55, 1.15)
+	max_health *= mood_m
+	damage *= mood_m
 	health = max_health
 	attack_cooldown = 0.95
-	spirit_drop = 34.0
+	spirit_drop = 28.0 + float(tier) * 8.0
 	shot_speed = 280.0
 	shot_radius = 7.0
+
+
+func _profile(wid: String, tier: int) -> Dictionary:
+	var crypt: Array = [
+		{"id": "grave_knight", "name": "Grave Knight", "kind": 0, "shape": "square", "tint": Color(0.55, 0.2, 0.18), "shot": Color(0.92, 0.78, 0.55), "drop": "bone", "hp": 340.0, "dmg": 16.0, "speed": 92.0, "range": 78.0, "height": 84.0, "radius": 16.0, "kit": ["charge", "bone_javelin", "slam_short"]},
+		{"id": "ossuary_choir", "name": "Ossuary Choir", "kind": 0, "shape": "diamond", "tint": Color(0.72, 0.62, 0.48), "shot": Color(0.9, 0.8, 0.58), "drop": "bone", "hp": 520.0, "dmg": 18.0, "speed": 64.0, "range": 120.0, "height": 88.0, "radius": 16.0, "kit": ["bone_fan", "bone_ring", "hex_bolt", "slam_wide"]},
+		{"id": "grave_warden", "name": "Grave Warden", "kind": 0, "shape": "hex", "tint": Color(0.72, 0.16, 0.14), "shot": Color(1.2, 0.32, 0.18), "drop": "bone", "hp": 760.0, "dmg": 22.0, "speed": 74.0, "range": 96.0, "height": 96.0, "radius": 18.0, "kit": ["slam_wide", "hex_bolt", "bone_fan", "heavy_charge"]},
+	]
+	var tombs: Array = [
+		{"id": "scarab_matron", "name": "Scarab Matron", "kind": 1, "shape": "circle", "tint": Color(0.62, 0.42, 0.16), "shot": Color(0.9, 0.62, 0.22), "drop": "orb", "hp": 480.0, "dmg": 18.0, "speed": 104.0, "range": 90.0, "height": 80.0, "radius": 15.0, "kit": ["sand_fan", "charge", "sand_ring"]},
+		{"id": "tomb_guardian", "name": "Tomb Guardian", "kind": 1, "shape": "square", "tint": Color(0.78, 0.58, 0.28), "shot": Color(0.95, 0.7, 0.28), "drop": "orb", "hp": 720.0, "dmg": 22.0, "speed": 58.0, "range": 100.0, "height": 98.0, "radius": 19.0, "kit": ["sand_ball", "slam_wide", "sand_fan", "drop_charge"]},
+		{"id": "dust_pharaoh", "name": "Dust Pharaoh", "kind": 1, "shape": "circle", "tint": Color(0.92, 0.72, 0.32), "shot": Color(1.05, 0.74, 0.24), "drop": "orb", "hp": 1040.0, "dmg": 26.0, "speed": 68.0, "range": 112.0, "height": 96.0, "radius": 18.0, "kit": ["sand_ring", "sun_lance", "sand_fan", "heavy_charge"]},
+	]
+	var works: Array = [
+		{"id": "valve_fiend", "name": "Valve Fiend", "kind": 2, "shape": "shard", "tint": Color(0.32, 0.55, 0.36), "shot": Color(0.5, 0.95, 0.55), "drop": "cinder", "hp": 660.0, "dmg": 22.0, "speed": 98.0, "range": 86.0, "height": 78.0, "radius": 15.0, "kit": ["steam_jet", "rivet", "charge"]},
+		{"id": "pipe_warden", "name": "Pipe Warden", "kind": 2, "shape": "square", "tint": Color(0.38, 0.48, 0.4), "shot": Color(0.55, 0.85, 0.5), "drop": "cinder", "hp": 980.0, "dmg": 26.0, "speed": 52.0, "range": 100.0, "height": 102.0, "radius": 20.0, "kit": ["rivet_line", "steam_ring", "slam_wide"]},
+		{"id": "boiler_king", "name": "Boiler King", "kind": 2, "shape": "star", "tint": Color(0.42, 0.5, 0.32), "shot": Color(0.45, 0.95, 0.4), "drop": "cinder", "hp": 1380.0, "dmg": 32.0, "speed": 46.0, "range": 108.0, "height": 112.0, "radius": 23.0, "kit": ["pressure", "heavy_charge", "steam_ring", "slam_wide"]},
+	]
+	var choir: Array = [
+		{"id": "glass_acolyte", "name": "Glass Acolyte", "kind": 1, "shape": "diamond", "tint": Color(0.62, 0.5, 0.9), "shot": Color(0.75, 0.58, 1.05), "drop": "star", "hp": 860.0, "dmg": 22.0, "speed": 86.0, "range": 130.0, "height": 82.0, "radius": 15.0, "kit": ["glass_fan", "glass_line", "note_bolt"]},
+		{"id": "hymn_saint", "name": "Hymn Saint", "kind": 1, "shape": "circle", "tint": Color(0.7, 0.58, 0.98), "shot": Color(0.72, 0.5, 1.08), "drop": "star", "hp": 1240.0, "dmg": 26.0, "speed": 60.0, "range": 118.0, "height": 94.0, "radius": 17.0, "kit": ["hymn_ring", "note_bolt", "slam_short", "glass_line"]},
+		{"id": "pale_cantor", "name": "Pale Cantor", "kind": 1, "shape": "circle", "tint": Color(0.78, 0.66, 1.0), "shot": Color(0.8, 0.55, 1.12), "drop": "star", "hp": 1760.0, "dmg": 34.0, "speed": 66.0, "range": 124.0, "height": 100.0, "radius": 18.0, "kit": ["hymn_ring", "glass_fan", "note_bolt", "drop_charge"]},
+	]
+	var book: Array = crypt
+	if wid == "tombs":
+		book = tombs
+	elif wid == "basements":
+		book = works
+	elif wid == "choir":
+		book = choir
+	return book[clampi(tier, 0, 2)] as Dictionary
 
 
 func _build() -> void:
@@ -106,17 +110,54 @@ func _build() -> void:
 	else:
 		_build_warden()
 	_world_marks()
+	_boss_sigil()
 
 
 func _boss_title(wid: String, tier: int) -> String:
-	var names: Array[String] = ["Grave Knight", "Crypt Lord", "Grave Warden"]
-	if wid == "tombs":
-		names = ["Sand Acolyte", "Tomb Guardian", "Dust Pharaoh"]
-	elif wid == "basements":
-		names = ["Valve Fiend", "Pipe Warden", "Boiler King"]
-	elif wid == "choir":
-		names = ["Glass Acolyte", "Hymn Saint", "Pale Cantor"]
-	return names[clampi(tier, 0, 2)]
+	return str(_profile(wid, tier)["name"])
+
+
+func _boss_sigil() -> void:
+	var mark := Polygon2D.new()
+	mark.z_index = 3
+	mark.position = Vector2(0, -body_radius * 0.15)
+	if boss_id == "grave_knight":
+		mark.color = Color(0.85, 0.82, 0.7)
+		mark.polygon = PackedVector2Array([Vector2(-3, -16), Vector2(3, -16), Vector2(3, 10), Vector2(-3, 10)])
+	elif boss_id == "ossuary_choir":
+		mark.color = Color(0.9, 0.84, 0.62)
+		mark.polygon = PackedVector2Array([Vector2(-10, 4), Vector2(0, -12), Vector2(10, 4), Vector2(0, 0)])
+	elif boss_id == "scarab_matron":
+		mark.color = Color(0.15, 0.1, 0.06)
+		mark.polygon = PackedVector2Array([Vector2(-8, -2), Vector2(0, -8), Vector2(8, -2), Vector2(0, 6)])
+	elif boss_id == "tomb_guardian":
+		mark.color = Color(0.95, 0.86, 0.62)
+		mark.polygon = PackedVector2Array([Vector2(-14, -2), Vector2(14, -3), Vector2(12, 2), Vector2(-12, 2)])
+	elif boss_id == "dust_pharaoh":
+		mark.color = Color(0.95, 0.78, 0.28)
+		mark.polygon = PackedVector2Array([Vector2(-12, 2), Vector2(-6, -12), Vector2(0, 2), Vector2(6, -12), Vector2(12, 2)])
+	elif boss_id == "valve_fiend":
+		mark.color = Color(0.7, 0.78, 0.62)
+		mark.polygon = PackedVector2Array([Vector2(-4, -4), Vector2(4, -4), Vector2(4, 4), Vector2(-4, 4)])
+	elif boss_id == "pipe_warden":
+		mark.color = Color(0.45, 0.62, 0.48)
+		mark.polygon = PackedVector2Array([Vector2(-18, -2), Vector2(18, -2), Vector2(18, 3), Vector2(-18, 3)])
+	elif boss_id == "boiler_king":
+		mark.color = Color(0.85, 0.45, 0.18)
+		mark.polygon = PackedVector2Array([Vector2(0, -12), Vector2(8, 0), Vector2(0, 8), Vector2(-8, 0)])
+	elif boss_id == "glass_acolyte":
+		mark.color = Color(0.8, 0.7, 1.0, 0.9)
+		mark.polygon = PackedVector2Array([Vector2(0, -12), Vector2(5, 0), Vector2(0, 12), Vector2(-5, 0)])
+	elif boss_id == "hymn_saint":
+		mark.color = Color(0.9, 0.82, 1.0)
+		mark.polygon = PackedVector2Array([Vector2(-2, -14), Vector2(2, -14), Vector2(2, 8), Vector2(-2, 8)])
+	elif boss_id == "pale_cantor":
+		mark.color = Color(0.85, 0.7, 1.05)
+		mark.polygon = PackedVector2Array([Vector2(-8, -8), Vector2(0, -14), Vector2(8, -8), Vector2(0, 6)])
+	else:
+		mark.color = Color(0.95, 0.3, 0.16)
+		mark.polygon = PackedVector2Array([Vector2(0, -10), Vector2(8, 6), Vector2(-8, 6)])
+	add_child(mark)
 
 
 func _world_marks() -> void:
@@ -322,12 +363,10 @@ func _ai(delta: float) -> void:
 			velocity = _goal_velocity(p.global_position, speed * (1.15 if phase2 else 1.0))
 			if state_time <= 0.0 and dist < 480.0:
 				aim = dir
+				pending_move = _next_move()
 				phase_state = "windup"
-				state_time = 0.62 if pattern == 0 else 0.4
-				var tele: float = 140.0 if pattern == 0 else 76.0
-				if boss_kind == 2 and pattern == 0:
-					tele = 170.0
-				_show_telegraph(tele)
+				state_time = _windup_for(pending_move)
+				_show_telegraph(_tele_for(pending_move))
 		"windup":
 			wants_separate = false
 			warning = true
@@ -343,7 +382,7 @@ func _ai(delta: float) -> void:
 			if state_time <= 0.0:
 				if drop_on_recover:
 					drop_on_recover = false
-					Projectile.spawn(get_parent(), global_position + aim * 18.0, aim, damage * 0.8, false, 240.0, 8.0, shot_color, "orb", 1.5, 1, "magic")
+					Projectile.spawn(get_parent(), global_position + aim * 18.0, aim, damage * 0.8, false, 220.0, 8.0, shot_color, drop_style, 1.35, 1, "magic")
 				phase_state = "recover"
 				state_time = 0.55 if boss_kind == 2 else 0.42
 				warning = false
@@ -356,124 +395,132 @@ func _ai(delta: float) -> void:
 			if state_time <= 0.0:
 				phase_state = "chase"
 				state_time = 0.32 if phase2 else 0.55
-				pattern = (pattern + 1) % (4 if phase2 else 3)
+				pattern = (pattern + 1) % maxi(1, kit.size())
 
 
 func _resolve(dir: Vector2, phase2: bool) -> void:
 	_hide_telegraph()
 	warning = false
-	if boss_kind == 1:
-		_resolve_saint(dir, phase2)
-	elif boss_kind == 2:
-		_resolve_colossus(dir, phase2)
-	else:
-		_resolve_warden(dir, phase2)
+	_play_move(pending_move, dir, phase2)
 
 
-func _resolve_warden(dir: Vector2, phase2: bool) -> void:
-	var p = _player()
-	if pattern == 0:
-		Sfx.world("slam", global_position, 0.0, randf_range(0.9, 1.05))
-		if p and global_position.distance_to(p.global_position) <= 100.0 and not _wall_between(p.global_position):
-			_hurt_player(damage * 1.3)
-		Vfx.burst(get_tree().current_scene, global_position, Color(0.85, 0.1, 0.08))
-		Vfx.pulse(get_tree().current_scene, global_position, Color(1.0, 0.18, 0.1), 0.42)
-		Vfx.slash(get_tree().current_scene, global_position, dir, 110.0, true)
-		phase_state = "recover"
-		state_time = 0.45
-	elif pattern == 1:
-		Sfx.world("magic", global_position, -2.0, 0.82)
-		var shot := Projectile.spawn(get_parent(), global_position + dir * 24.0, dir, damage * 0.9, false, shot_speed, 9.0, shot_color)
+func _next_move() -> String:
+	if kit.is_empty():
+		return "slam_short"
+	return kit[pattern % kit.size()]
+
+
+func _windup_for(move: String) -> float:
+	if move.ends_with("charge"):
+		return 0.48
+	if move == "pressure" or move == "slam_wide" or move == "sand_ring" or move == "hymn_ring":
+		return 0.7
+	return 0.42
+
+
+func _tele_for(move: String) -> float:
+	if move.ends_with("charge"):
+		return 150.0
+	if move == "slam_wide" or move == "pressure":
+		return 130.0
+	return 78.0
+
+
+func _play_move(move: String, dir: Vector2, phase2: bool) -> void:
+	match move:
+		"slam_short":
+			_slam(90.0, 1.15, shot_color)
+		"slam_wide":
+			_slam(132.0, 1.35, shot_color)
+		"bone_javelin":
+			_one_shot(dir, 0.9, 340.0, 6.0, Color(0.92, 0.82, 0.62), "bone", 1.05, 1)
+		"bone_fan":
+			_fan(dir, 5 if phase2 else 3, 0.62, 0.68, 300.0, 5.5, Color(0.9, 0.8, 0.58), "bone", 1.0, 1)
+		"bone_ring":
+			_nova(8 if phase2 else 6, 0.52, 155.0, 6.0, Color(0.88, 0.78, 0.56), "bone", 1.25, 1)
+		"hex_bolt":
+			_one_shot(dir, 0.95, 280.0, 8.0, shot_color, "hex", 1.2, 1)
+		"sand_ball":
+			_one_shot(dir, 0.88, 170.0, 14.0, Color(0.92, 0.66, 0.24), "orb", 1.6, 1)
+		"sand_fan":
+			_fan(dir, 4 if phase2 else 3, 0.42, 0.6, 165.0, 11.0, Color(0.88, 0.6, 0.22), "orb", 1.45, 1)
+		"sand_ring":
+			_nova(7 if phase2 else 5, 0.5, 125.0, 11.0, Color(0.95, 0.72, 0.28), "orb", 1.7, 1)
+		"sun_lance":
+			_fan(dir, 3, 0.1, 0.72, 540.0, 4.0, Color(1.05, 0.82, 0.32), "shard", 0.7, 2)
+		"steam_jet":
+			_fan(dir, 3, 0.3, 0.55, 210.0, 8.0, Color(0.65, 0.95, 0.7), "cinder", 0.5, 1)
+		"rivet":
+			_one_shot(dir, 0.68, 480.0, 3.4, Color(0.75, 0.82, 0.68), "shard", 0.75, 1)
+		"rivet_line":
+			_fan(dir, 5 if phase2 else 4, 0.07, 0.52, 440.0, 3.2, Color(0.7, 0.8, 0.66), "shard", 0.7, 1)
+		"steam_ring":
+			_nova(8, 0.46, 145.0, 7.5, Color(0.5, 0.92, 0.58), "orb", 1.45, 1)
+		"pressure":
+			_nova(10 if phase2 else 8, 0.58, 190.0, 8.0, Color(0.4, 0.88, 0.42), "cinder", 1.05, 1)
+			_slam(108.0, 1.1, Color(0.55, 0.95, 0.45))
+		"glass_fan":
+			_fan(dir, 5 if phase2 else 3, 0.55, 0.55, 390.0, 3.8, Color(0.78, 0.62, 1.05), "shard", 0.85, 2)
+		"glass_line":
+			_fan(dir, 4, 0.04, 0.6, 560.0, 3.0, Color(0.86, 0.74, 1.08), "shard", 0.62, 3)
+		"hymn_ring":
+			_nova(8 if phase2 else 6, 0.46, 140.0, 7.2, Color(0.72, 0.52, 1.08), "star", 1.55, 1)
+		"note_bolt":
+			_one_shot(dir, 0.8, 300.0, 8.0, Color(0.8, 0.58, 1.1), "star", 1.2, 1)
+		"charge":
+			_begin_charge(dir, 290.0, 0.32, false)
+		"heavy_charge":
+			_begin_charge(dir, 370.0 if phase2 else 320.0, 0.46, false)
+		"drop_charge":
+			_begin_charge(dir, 250.0, 0.36, true)
+		_:
+			_slam(100.0, 1.2, shot_color)
+
+
+func _one_shot(dir: Vector2, mul: float, spd: float, radius: float, color: Color, style: String, life: float, pierce: int) -> void:
+	Sfx.world("magic", global_position, -2.0, randf_range(0.9, 1.08))
+	var shot := Projectile.spawn(get_parent(), global_position + dir * 22.0, dir, damage * mul * randf_range(0.92, 1.08), false, spd, radius, color, style, life, pierce, "magic")
+	shot.hit_kind = "magic"
+	phase_state = "recover"
+	state_time = 0.34
+
+
+func _fan(dir: Vector2, count: int, spread: float, mul: float, spd: float, radius: float, color: Color, style: String, life: float, pierce: int) -> void:
+	Sfx.world("magic", global_position, -1.0, 0.9)
+	var n: int = maxi(1, count)
+	for i in n:
+		var t: float = 0.5 if n <= 1 else float(i) / float(n - 1)
+		var ang: float = dir.angle() + lerpf(-spread, spread, t)
+		var shot_dir := Vector2.from_angle(ang)
+		var shot := Projectile.spawn(get_parent(), global_position + shot_dir * 20.0, shot_dir, damage * mul * randf_range(0.92, 1.08), false, spd, radius, color, style, life, pierce, "magic")
 		shot.hit_kind = "magic"
-		phase_state = "recover"
-		state_time = 0.32
-	elif pattern == 2:
-		Sfx.world("magic", global_position, -1.0, 0.74)
-		var count: int = 5 if phase2 else 3
-		var spread := 0.55
-		for i in count:
-			var t: float = 0.5 if count <= 1 else float(i) / float(count - 1)
-			var ang: float = aim.angle() + lerpf(-spread, spread, t)
-			var shot_dir := Vector2.from_angle(ang)
-			var shot := Projectile.spawn(get_parent(), global_position + shot_dir * 22.0, shot_dir, damage * 0.72, false, shot_speed, 7.0, shot_color)
-			shot.hit_kind = "magic"
-		phase_state = "recover"
-		state_time = 0.48
-	else:
-		_begin_charge(dir, 300.0 if phase2 else 270.0, 0.36, false)
+	phase_state = "recover"
+	state_time = 0.42
 
 
-func _resolve_saint(dir: Vector2, phase2: bool) -> void:
+func _nova(count: int, mul: float, spd: float, radius: float, color: Color, style: String, life: float, pierce: int) -> void:
+	Sfx.world("magic", global_position, -2.0, 0.82)
+	var n: int = maxi(3, count)
+	for i in n:
+		var ang: float = TAU * float(i) / float(n)
+		var shot_dir := Vector2.from_angle(ang)
+		var shot := Projectile.spawn(get_parent(), global_position + shot_dir * 18.0, shot_dir, damage * mul * randf_range(0.92, 1.08), false, spd, radius, color, style, life, pierce, "magic")
+		shot.hit_kind = "magic"
+	Vfx.pulse(get_tree().current_scene, global_position, color, 0.4)
+	phase_state = "recover"
+	state_time = 0.5
+
+
+func _slam(reach: float, mul: float, color: Color) -> void:
+	Sfx.world("slam", global_position, 0.0, randf_range(0.86, 1.05))
 	var p = _player()
-	if pattern == 0:
-		Sfx.world("magic", global_position, -2.0, 0.9)
-		var count: int = 8 if phase2 else 6
-		for i in count:
-			var ang: float = TAU * float(i) / float(count)
-			var shot_dir := Vector2.from_angle(ang)
-			var shot := Projectile.spawn(get_parent(), global_position + shot_dir * 20.0, shot_dir, damage * 0.55, false, 140.0, 8.0, shot_color, "orb", 2.1, 1, "magic")
-			shot.hit_kind = "magic"
-		Vfx.pulse(get_tree().current_scene, global_position, Color(1.0, 0.86, 0.4), 0.4)
-		phase_state = "recover"
-		state_time = 0.5
-	elif pattern == 1:
-		Sfx.world("magic", global_position, -1.0, 1.05)
-		var count: int = 4 if phase2 else 3
-		for i in count:
-			var shot_dir := aim
-			var shot := Projectile.spawn(get_parent(), global_position + shot_dir * (16.0 + float(i) * 18.0), shot_dir, damage * 0.68, false, 520.0, 4.0, Color(0.85, 0.95, 1.25), "shard", 0.7, 2, "magic")
-			shot.hit_kind = "magic"
-		phase_state = "recover"
-		state_time = 0.36
-	elif pattern == 2:
-		Sfx.world("slam", global_position, -1.0, 1.15)
-		if p and global_position.distance_to(p.global_position) <= 120.0 and not _wall_between(p.global_position):
-			_hurt_player(damage * 1.15)
-		Vfx.pulse(get_tree().current_scene, global_position, Color(1.05, 0.9, 0.45), 0.48)
-		Vfx.burst(get_tree().current_scene, global_position, Color(1.0, 0.82, 0.4))
-		phase_state = "recover"
-		state_time = 0.4
-	else:
-		_begin_charge(dir, 250.0, 0.34, true)
-
-
-func _resolve_colossus(dir: Vector2, phase2: bool) -> void:
-	var p = _player()
-	if pattern == 0:
-		Sfx.world("slam", global_position, 1.0, 0.72)
-		if p and global_position.distance_to(p.global_position) <= 130.0 and not _wall_between(p.global_position):
-			_hurt_player(damage * 1.45)
-		Vfx.burst(get_tree().current_scene, global_position, Color(0.7, 0.55, 0.3))
-		Vfx.pulse(get_tree().current_scene, global_position, Color(0.9, 0.6, 0.3), 0.62)
-		Vfx.slash(get_tree().current_scene, global_position, dir, 140.0, true, Color(0.9, 0.75, 0.4))
-		phase_state = "recover"
-		state_time = 0.55
-	elif pattern == 1:
-		Sfx.world("bone", global_position, -2.0, 0.8)
-		var count: int = 7 if phase2 else 5
-		var spread := 0.85
-		for i in count:
-			var t: float = 0.5 if count <= 1 else float(i) / float(count - 1)
-			var ang: float = aim.angle() + lerpf(-spread, spread, t)
-			var shot_dir := Vector2.from_angle(ang)
-			var shot := Projectile.spawn(get_parent(), global_position + shot_dir * 24.0, shot_dir, damage * 0.62, false, 340.0, 5.5, Color(0.95, 0.84, 0.55), "shard", 1.1, 1, "magic")
-			shot.hit_kind = "magic"
-		phase_state = "recover"
-		state_time = 0.46
-	elif pattern == 2:
-		Sfx.world("roar", global_position, -1.0, 0.58)
-		_begin_charge(dir, 390.0 if phase2 else 330.0, 0.55, false)
-	else:
-		Sfx.world("slam", global_position, 0.0, 0.64)
-		var count: int = 8
-		for i in count:
-			var ang: float = TAU * float(i) / float(count)
-			var shot_dir := Vector2.from_angle(ang)
-			var shot := Projectile.spawn(get_parent(), global_position + shot_dir * 26.0, shot_dir, damage * 0.7 * randf_range(0.92, 1.08), false, 260.0, 6.5, shot_color, "shard", 1.3, 1, "magic")
-			shot.hit_kind = "magic"
-		Vfx.pulse(get_tree().current_scene, global_position, Color(0.85, 0.55, 0.28), 0.55)
-		phase_state = "recover"
-		state_time = 0.58
+	if p and global_position.distance_to(p.global_position) <= reach and not _wall_between(p.global_position):
+		_hurt_player(damage * mul)
+	Vfx.burst(get_tree().current_scene, global_position, color)
+	Vfx.pulse(get_tree().current_scene, global_position, color, 0.45)
+	Vfx.slash(get_tree().current_scene, global_position, aim, reach, true, color)
+	phase_state = "recover"
+	state_time = 0.46
 
 
 func _begin_charge(dir: Vector2, spd: float, time: float, drop_shot: bool) -> void:

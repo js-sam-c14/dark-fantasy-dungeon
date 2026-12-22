@@ -35,6 +35,8 @@ var accept_saves := false
 var cleared: Array[bool] = [false, false, false, false]
 var chest_rooms: Array[Vector2i] = []
 var fx: WorldFx
+var needs_lever := false
+var lever_open := false
 
 const WORLD_LEN := 15
 const WORLD_IDS: Array[String] = ["crypt", "tombs", "basements", "choir"]
@@ -165,6 +167,8 @@ func _process(_delta: float) -> void:
 func _build() -> void:
 	sync_world()
 	chest_rooms.clear()
+	needs_lever = false
+	lever_open = false
 	_roll_mood()
 	_apply_mood()
 	Sfx.set_world(world)
@@ -243,6 +247,7 @@ func _build() -> void:
 		player.heal(10.0)
 	_populate(room_by)
 	_ensure_chest()
+	_place_contraptions()
 	_paint_sigils()
 	hud.set_depth(depth, world_title())
 	hud.reveal_boss(false)
@@ -255,8 +260,8 @@ func _build() -> void:
 	if depth > 1:
 		Sfx.world("descend", player.global_position, 0.0, 1.0)
 		Sfx.world("level", player.global_position, 0.0, 1.0)
-	if not is_boss_floor() and _living_count() <= 0 and stairs_node:
-		stairs_node.unlock()
+	if not is_boss_floor() and stairs_node:
+		_try_open_stairs(false)
 
 
 func _populate(built: Dictionary) -> void:
@@ -294,8 +299,8 @@ func _populate(built: Dictionary) -> void:
 
 
 func _enemy_count() -> int:
-	if depth >= 14:
-		return 1
+	if world_index >= 2:
+		return 3
 	return 2
 
 
@@ -461,7 +466,7 @@ func _chest(room: Room, luck: int) -> TreasureChest:
 	var bonus: int = luck
 	if mood == "rich":
 		bonus += 2
-	chest.setup(threat_level(), bonus)
+	chest.setup(depth, bonus, world_index)
 	actors.add_child(chest)
 	chest.global_position = room.random_point(90.0)
 	chest_rooms.append(room.cell)
@@ -741,10 +746,103 @@ func _crypt_skirt(room_size: Vector2) -> void:
 func _on_minion_died() -> void:
 	if is_boss_floor():
 		return
-	if _living_count() <= 0 and stairs_node and is_instance_valid(stairs_node):
-		stairs_node.unlock()
-		if hud:
-			hud.toast("The stairway opens")
+	_try_open_stairs(true)
+
+
+func throw_lever() -> void:
+	lever_open = true
+	if hud:
+		hud.toast("The lever clacks")
+	_try_open_stairs(false)
+
+
+func _try_open_stairs(from_kill: bool) -> void:
+	if is_boss_floor() or stairs_node == null or not is_instance_valid(stairs_node):
+		return
+	if stairs_node.unlocked:
+		return
+	if needs_lever and not lever_open:
+		stairs_node.locked_reason = "Sealed — throw the lever"
+		if from_kill and _living_count() <= 0 and hud:
+			hud.toast("A lever still seals the stairs")
+		return
+	if _living_count() > 0:
+		stairs_node.locked_reason = "Sealed — clear the level"
+		return
+	stairs_node.unlock()
+	if hud:
+		hud.toast("The stairway opens")
+
+
+func _place_contraptions() -> void:
+	if is_boss_floor():
+		return
+	var rooms: Array = _side_rooms()
+	if rooms.is_empty():
+		return
+	var mine_kind := "bone"
+	var trap_kind := "ribs"
+	if world == "tombs":
+		mine_kind = "scarab"
+		trap_kind = "geyser"
+	elif world == "basements":
+		mine_kind = "valve"
+		trap_kind = "steam"
+	elif world == "choir":
+		mine_kind = "glass"
+		trap_kind = "shard"
+	var mine_n: int = 1 + world_index
+	for i in mine_n:
+		var mine_room: Room = rooms[i % rooms.size()] as Room
+		_hazard(mine_kind, mine_room)
+	var trap_n := 1
+	if world_index >= 2:
+		trap_n = 2
+	if depth > 1:
+		for j in trap_n:
+			var trap_room: Room = rooms[(j + 1) % rooms.size()] as Room
+			_hazard(trap_kind, trap_room)
+	if depth % 3 == 2:
+		_place_lever(rooms)
+
+
+func _side_rooms() -> Array:
+	var rooms: Array = []
+	for key in room_by.keys():
+		var room: Room = room_by[key] as Room
+		if room.room_type == "start":
+			continue
+		rooms.append(room)
+	return rooms
+
+
+func _hazard(kind: String, room: Room) -> void:
+	var hazard := FloorHazard.new()
+	hazard.setup(kind, _hazard_damage())
+	actors.add_child(hazard)
+	hazard.global_position = room.random_point(78.0)
+
+
+func _hazard_damage() -> float:
+	var base: Array[float] = [12.0, 16.0, 21.0, 27.0]
+	var power: float = base[clampi(world_index, 0, 3)]
+	return power * (1.0 + float(maxi(0, depth - 1)) * 0.03)
+
+
+func _place_lever(rooms: Array) -> void:
+	needs_lever = true
+	var room: Room = rooms[rooms.size() - 1] as Room
+	for item in rooms:
+		var candidate: Room = item as Room
+		if candidate.room_type != "exit":
+			room = candidate
+			break
+	var lever := FloorLever.new()
+	lever.setup(self)
+	actors.add_child(lever)
+	lever.global_position = room.center() + Vector2(-70, 36)
+	if stairs_node:
+		stairs_node.locked_reason = "Sealed — throw the lever"
 
 
 func _living_count() -> int:

@@ -109,16 +109,16 @@ static func describe(reward: Dictionary) -> String:
 	return "%s\n%s\n%s" % [rarity, title, blurb]
 
 
-static func roll_reward(depth: int, luck: int) -> Dictionary:
-	var rarity := _roll_rarity(depth, luck)
+static func roll_reward(depth: int, luck: int, world_index: int = 0) -> Dictionary:
+	var rarity := _roll_rarity(depth + world_index * 8, luck)
 	var roll := randf()
 	if roll < 0.22:
 		return _consumable_reward(rarity)
 	if roll < 0.40:
-		return _wrap_talisman(_pick(_talismans(), rarity))
+		return _wrap_talisman(_pick(_talismans(), rarity, world_index))
 	if roll < 0.68:
-		return _wrap_weapon(_pick(_weapons(), rarity))
-	return _wrap_armor(_pick(_armors(), rarity))
+		return _wrap_weapon(_pick(_weapons(), rarity, world_index))
+	return _wrap_armor(_pick(_armors(), rarity, world_index))
 
 
 static func _roll_rarity(depth: int, luck: int) -> String:
@@ -142,12 +142,20 @@ static func _roll_rarity(depth: int, luck: int) -> String:
 	return "common"
 
 
-static func _pick(pool: Array, rarity: String) -> Dictionary:
-	var exact: Array = []
+static func _pick(pool: Array, rarity: String, world_index: int) -> Dictionary:
+	var allowed: Array = []
 	for item in pool:
-		if item["rarity"] == rarity:
-			exact.append(item)
-	var source: Array = exact if not exact.is_empty() else pool
+		var row: Dictionary = item
+		if int(row.get("min_world", 0)) <= world_index:
+			allowed.append(row)
+	if allowed.is_empty():
+		allowed = pool
+	var exact: Array = []
+	for item in allowed:
+		var row: Dictionary = item
+		if str(row.get("rarity", "")) == rarity:
+			exact.append(row)
+	var source: Array = exact if not exact.is_empty() else allowed
 	return (source[randi() % source.size()] as Dictionary).duplicate(true)
 
 
@@ -248,6 +256,20 @@ static func _weapons() -> Array:
 		_w("rift_brand", "Rift Brand", "magical", "melee", "sword", "legendary", 26, 1.05, 108, 0.28, 150, 6, 1.55, 0, "void"),
 		_w("ash_halo", "Ash Halo", "magical", "magic", "staff", "rare", 18, 1.0, 0, 0.0, 40, 10, 1.4, 280, "nova", 1),
 		_w("saint_nova", "Saint Nova", "magical", "magic", "staff", "legendary", 26, 0.86, 0, 0.0, 48, 15, 1.5, 300, "nova", 2),
+		_w("sand_khopesh", "Sand Khopesh", "normal", "melee", "sword", "rare", 30, 1.12, 94, 0.34, 150, 0, 1.6, 0, "bolt", 1, 1),
+		_w("dune_spear", "Dune Spear", "normal", "melee", "spear", "epic", 32, 0.86, 162, 0.58, 160, 0, 1.6, 0, "bolt", 1, 1),
+		_w("scarab_fang", "Scarab Fang", "normal", "melee", "dagger", "epic", 18, 2.15, 58, 0.62, 70, 0, 1.35, 0, "bolt", 1, 1),
+		_w("sun_spit", "Sun Spit", "magical", "magic", "wand_cinder", "rare", 20, 1.2, 0, 0.0, 30, 9, 1.35, 230, "cinder", 1, 1),
+		_w("pharaoh_crook", "Pharaoh Crook", "magical", "magic", "staff", "epic", 34, 0.8, 0, 0.0, 50, 14, 1.55, 190, "orb", 1, 1),
+		_w("rivet_maul", "Rivet Maul", "normal", "melee", "axe", "epic", 46, 0.42, 88, 0.1, 230, 0, 1.85, 0, "bolt", 1, 2),
+		_w("boiler_brand", "Boiler Brand", "magical", "melee", "sword", "epic", 30, 0.95, 118, 0.3, 140, 8, 1.55, 0, "blaze", 1, 2),
+		_w("steam_needle", "Steam Needle", "magical", "magic", "wand_frost", "rare", 22, 1.55, 0, 0.0, 36, 10, 1.35, 500, "frost", 2, 2),
+		_w("gauge_staff", "Gauge Staff", "magical", "magic", "staff", "epic", 40, 0.82, 0, 0.0, 55, 15, 1.55, 360, "bolt", 2, 2),
+		_w("hymn_blade", "Hymn Blade", "normal", "melee", "sword", "legendary", 44, 1.18, 100, 0.32, 160, 0, 1.6, 0, "bolt", 1, 3),
+		_w("glass_greatsword", "Glass Greatsword", "normal", "melee", "greatsword", "legendary", 64, 0.5, 128, 0.12, 220, 0, 1.8, 0, "bolt", 1, 3),
+		_w("cantor_staff", "Cantor Staff", "magical", "magic", "staff", "legendary", 52, 0.74, 0, 0.0, 60, 18, 1.65, 200, "orb", 2, 3),
+		_w("violet_lance", "Violet Lance", "magical", "magic", "wand_hex", "legendary", 32, 1.1, 0, 0.0, 48, 14, 1.45, 440, "hex", 1, 3),
+		_w("pale_nova", "Pale Nova", "magical", "magic", "staff", "legendary", 36, 0.84, 0, 0.0, 52, 16, 1.5, 280, "nova", 2, 3),
 	]
 
 
@@ -262,10 +284,13 @@ static func _talismans() -> Array:
 		_t("martyr_stone", "Martyr Stone", "epic", "health", 45.0, "Max health +45"),
 		_t("tyrant_seal", "Tyrant Seal", "legendary", "damage", 0.25, "Damage +25%"),
 		_t("grave_ward", "Grave Ward", "legendary", "reduction", 0.22, "Damage taken -22%"),
+		_t("scarab_heart", "Scarab Heart", "rare", "damage", 0.12, "Damage +12%", 1),
+		_t("pressure_seal", "Pressure Seal", "epic", "reduction", 0.18, "Damage taken -18%", 2),
+		_t("hymn_stone", "Hymn Stone", "legendary", "crit", 0.16, "Crit chance +16%", 3),
 	]
 
 
-static func _w(id: String, name: String, slot: String, attack: String, icon: String, rarity: String, damage: float, speed: float, range: float, arc: float, knock: float, spirit: float, heavy: float, shot_speed: float, style: String = "bolt", pierce: int = 1) -> Dictionary:
+static func _w(id: String, name: String, slot: String, attack: String, icon: String, rarity: String, damage: float, speed: float, range: float, arc: float, knock: float, spirit: float, heavy: float, shot_speed: float, style: String = "bolt", pierce: int = 1, min_world: int = 0) -> Dictionary:
 	return {
 		"id": id,
 		"name": name,
@@ -283,10 +308,11 @@ static func _w(id: String, name: String, slot: String, attack: String, icon: Str
 		"shot_speed": shot_speed,
 		"style": style,
 		"pierce": pierce,
+		"min_world": min_world,
 	}
 
 
-static func _t(id: String, name: String, rarity: String, effect: String, value: float, blurb: String) -> Dictionary:
+static func _t(id: String, name: String, rarity: String, effect: String, value: float, blurb: String, min_world: int = 0) -> Dictionary:
 	return {
 		"id": id,
 		"name": name,
@@ -295,6 +321,7 @@ static func _t(id: String, name: String, rarity: String, effect: String, value: 
 		"value": value,
 		"blurb": blurb,
 		"icon": "talisman",
+		"min_world": min_world,
 	}
 
 
@@ -312,10 +339,16 @@ static func _armors() -> Array:
 		_a("crypt_cuirass", "Crypt Cuirass", "chest", "epic", 0.36, 0.0, 0.0, "Melee hits -36%"),
 		_a("void_harness", "Void Harness", "chest", "epic", 0.0, 0.40, 0.0, "Magic shots -40%"),
 		_a("titan_shell", "Titan Shell", "chest", "legendary", 0.28, 0.22, 0.0, "Melee -28%   Magic -22%"),
+		_a("linen_wrap", "Linen Wrap", "helm", "uncommon", 0.18, 0.0, 0.0, "Melee hits -18%", 1),
+		_a("scarab_mail", "Scarab Mail", "chest", "rare", 0.26, 0.0, 8.0, "Melee hits -26%", 1),
+		_a("breather_helm", "Breather Helm", "helm", "epic", 0.0, 0.34, 0.0, "Magic shots -34%", 2),
+		_a("boiler_plate", "Boiler Plate", "chest", "epic", 0.32, 0.12, 0.0, "Melee -32%   Magic -12%", 2),
+		_a("glass_veil", "Glass Veil", "helm", "legendary", 0.0, 0.46, 0.0, "Magic shots -46%", 3),
+		_a("cantor_plate", "Cantor Plate", "chest", "legendary", 0.34, 0.28, 18.0, "Melee -34%   Magic -28%", 3),
 	]
 
 
-static func _a(id: String, name: String, slot: String, rarity: String, melee: float, magic: float, hp: float, blurb: String) -> Dictionary:
+static func _a(id: String, name: String, slot: String, rarity: String, melee: float, magic: float, hp: float, blurb: String, min_world: int = 0) -> Dictionary:
 	return {
 		"id": id,
 		"name": name,
@@ -325,4 +358,5 @@ static func _a(id: String, name: String, slot: String, rarity: String, melee: fl
 		"magic": magic,
 		"hp": hp,
 		"blurb": blurb,
+		"min_world": min_world,
 	}

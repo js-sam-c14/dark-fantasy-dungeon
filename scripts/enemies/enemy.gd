@@ -25,6 +25,9 @@ var is_boss := false
 var shot_speed := 280.0
 var shot_radius := 7.0
 var shot_color := Color(0.9, 0.75, 0.4)
+var shot_style := "bolt"
+var shot_life := 1.15
+var shot_pierce := 1
 var shape_kind := "square"
 var tint := Color(0.78, 0.74, 0.66)
 var world_seen := ""
@@ -66,8 +69,9 @@ func _load_stats() -> void:
 	shape_kind = str(row["shape"])
 	tint = row["tint"] as Color
 	_apply_world()
-	var hp_m := 1.0 + float(floor_index - 1) * 0.12
-	var dmg_m := 1.0 + float(floor_index - 1) * 0.07
+	var scale := _world_scale()
+	var hp_m := scale.x
+	var dmg_m := scale.y
 	if elite:
 		hp_m *= 1.28
 		dmg_m *= 1.12
@@ -90,8 +94,100 @@ func _load_stats() -> void:
 	shot_radius = float(row["shot_r"])
 	shot_color = row["shot_c"] as Color
 	_tint_world_shot()
+	_world_shot()
 	_flavor_stats()
 	_apply_variant()
+
+
+func _world_scale() -> Vector2:
+	var world_i := 0
+	var local := 1
+	var tree := get_tree()
+	if tree != null:
+		var node := tree.get_first_node_in_group("dungeon")
+		if node != null:
+			world_i = clampi(int(node.get("world_index")), 0, 3)
+			local = maxi(1, int(node.get("depth")))
+	var powers: Array[float] = [1.0, 1.48, 2.05, 2.75]
+	var power: float = powers[world_i]
+	var hp := power * (1.0 + float(local - 1) * 0.042)
+	var dmg := (1.0 + (power - 1.0) * 0.58) * (1.0 + float(local - 1) * 0.028)
+	return Vector2(hp, dmg)
+
+
+func _world_shot() -> void:
+	shot_style = "bolt"
+	shot_life = 1.15
+	shot_pierce = 1
+	if world_seen == "tombs":
+		if archetype == "archer":
+			shot_style = "orb"
+			shot_speed *= 0.58
+			shot_radius *= 2.15
+			shot_life = 1.5
+			shot_color = Color(0.9, 0.66, 0.26)
+		elif archetype == "mage":
+			shot_style = "star"
+			shot_speed *= 0.78
+			shot_life = 1.25
+			shot_color = Color(1.0, 0.74, 0.28)
+		elif archetype == "wraith":
+			shot_style = "shard"
+			shot_speed *= 1.05
+			shot_radius *= 0.8
+			shot_color = Color(0.82, 0.62, 0.32)
+		elif archetype == "hexer":
+			shot_style = "hex"
+			shot_color = Color(0.95, 0.55, 0.2)
+	elif world_seen == "basements":
+		if archetype == "archer":
+			shot_style = "shard"
+			shot_speed *= 1.35
+			shot_radius *= 0.62
+			shot_life = 0.85
+			shot_color = Color(0.72, 0.8, 0.68)
+		elif archetype == "mage":
+			shot_style = "orb"
+			shot_speed *= 0.7
+			shot_radius *= 1.7
+			shot_life = 1.35
+			shot_color = Color(0.45, 0.9, 0.55)
+		elif archetype == "wraith":
+			shot_style = "frost"
+			shot_color = Color(0.62, 0.95, 0.78)
+		elif archetype == "hexer":
+			shot_style = "cinder"
+			shot_speed *= 0.85
+			shot_color = Color(0.55, 0.95, 0.4)
+	elif world_seen == "choir":
+		if archetype == "archer":
+			shot_style = "shard"
+			shot_speed *= 1.12
+			shot_pierce = 2
+			shot_color = Color(0.78, 0.62, 1.05)
+		elif archetype == "mage":
+			shot_style = "star"
+			shot_life = 1.3
+			shot_color = Color(0.72, 0.52, 1.05)
+		elif archetype == "wraith":
+			shot_style = "shard"
+			shot_pierce = 2
+			shot_color = Color(0.85, 0.75, 1.1)
+		elif archetype == "hexer":
+			shot_style = "hex"
+			shot_color = Color(0.62, 0.32, 1.05)
+	else:
+		if archetype == "archer":
+			shot_style = "bone"
+			shot_color = Color(0.9, 0.82, 0.64)
+		elif archetype == "mage":
+			shot_style = "cinder"
+			shot_color = Color(0.85, 0.42, 0.22)
+		elif archetype == "wraith":
+			shot_style = "frost"
+			shot_color = Color(0.7, 0.82, 1.0)
+		elif archetype == "hexer":
+			shot_style = "hex"
 
 
 func _apply_world() -> void:
@@ -626,7 +722,7 @@ func _ranged_ai(delta: float) -> void:
 			warning = false
 			_hide_telegraph()
 			if can_shoot and not p.dead:
-				var shot := Projectile.spawn(get_parent(), global_position + dir * 16.0, dir, damage * randf_range(0.92, 1.08), false, shot_speed, shot_radius, shot_color)
+				var shot := Projectile.spawn(get_parent(), global_position + dir * 16.0, dir, damage * randf_range(0.92, 1.08), false, shot_speed, shot_radius, shot_color, shot_style, shot_life, shot_pierce)
 				if archetype == "mage" or archetype == "wraith" or archetype == "hexer":
 					shot.hit_kind = "magic"
 				else:

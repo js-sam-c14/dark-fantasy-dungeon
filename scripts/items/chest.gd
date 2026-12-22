@@ -12,14 +12,14 @@ var glow: PointLight2D
 var clasp: Polygon2D
 
 
-func setup(depth: int, luck: int) -> void:
+func setup(depth: int, luck: int, world_index: int = 0) -> void:
 	rewards.clear()
 	var seen: Array[String] = []
 	var guard := 0
 	while rewards.size() < 3 and guard < 16:
 		guard += 1
 		var bonus: int = luck + rewards.size()
-		var reward: Dictionary = ItemDB.roll_reward(depth, bonus)
+		var reward: Dictionary = ItemDB.roll_reward(depth, bonus, world_index)
 		var title := str(reward.get("title", ""))
 		if title != "" and seen.has(title) and guard < 14:
 			continue
@@ -27,7 +27,7 @@ func setup(depth: int, luck: int) -> void:
 			seen.append(title)
 		rewards.append(reward)
 	while rewards.size() < 3:
-		var extra: Dictionary = ItemDB.roll_reward(depth, luck + rewards.size())
+		var extra: Dictionary = ItemDB.roll_reward(depth, luck + rewards.size(), world_index)
 		rewards.append(extra)
 
 
