@@ -14,7 +14,7 @@ const BASE_HP := 100.0
 const BASE_SPIRIT := 100.0
 const BASE_STAMINA := 100.0
 const BASE_SPEED := 210.0
-const UPGRADE_CAP := 3
+const UPGRADE_CAP := 5
 const HP_PRICE := 28
 const SPIRIT_PRICE := 24
 
@@ -34,6 +34,9 @@ var life_on_kill := 0.0
 var gem_on_kill := 0
 var life_regen := 0.0
 var regen_bank := 0.0
+var crit_power := 0.85
+var reach_mult := 1.0
+var spirit_on_hit := 0.0
 var diamonds := 0
 var bonus_hp := 0.0
 var bonus_spirit := 0.0
@@ -266,7 +269,7 @@ func _attack(heavy: bool) -> void:
 		dmg *= float(w.get("heavy", 1.6))
 	var crit := randf() < crit_chance
 	if crit:
-		dmg *= 1.85
+		dmg *= 1.0 + crit_power
 	var aim := _aim_dir()
 	lunge = aim * (8.0 if heavy else 5.0)
 	if magic:
@@ -395,7 +398,7 @@ func _cast_wand(style: String, aim: Vector2, dmg: float, heavy: bool, base_spd: 
 
 
 func _melee(w: Dictionary, aim: Vector2, dmg: float, heavy: bool, crit: bool) -> void:
-	var reach := float(w.get("range", 80.0)) * (1.08 if heavy else 1.0)
+	var reach := float(w.get("range", 80.0)) * reach_mult * (1.08 if heavy else 1.0)
 	var arc := float(w.get("arc", 0.3))
 	if heavy:
 		arc = maxf(-0.2, arc - 0.16)
@@ -427,6 +430,7 @@ func _melee(w: Dictionary, aim: Vector2, dmg: float, heavy: bool, crit: bool) ->
 	var knock := float(w.get("knock", 90.0)) * (1.25 if heavy else 1.0)
 	if style == "hook":
 		knock *= 1.65
+	var connected := false
 	for node in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(node) or not node.alive:
 			continue
@@ -439,6 +443,10 @@ func _melee(w: Dictionary, aim: Vector2, dmg: float, heavy: bool, crit: bool) ->
 		if _wall_blocks(node.global_position):
 			continue
 		node.take_damage(dmg, to.normalized(), knock, crit)
+		connected = true
+	if connected and spirit_on_hit > 0.0 and not dead:
+		spirit = minf(max_spirit, spirit + spirit_on_hit)
+		spirit_changed.emit(spirit, max_spirit)
 
 
 func _wall_blocks(point: Vector2) -> bool:
@@ -641,6 +649,9 @@ func _recompute() -> void:
 	life_on_kill = 0.0
 	gem_on_kill = 0
 	life_regen = 0.0
+	crit_power = 0.85
+	reach_mult = 1.0
+	spirit_on_hit = 0.0
 	max_health = BASE_HP + bonus_hp
 	var spirit_from_charm := 0.0
 	var t = talismans[active_talisman]
@@ -669,6 +680,12 @@ func _recompute() -> void:
 				gem_on_kill += int(v)
 			"regen":
 				life_regen += v
+			"crit_power":
+				crit_power += v
+			"reach":
+				reach_mult += v
+			"spirit_hit":
+				spirit_on_hit += v
 	reduction = clampf(reduction, 0.0, 0.6)
 	melee_resist = 0.0
 	magic_resist = 0.0
@@ -729,9 +746,17 @@ func weapon_level(w) -> int:
 
 
 func upgrade_cost(level: int) -> int:
-	if level <= 1:
-		return 12
-	return 20
+	match level:
+		1:
+			return 10
+		2:
+			return 18
+		3:
+			return 28
+		4:
+			return 42
+		_:
+			return 56
 
 
 func try_upgrade(slot: int) -> bool:
@@ -774,13 +799,13 @@ func try_upgrade_armor(slot: int) -> bool:
 	piece["level"] = lv + 1
 	var melee: float = float(piece.get("melee", 0.0))
 	if melee > 0.0:
-		piece["melee"] = melee * 1.25
+		piece["melee"] = minf(0.62, melee * 1.1)
 	var magic: float = float(piece.get("magic", 0.0))
 	if magic > 0.0:
-		piece["magic"] = magic * 1.25
+		piece["magic"] = minf(0.62, magic * 1.1)
 	var extra: float = float(piece.get("hp", 0.0))
 	if extra > 0.0:
-		piece["hp"] = extra * 1.25
+		piece["hp"] = extra * 1.18
 	armor[slot] = piece
 	diamonds_changed.emit(diamonds)
 	inventory_changed.emit()
@@ -792,6 +817,96 @@ func armor_level(piece) -> int:
 	if piece == null:
 		return 1
 	return clampi(int(piece.get("level", 1)), 1, UPGRADE_CAP)
+
+
+func forfeit_diamonds() -> void:
+	diamonds = 0
+	diamonds_changed.emit(diamonds)
+
+
+func list_sales() -> Array:
+	var out: Array = []
+	var last := _weapon_count() <= 1
+	for i in weapons.size():
+		if weapons[i] == null:
+			continue
+		var w: Dictionary = weapons[i]
+		out.append(_sale_row("weapon", i, w, weapon_level(w), last))
+	for i in armor.size():
+		if armor[i] == null:
+			continue
+		var piece: Dictionary = armor[i]
+		out.append(_sale_row("armor", i, piece, armor_level(piece), false))
+	for i in talismans.size():
+		if talismans[i] == null:
+			continue
+		var charm: Dictionary = talismans[i]
+		out.append(_sale_row("talisman", i, charm, 1, false))
+	return out
+
+
+func sell_gear(kind: String, index: int) -> bool:
+	var item: Dictionary = {}
+	var level := 1
+	if kind == "weapon":
+		if index < 0 or index >= weapons.size() or weapons[index] == null:
+			return false
+		if _weapon_count() <= 1:
+			return false
+		item = weapons[index]
+		level = weapon_level(item)
+	elif kind == "armor":
+		if index < 0 or index >= armor.size() or armor[index] == null:
+			return false
+		item = armor[index]
+		level = armor_level(item)
+	elif kind == "talisman":
+		if index < 0 or index >= talismans.size() or talismans[index] == null:
+			return false
+		item = talismans[index]
+	else:
+		return false
+	var price: int = ItemDB.sell_price(item, level)
+	if kind == "weapon":
+		weapons[index] = null
+		if weapons[current_weapon_slot] == null:
+			for i in weapons.size():
+				if weapons[i] != null:
+					current_weapon_slot = i
+					break
+		_sync_held()
+	elif kind == "armor":
+		armor[index] = null
+		_recompute()
+	else:
+		talismans[index] = null
+		if active_talisman == index:
+			active_talisman = 1 - index
+		_recompute()
+	diamonds += price
+	diamonds_changed.emit(diamonds)
+	inventory_changed.emit()
+	return true
+
+
+func _weapon_count() -> int:
+	var n := 0
+	for entry in weapons:
+		if entry != null:
+			n += 1
+	return n
+
+
+func _sale_row(kind: String, index: int, item: Dictionary, level: int, last_weapon: bool) -> Dictionary:
+	return {
+		"kind": kind,
+		"index": index,
+		"name": str(item.get("name", "Gear")),
+		"rarity": str(item.get("rarity", "common")),
+		"level": level,
+		"price": ItemDB.sell_price(item, level),
+		"last_weapon": last_weapon,
+	}
 
 
 func buy_max_health() -> bool:

@@ -102,6 +102,9 @@ var floor_map: FloorMap
 var wares_root: Panel
 var ware_buttons: Array = []
 var ware_gems: Label
+var sell_root: Panel
+var sell_list: VBoxContainer
+var sell_gems: Label
 
 const STATS := ["sweep", "range", "strength", "speed"]
 const STAT_NAMES := ["Sweep", "Range", "Strength", "Speed"]
@@ -214,6 +217,7 @@ func _build() -> void:
 	_build_inventory()
 	_build_shop()
 	_build_wares()
+	_build_sell()
 	_build_oath()
 	_build_worlds()
 	_build_guide()
@@ -620,7 +624,7 @@ func _build_title() -> void:
 	title.add_theme_constant_override("outline_size", 6)
 	title_root.add_child(title)
 	var bio := Label.new()
-	bio.text = "Four worlds, fifteen levels each. Die and you fall back to the last checkpoint. Clear a world, and the next one opens on the map."
+	bio.text = "Four worlds, fifteen levels each. Death sends you to the last checkpoint and takes your diamonds. Gear stays. Clear a world to open the next."
 	bio.set_anchors_preset(Control.PRESET_CENTER)
 	bio.offset_left = -280
 	bio.offset_top = -150
@@ -759,7 +763,7 @@ func _build_controls() -> void:
 	_chip(Vector2(268, 168), "Wheel Click", "Heavy")
 	_chip(Vector2(268, 208), "Wheel", "Swap weapon")
 	_chip(Vector2(268, 248), "1 2 3", "Weapon slot")
-	_chip(Vector2(268, 328), "Esc", "Pause")
+	_chip(Vector2(268, 328), "Esc", "Pause / close")
 	_chip(Vector2(500, 128), "RMB", "Use item")
 	_chip(Vector2(500, 168), "R", "Switch item")
 	_chip(Vector2(500, 208), "F", "Inventory")
@@ -1032,13 +1036,13 @@ func _build_inventory() -> void:
 	drag_ghost_label.add_theme_color_override("font_color", Color(1, 0.94, 0.78))
 	drag_ghost_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	drag_ghost.add_child(drag_ghost_label)
-	var rare_names: Array[String] = ["Common", "Uncommon", "Rare", "Epic", "Legendary"]
-	var rare_ids: Array[String] = ["common", "uncommon", "rare", "epic", "legendary"]
+	var rare_names: Array[String] = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Relic"]
+	var rare_ids: Array[String] = ["common", "uncommon", "rare", "epic", "legendary", "relic"]
 	for i in rare_names.size():
 		var rare := Label.new()
 		rare.text = rare_names[i]
-		rare.position = Vector2(24 + i * 114, 508)
-		rare.size = Vector2(110, 20)
+		rare.position = Vector2(24 + i * 142, 508)
+		rare.size = Vector2(136, 20)
 		rare.add_theme_font_size_override("font_size", 13)
 		rare.add_theme_color_override("font_color", ItemDB.rarity_color(rare_ids[i]))
 		rare.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1328,7 +1332,7 @@ func _on_escape() -> void:
 	match mode:
 		"play":
 			_set_mode("pause")
-		"pause", "inventory", "shop", "oath", "wares":
+		"pause", "inventory", "shop", "oath", "wares", "sell":
 			_set_mode("play")
 		"controls":
 			_close_controls()
@@ -1352,8 +1356,8 @@ func _set_mode(next: String) -> void:
 			Sfx.ui("ui")
 		else:
 			Sfx.ui("ui_open")
-	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root, wares_root, oath_root, world_root, guide_root, confirm_root]
-	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop", "wares", "oath", "world", "guide", "confirm"]
+	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root, wares_root, oath_root, world_root, guide_root, confirm_root, sell_root]
+	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop", "wares", "oath", "world", "guide", "confirm", "sell"]
 	mode = next
 	for i in panels.size():
 		var node: Control = panels[i]
@@ -1493,14 +1497,14 @@ func _on_died() -> void:
 
 func show_world_death(place: String, resume: int = 1) -> void:
 	if resume <= 1:
-		death_floor.text = "The %s starts over at level 1.\nYour other worlds stay open.\nGear stays. Low stims and vials are refilled." % place
+		death_floor.text = "The %s starts over at level 1.\nYour other worlds stay open.\nGear stays. Diamonds are lost." % place
 	else:
-		death_floor.text = "The %s sends you back to level %d.\nThe boss on level %d stays beaten.\nGear stays. Low stims and vials are refilled." % [place, resume, resume - 1]
+		death_floor.text = "The %s sends you back to level %d.\nThe boss on level %d stays beaten.\nGear stays. Diamonds are lost." % [place, resume, resume - 1]
 	_set_mode("dead")
 
 
 func show_heart_death() -> void:
-	death_floor.text = "The Heart spits you out.\nThe Pit stays cleared.\nGear stays."
+	death_floor.text = "The Heart spits you out.\nThe Pit stays cleared.\nGear stays. Diamonds are lost."
 	_set_mode("dead")
 
 
@@ -1963,7 +1967,7 @@ func _build_shop() -> void:
 	_style_button(close)
 	shop_root.add_child(close)
 	var note := Label.new()
-	note.text = "Weapons and armour start at level 1 and stop at level 3."
+	note.text = "Weapons and armour start at level 1 and stop at level 5."
 	note.position = Vector2(0, 496)
 	note.size = Vector2(600, 22)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2097,6 +2101,129 @@ func _buy_ware(index: int) -> void:
 	_refresh_wares()
 
 
+func _build_sell() -> void:
+	sell_root = Panel.new()
+	sell_root.set_anchors_preset(Control.PRESET_CENTER)
+	sell_root.offset_left = -300
+	sell_root.offset_top = -280
+	sell_root.offset_right = 300
+	sell_root.offset_bottom = 280
+	sell_root.visible = false
+	sell_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	sell_root.add_theme_stylebox_override("panel", _box(Color(0.04, 0.055, 0.05, 0.98), Color(0.55, 0.72, 0.52), 2))
+	add_child(sell_root)
+	var title := Label.new()
+	title.text = "The Buyer"
+	title.position = Vector2(0, 12)
+	title.size = Vector2(600, 26)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", Color(0.78, 0.9, 0.72))
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sell_root.add_child(title)
+	var note := Label.new()
+	note.text = "Fair coin. Your last weapon stays with you."
+	note.position = Vector2(24, 40)
+	note.size = Vector2(552, 20)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.add_theme_font_size_override("font_size", 13)
+	note.add_theme_color_override("font_color", Color(0.7, 0.78, 0.68))
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sell_root.add_child(note)
+	sell_gems = Label.new()
+	sell_gems.position = Vector2(0, 62)
+	sell_gems.size = Vector2(600, 20)
+	sell_gems.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sell_gems.add_theme_font_size_override("font_size", 14)
+	sell_gems.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
+	sell_gems.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sell_root.add_child(sell_gems)
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(24, 90)
+	scroll.size = Vector2(552, 390)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sell_root.add_child(scroll)
+	sell_list = VBoxContainer.new()
+	sell_list.custom_minimum_size = Vector2(530, 0)
+	sell_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sell_list.add_theme_constant_override("separation", 8)
+	scroll.add_child(sell_list)
+	var close := Button.new()
+	close.text = "Close"
+	close.position = Vector2(210, 494)
+	close.size = Vector2(180, 36)
+	close.custom_minimum_size = Vector2(180, 36)
+	close.pressed.connect(_close_sell)
+	_style_button(close)
+	sell_root.add_child(close)
+	_trim(sell_root)
+
+
+func open_sell() -> void:
+	_refresh_sell()
+	_set_mode("sell")
+
+
+func _close_sell() -> void:
+	if mode == "sell":
+		_set_mode("play")
+
+
+func _refresh_sell() -> void:
+	if player == null or sell_list == null:
+		return
+	if sell_gems:
+		sell_gems.text = "Diamonds  %d" % player.diamonds
+	for child in sell_list.get_children():
+		sell_list.remove_child(child)
+		child.free()
+	var offers: Array = player.list_sales()
+	if offers.is_empty():
+		var empty := Label.new()
+		empty.text = "Nothing to sell."
+		empty.add_theme_font_size_override("font_size", 14)
+		empty.add_theme_color_override("font_color", Color(0.7, 0.74, 0.68))
+		sell_list.add_child(empty)
+		return
+	for offer in offers:
+		var row: Dictionary = offer
+		var button := Button.new()
+		button.custom_minimum_size = Vector2(510, 52)
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var locked := bool(row.get("last_weapon", false))
+		var name := str(row.get("name", "Gear"))
+		var kind := str(row.get("kind", "gear"))
+		var lv: int = int(row.get("level", 1))
+		var price: int = int(row.get("price", 0))
+		if locked:
+			button.text = "%s   Lv %d\nYou need a weapon" % [name, lv]
+			button.disabled = true
+		else:
+			var tag := kind
+			if kind == "weapon" or kind == "armor":
+				tag = "%s  Lv %d" % [kind, lv]
+			button.text = "%s\nSell the %s for %d diamonds" % [name, tag, price]
+			button.disabled = false
+		button.add_theme_color_override("font_color", ItemDB.rarity_color(str(row.get("rarity", "common"))))
+		var sell_kind := kind
+		var sell_index: int = int(row.get("index", -1))
+		button.pressed.connect(_sell_pressed.bind(sell_kind, sell_index))
+		_style_button(button)
+		sell_list.add_child(button)
+
+
+func _sell_pressed(kind: String, index: int) -> void:
+	if player == null:
+		return
+	if not player.sell_gear(kind, index):
+		toast("That stays with you")
+		_refresh_sell()
+		return
+	Sfx.ui("ui")
+	toast("Sold")
+	_refresh_sell()
+
+
 func _build_oath() -> void:
 	oath_root = Panel.new()
 	oath_root.set_anchors_preset(Control.PRESET_CENTER)
@@ -2165,7 +2292,7 @@ func _build_oath() -> void:
 	_style_button(close)
 	oath_root.add_child(close)
 	var note := Label.new()
-	note.text = "The oath holds until you break it or the run ends."
+	note.text = "The oath holds until you break it."
 	note.position = Vector2(0, 356)
 	note.size = Vector2(600, 22)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2324,6 +2451,8 @@ func _on_diamonds(amount: int) -> void:
 		_refresh_shop()
 	if mode == "wares":
 		_refresh_wares()
+	if mode == "sell":
+		_refresh_sell()
 
 
 func _begin() -> void:
@@ -2360,9 +2489,9 @@ func _refresh_worlds() -> void:
 		elif world_announce and dungeon:
 			world_hint.text = "The %s is finished. Continue on the map." % dungeon.world_title()
 		elif dungeon and dungeon.finale_open:
-			world_hint.text = "The Heart is open. Fifteen levels, then the last door."
+			world_hint.text = "The Heart is open. One arena, after the Pit."
 		else:
-			world_hint.text = "Fifteen levels. Death drops you to level 1, 6, or 11."
+			world_hint.text = "Death drops you to level 1, 6, or 11 and takes your diamonds."
 	for i in world_buttons.size():
 		var button: Button = world_buttons[i]
 		if i >= names.size():
@@ -2619,49 +2748,48 @@ func _build_guide() -> void:
 	scroll.add_child(box)
 	_guide_card(box, "The Guild Hall", [
 		"You start in the hall. Your weapon stays sheathed. Items do not work here.",
-		"North-east: the merchant. Press E. Upgrade gear to level 3. Health is 28 diamonds, spirit is 24.",
-		"West wall: the stall. Buy a weapon or a piece of armour from this world.",
-		"South-east: the oath lectern. One drawback, more diamonds from kills. Break it there.",
-		"North: the Worlds map. Continue, replay, or enter the Heart.",
-		"South door goes down. East door is the training yard. Magic is free in there.",
-	])
+		"North-east, the red stall: upgrade gear to level 5. Health is 28 diamonds, spirit is 24.",
+		"West wall: buy a weapon or a piece of armour from this world.",
+		"South side, the green stall marked SELL: sell a weapon, armour, or talisman. Your last weapon stays.",
+		"South-east: the oath lectern. One drawback, more diamonds from kills.",
+		"North: the Worlds map. South door goes down. East door is the training yard.",
+	], "hall")
 	_guide_card(box, "Worlds", [
-		"Crypt, Tombs, Basements, Pit. Fifteen levels each.",
-		"Gear, diamonds, and oaths carry over. Health and spirit refill when you enter.",
-		"Stims return to 2, and vials to 1, only if you have fewer. Extras stay.",
+		"Crypt, Tombs, Basements, Pit. Fifteen levels each. Each world hits harder.",
+		"Gear and oaths carry over. Diamonds do not survive a death.",
+		"Health and spirit refill when you enter a world.",
+		"Stims return to 2, and vials to 1, only if you have fewer.",
 		"Bosses are on levels 5, 10, and 15.",
 		"Die on 1-5 and you restart at 1. Die on 6-10 and you restart at 6. Die on 11-15 and you restart at 11.",
-		"The hall is quiet. The floors carry the melody. A boss fades the tension in.",
-		"Reset world, in the pause menu, throws that checkpoint away.",
-		"Erase campaign asks first. It wipes everything.",
-	])
+		"Erase campaign asks first. It wipes gear, diamonds, oaths, and every world.",
+	], "worlds")
 	_guide_card(box, "The Floor", [
 		"The line under the level name says what opens the stairs.",
-		"Kill every enemy. Some floors also want levers, braziers, a wheel, or runes in order.",
-		"Braziers glow even before you light them. Press E.",
-		"Wrong rune order snaps them shut.",
-		"The corner map is the floor. You are the bright mark. Gold is the stairs.",
-		"Door etchings: FOES, ELITE, CHEST, STAIRS. Every level has a chest.",
-	])
+		"Kill every enemy, or also light braziers, throw levers, turn a wheel, or step runes in order.",
+		"The corner map is the floor. You are the bright mark. Gold is the stairs. Blue is a brazier.",
+		"Press E on a brazier, lever, wheel, or rune. Door etchings: FOES, ELITE, CHEST, STAIRS.",
+		"Every level has at least one chest.",
+	], "floor")
 	_guide_card(box, "Fighting", [
 		"WASD moves. Shift sprints. Space dodges, unless you swore Still Feet.",
-		"Left click attacks. Wheel-click is heavy. Wheel or 1 2 3 swaps weapons.",
+		"Left click attacks. Wheel-click is the heavy swing. Wheel or 1 2 3 swaps weapons.",
 		"Right click uses the item. R swaps stim and vial. E interacts.",
-		"F inventory. T talisman. G drops the weapon. Esc closes a menu, or pauses.",
+		"F inventory. T talisman. G drops the held weapon. Esc pauses, or closes the menu you are in.",
 		"Out of spirit, a magic weapon still makes a weak swing.",
-		"Bosses leap onto a marked spot, leave a gap in a ring, call help, or spill hazards.",
-		"Mines, vents, and weather stay in the rooms. They do not follow you.",
-	])
+		"Later weapons hit much harder. A maxed crypt sword will not keep up with the Pit.",
+	], "fight")
 	_guide_card(box, "Gear", [
-		"Chests offer three choices. Early floors are mostly common. Later floors are not.",
-		"Rarities, in order: grey, green, blue, purple, gold.",
-		"A talisman you already carry will not show up in a chest.",
-		"Armour stops melee or magic, not arrows, and not both unless it says so.",
-	])
+		"Chests lean toward ordinary weapons, and a few magical ones.",
+		"Early floors are mostly common. Later floors lean rare, epic, legendary, and relic.",
+		"Rarities, in order: grey, green, blue, purple, gold, rose.",
+		"Rose is relic, above legendary. A talisman you already carry will not show up in a chest.",
+		"Selling pays a fair share of the stall price, plus part of what you spent upgrading.",
+	], "gear")
 	_guide_card(box, "The Heart", [
 		"Clear the Pit and the last door opens.",
 		"One arena. One boss. Dying there does not reset the Pit.",
-	])
+		"Diamonds are still lost if you die.",
+	], "heart")
 	var back := Button.new()
 	back.text = "Back"
 	back.position = Vector2(370, 554)
@@ -2672,18 +2800,18 @@ func _build_guide() -> void:
 	_trim(guide_root)
 
 
-func _guide_card(box: VBoxContainer, title: String, lines: Array) -> void:
+func _guide_card(box: VBoxContainer, title: String, lines: Array, picture: String = "") -> void:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var plate := _box(Color(0.09, 0.07, 0.06, 0.94), Color(0.55, 0.4, 0.2, 0.9), 1)
-	plate.content_margin_left = 16
-	plate.content_margin_right = 16
+	plate.content_margin_left = 14
+	plate.content_margin_right = 14
 	plate.content_margin_top = 12
 	plate.content_margin_bottom = 12
 	plate.shadow_size = 0
 	card.add_theme_stylebox_override("panel", plate)
 	var inner := VBoxContainer.new()
-	inner.add_theme_constant_override("separation", 5)
+	inner.add_theme_constant_override("separation", 8)
 	card.add_child(inner)
 	var head := Label.new()
 	head.text = title
@@ -2696,16 +2824,43 @@ func _guide_card(box: VBoxContainer, title: String, lines: Array) -> void:
 	rule.color = Color(0.62, 0.46, 0.22, 0.85)
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inner.add_child(rule)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inner.add_child(row)
+	var text_w := 760
+	if picture != "":
+		text_w = 600
+		var frame := Panel.new()
+		frame.custom_minimum_size = Vector2(176, 112)
+		frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		frame.add_theme_stylebox_override("panel", _box(Color(0.05, 0.04, 0.035), Color(0.7, 0.54, 0.28), 1))
+		row.add_child(frame)
+		var shot := TextureRect.new()
+		shot.texture = Art.guide_plate(picture)
+		shot.set_anchors_preset(Control.PRESET_FULL_RECT)
+		shot.offset_left = 4
+		shot.offset_top = 4
+		shot.offset_right = -4
+		shot.offset_bottom = -4
+		shot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		shot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		shot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_child(shot)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation", 4)
+	row.add_child(words)
 	for item in lines:
 		var lab := Label.new()
 		lab.text = str(item)
 		lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lab.custom_minimum_size = Vector2(760, 0)
+		lab.custom_minimum_size = Vector2(text_w, 0)
 		lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lab.add_theme_font_size_override("font_size", 14)
 		lab.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68))
 		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inner.add_child(lab)
+		words.add_child(lab)
 	box.add_child(card)
 
 

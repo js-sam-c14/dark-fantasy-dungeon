@@ -127,7 +127,7 @@ static func apply_weapon(sprite: Sprite2D, key: String, height: float, tint: Col
 		sprite.texture = _weapon_mark(key)
 		sprite.centered = true
 		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		sprite.scale = Vector2.ONE * (height / 48.0)
+		sprite.scale = Vector2.ONE * (height / float(sprite.texture.get_height()))
 	sprite.modulate = tint
 
 
@@ -179,46 +179,243 @@ static func armor_texture(slot: String, color: Color, piece_id: String = "") -> 
 static func _weapon_mark(key: String) -> Texture2D:
 	if _marks.has("w_" + key):
 		return _marks["w_" + key]
-	var img := Image.create(48, 48, false, Image.FORMAT_RGBA8)
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	var metal := Color(0.82, 0.78, 0.7)
-	var wood := Color(0.45, 0.32, 0.2)
-	if key == "spear":
-		_fill_rect(img, 22, 14, 4, 28, wood)
-		_fill_poly(img, PackedVector2Array([Vector2(24, 2), Vector2(34, 18), Vector2(14, 18)]), metal)
-		_fill_rect(img, 16, 16, 16, 3, metal.darkened(0.2))
-	elif key == "wand_bone":
-		_fill_rect(img, 22, 16, 4, 26, Color(0.86, 0.8, 0.66))
-		_fill_circle(img, 24, 14, 5, Color(0.93, 0.88, 0.74))
-		_fill_circle(img, 24, 40, 4, Color(0.7, 0.62, 0.48))
-		_fill_rect(img, 18, 22, 3, 8, Color(0.78, 0.72, 0.58))
-		_fill_rect(img, 27, 28, 3, 8, Color(0.78, 0.72, 0.58))
-	elif key == "wand_cinder":
-		_fill_rect(img, 22, 22, 4, 22, wood)
-		_fill_poly(img, PackedVector2Array([Vector2(24, 2), Vector2(34, 18), Vector2(24, 14), Vector2(14, 20)]), Color(1.0, 0.42, 0.12))
-		_fill_poly(img, PackedVector2Array([Vector2(24, 6), Vector2(29, 16), Vector2(19, 16)]), Color(1.0, 0.78, 0.28))
-	elif key == "wand_frost":
-		_fill_rect(img, 23, 18, 2, 24, Color(0.55, 0.72, 0.82))
-		_fill_poly(img, PackedVector2Array([Vector2(24, 2), Vector2(30, 16), Vector2(18, 16)]), Color(0.78, 0.95, 1.0))
-		_fill_poly(img, PackedVector2Array([Vector2(24, 8), Vector2(27, 15), Vector2(21, 15)]), Color(0.95, 1.0, 1.0))
-		_fill_rect(img, 16, 34, 16, 3, Color(0.45, 0.7, 0.9))
-	elif key == "wand_hex":
-		_fill_rect(img, 22, 18, 4, 24, Color(0.35, 0.22, 0.42))
-		_fill_poly(img, PackedVector2Array([Vector2(24, 6), Vector2(34, 16), Vector2(24, 22), Vector2(14, 16)]), Color(0.62, 0.28, 0.9))
-		_fill_circle(img, 24, 15, 3, Color(0.9, 0.55, 1.0))
-		_fill_rect(img, 14, 26, 6, 2, Color(0.55, 0.3, 0.7))
-		_fill_rect(img, 28, 32, 6, 2, Color(0.55, 0.3, 0.7))
-	elif key == "wand_star":
-		_fill_rect(img, 22, 22, 4, 20, Color(0.55, 0.42, 0.22))
-		_fill_poly(img, PackedVector2Array([
-			Vector2(24, 2), Vector2(27, 12), Vector2(38, 12), Vector2(29, 18),
-			Vector2(32, 28), Vector2(24, 22), Vector2(16, 28), Vector2(19, 18),
-			Vector2(10, 12), Vector2(21, 12)
-		]), Color(1.0, 0.86, 0.42))
-	else:
-		_fill_rect(img, 20, 8, 8, 30, metal)
+	var metal := Color(0.9, 0.86, 0.76)
+	var edge := Color(0.16, 0.14, 0.12)
+	var wood := Color(0.46, 0.3, 0.16)
+	var grip := Color(0.32, 0.16, 0.12)
+	var gold := Color(0.95, 0.74, 0.28)
+	match key:
+		"dagger":
+			_fill_poly(img, PackedVector2Array([Vector2(32, 16), Vector2(40, 36), Vector2(24, 36)]), edge)
+			_fill_poly(img, PackedVector2Array([Vector2(32, 18), Vector2(37, 34), Vector2(27, 34)]), metal)
+			_fill_rect(img, 22, 34, 20, 3, gold)
+			_fill_rect(img, 29, 38, 6, 12, grip)
+			_fill_circle(img, 32, 52, 4, gold)
+		"greatsword", "cleaver":
+			var wide := 16 if key == "cleaver" else 11
+			_fill_poly(img, PackedVector2Array([Vector2(32, 2), Vector2(32 + wide, 40), Vector2(32 - wide, 40)]), edge)
+			_fill_poly(img, PackedVector2Array([Vector2(32, 6), Vector2(32 + wide - 3, 38), Vector2(32 - wide + 3, 38)]), metal)
+			_fill_rect(img, 31, 10, 2, 24, Color(0.55, 0.52, 0.48))
+			_fill_rect(img, 12, 38, 40, 4, gold)
+			_fill_rect(img, 28, 43, 8, 12, grip)
+			_fill_circle(img, 32, 58, 4, metal)
+		"axe":
+			_fill_rect(img, 30, 10, 4, 48, wood)
+			_fill_poly(img, PackedVector2Array([Vector2(34, 8), Vector2(56, 16), Vector2(52, 34), Vector2(34, 28)]), edge)
+			_fill_poly(img, PackedVector2Array([Vector2(34, 11), Vector2(52, 18), Vector2(48, 31), Vector2(34, 26)]), metal)
+			_fill_rect(img, 26, 16, 8, 3, gold)
+		"mace":
+			_fill_rect(img, 30, 24, 4, 32, wood)
+			_fill_circle(img, 32, 18, 12, edge)
+			_fill_circle(img, 32, 18, 9, metal)
+			_fill_rect(img, 30, 4, 4, 8, metal)
+			_fill_rect(img, 18, 16, 6, 4, metal)
+			_fill_rect(img, 40, 16, 6, 4, metal)
+			_fill_circle(img, 32, 18, 3, gold)
+		"flail":
+			_fill_rect(img, 18, 46, 16, 5, wood)
+			_fill_rect(img, 24, 28, 2, 18, metal)
+			_fill_rect(img, 28, 20, 2, 16, metal.darkened(0.15))
+			_fill_circle(img, 40, 16, 10, edge)
+			_fill_circle(img, 40, 16, 7, metal)
+			_fill_rect(img, 38, 6, 3, 6, gold)
+		"hammer":
+			_fill_rect(img, 30, 20, 4, 38, wood)
+			_fill_rect(img, 12, 8, 40, 16, edge)
+			_fill_rect(img, 15, 11, 34, 10, metal)
+			_fill_rect(img, 15, 11, 34, 3, gold)
+			_fill_rect(img, 28, 18, 8, 6, grip)
+		"scythe":
+			_fill_rect(img, 18, 8, 4, 50, wood)
+			_fill_poly(img, PackedVector2Array([Vector2(20, 8), Vector2(52, 10), Vector2(48, 22), Vector2(24, 28)]), edge)
+			_fill_poly(img, PackedVector2Array([Vector2(22, 11), Vector2(48, 13), Vector2(44, 20), Vector2(24, 24)]), metal)
+			_fill_rect(img, 16, 24, 8, 3, gold)
+		"spear", "pike":
+			var shaft_w := 3 if key == "pike" else 4
+			_fill_rect(img, 32 - int(shaft_w / 2), 18, shaft_w, 42, wood)
+			_fill_poly(img, PackedVector2Array([Vector2(32, 2), Vector2(44, 22), Vector2(20, 22)]), edge)
+			_fill_poly(img, PackedVector2Array([Vector2(32, 6), Vector2(40, 20), Vector2(24, 20)]), metal)
+			_fill_rect(img, 22, 20, 20, 3, gold)
+		"glaive":
+			_fill_rect(img, 22, 16, 4, 44, wood)
+			_fill_poly(img, PackedVector2Array([Vector2(24, 4), Vector2(48, 18), Vector2(40, 28), Vector2(24, 22)]), edge)
+			_fill_poly(img, PackedVector2Array([Vector2(26, 8), Vector2(44, 18), Vector2(38, 25), Vector2(26, 20)]), metal)
+			_fill_rect(img, 18, 20, 10, 3, gold)
+		"halberd":
+			_fill_rect(img, 30, 14, 4, 46, wood)
+			_fill_poly(img, PackedVector2Array([Vector2(32, 2), Vector2(40, 16), Vector2(24, 16)]), metal)
+			_fill_poly(img, PackedVector2Array([Vector2(34, 14), Vector2(54, 18), Vector2(48, 32), Vector2(34, 26)]), edge)
+			_fill_poly(img, PackedVector2Array([Vector2(34, 16), Vector2(50, 20), Vector2(46, 29), Vector2(34, 24)]), metal)
+			_fill_rect(img, 20, 30, 8, 3, gold)
+		"rapier":
+			_fill_rect(img, 31, 6, 2, 36, metal)
+			_fill_circle(img, 32, 44, 8, edge)
+			_fill_circle(img, 32, 44, 5, Color(0.2, 0.18, 0.16, 0))
+			_fill_circle(img, 32, 44, 6, gold)
+			_fill_circle(img, 32, 44, 3, Color(0, 0, 0, 0))
+			_fill_rect(img, 30, 48, 4, 10, grip)
+		"khopesh":
+			_fill_poly(img, PackedVector2Array([
+				Vector2(22, 40), Vector2(26, 18), Vector2(40, 8), Vector2(50, 16),
+				Vector2(46, 24), Vector2(32, 22), Vector2(28, 42)
+			]), edge)
+			_fill_poly(img, PackedVector2Array([
+				Vector2(24, 38), Vector2(28, 20), Vector2(38, 12), Vector2(46, 18),
+				Vector2(34, 20), Vector2(28, 40)
+			]), metal)
+			_fill_rect(img, 20, 40, 12, 4, gold)
+			_fill_rect(img, 22, 44, 6, 12, grip)
+		"whip":
+			_fill_rect(img, 14, 46, 10, 8, grip)
+			_fill_poly(img, PackedVector2Array([
+				Vector2(22, 48), Vector2(30, 36), Vector2(24, 28), Vector2(36, 18),
+				Vector2(30, 10), Vector2(46, 8), Vector2(40, 16), Vector2(32, 22),
+				Vector2(40, 34), Vector2(28, 42)
+			]), metal)
+		"claws":
+			_fill_rect(img, 16, 40, 32, 10, grip)
+			_fill_poly(img, PackedVector2Array([Vector2(18, 40), Vector2(14, 8), Vector2(22, 40)]), metal)
+			_fill_poly(img, PackedVector2Array([Vector2(28, 40), Vector2(30, 4), Vector2(36, 40)]), metal)
+			_fill_poly(img, PackedVector2Array([Vector2(40, 40), Vector2(48, 12), Vector2(52, 40)]), metal)
+			_fill_rect(img, 16, 38, 36, 3, gold)
+		"saw":
+			_fill_rect(img, 14, 28, 36, 10, edge)
+			_fill_rect(img, 16, 30, 32, 6, metal)
+			for i in 6:
+				_fill_poly(img, PackedVector2Array([
+					Vector2(16 + i * 6, 28), Vector2(19 + i * 6, 16), Vector2(22 + i * 6, 28)
+				]), metal)
+			_fill_rect(img, 28, 38, 8, 16, grip)
+		"trident":
+			_fill_rect(img, 30, 22, 4, 38, wood)
+			_fill_rect(img, 16, 8, 4, 22, metal)
+			_fill_rect(img, 30, 4, 4, 22, metal)
+			_fill_rect(img, 44, 8, 4, 22, metal)
+			_fill_rect(img, 16, 22, 32, 4, gold)
+		"staff":
+			_fill_rect(img, 30, 14, 4, 46, wood)
+			_fill_circle(img, 32, 12, 9, edge)
+			_fill_circle(img, 32, 12, 6, Color(0.55, 0.72, 1.0))
+			_fill_rect(img, 24, 20, 16, 3, gold)
+		"lantern":
+			_fill_rect(img, 30, 4, 4, 8, metal)
+			_fill_rect(img, 18, 12, 28, 28, edge)
+			_fill_rect(img, 22, 16, 20, 20, Color(1.0, 0.72, 0.28))
+			_fill_rect(img, 18, 38, 28, 4, metal)
+			_fill_rect(img, 28, 42, 8, 12, grip)
+		"bell":
+			_fill_poly(img, PackedVector2Array([Vector2(32, 8), Vector2(50, 36), Vector2(14, 36)]), edge)
+			_fill_poly(img, PackedVector2Array([Vector2(32, 12), Vector2(46, 34), Vector2(18, 34)]), metal)
+			_fill_rect(img, 16, 34, 32, 4, gold)
+			_fill_circle(img, 32, 44, 4, metal)
+			_fill_rect(img, 30, 46, 4, 10, grip)
+		"candle":
+			_fill_rect(img, 28, 22, 8, 28, Color(0.92, 0.86, 0.7))
+			_fill_poly(img, PackedVector2Array([Vector2(32, 4), Vector2(40, 22), Vector2(24, 22)]), Color(1.0, 0.46, 0.12))
+			_fill_poly(img, PackedVector2Array([Vector2(32, 10), Vector2(36, 20), Vector2(28, 20)]), Color(1.0, 0.86, 0.4))
+			_fill_rect(img, 26, 48, 12, 6, gold)
+		"crook":
+			_fill_rect(img, 28, 22, 4, 36, wood)
+			_fill_poly(img, PackedVector2Array([
+				Vector2(30, 22), Vector2(30, 8), Vector2(46, 8), Vector2(50, 16), Vector2(42, 16), Vector2(40, 12), Vector2(34, 12), Vector2(34, 22)
+			]), gold)
+		"wand_bone":
+			_fill_rect(img, 30, 18, 4, 36, Color(0.9, 0.84, 0.7))
+			_fill_circle(img, 32, 14, 7, Color(0.95, 0.9, 0.78))
+			_fill_rect(img, 20, 26, 6, 3, Color(0.82, 0.76, 0.62))
+			_fill_rect(img, 38, 34, 6, 3, Color(0.82, 0.76, 0.62))
+			_fill_circle(img, 32, 56, 4, Color(0.7, 0.62, 0.48))
+		"wand_cinder":
+			_fill_rect(img, 30, 26, 4, 30, wood)
+			_fill_poly(img, PackedVector2Array([Vector2(32, 4), Vector2(46, 24), Vector2(32, 18), Vector2(18, 26)]), Color(1.0, 0.4, 0.1))
+			_fill_poly(img, PackedVector2Array([Vector2(32, 8), Vector2(40, 22), Vector2(24, 22)]), Color(1.0, 0.82, 0.32))
+		"wand_frost":
+			_fill_rect(img, 31, 18, 2, 36, Color(0.62, 0.78, 0.9))
+			_fill_poly(img, PackedVector2Array([Vector2(32, 4), Vector2(46, 20), Vector2(32, 16), Vector2(18, 20)]), Color(0.82, 0.96, 1.0))
+			_fill_rect(img, 18, 28, 28, 2, Color(0.7, 0.9, 1.0))
+			_fill_rect(img, 20, 40, 24, 2, Color(0.7, 0.9, 1.0))
+		"wand_hex":
+			_fill_rect(img, 30, 22, 4, 34, Color(0.32, 0.18, 0.4))
+			_fill_poly(img, _hex(32, 16, 12), Color(0.58, 0.24, 0.9))
+			_fill_circle(img, 32, 16, 4, Color(0.92, 0.6, 1.0))
+		"wand_star":
+			_fill_rect(img, 30, 28, 4, 28, Color(0.5, 0.36, 0.16))
+			_fill_poly(img, _star(32, 16, 14, 6), Color(1.0, 0.86, 0.4))
+		_:
+			_fill_poly(img, PackedVector2Array([Vector2(32, 4), Vector2(42, 40), Vector2(22, 40)]), edge)
+			_fill_poly(img, PackedVector2Array([Vector2(32, 8), Vector2(38, 38), Vector2(26, 38)]), metal)
+			_fill_rect(img, 31, 12, 2, 22, Color(0.55, 0.52, 0.46))
+			_fill_rect(img, 18, 38, 28, 4, gold)
+			_fill_rect(img, 28, 43, 8, 12, grip)
+			_fill_circle(img, 32, 58, 4, metal)
 	var tex := ImageTexture.create_from_image(img)
 	_marks["w_" + key] = tex
+	return tex
+
+
+static func guide_plate(kind: String) -> Texture2D:
+	var cache := "guide_" + kind
+	if _marks.has(cache):
+		return _marks[cache]
+	var img := Image.create(168, 104, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.07, 0.055, 0.045, 1))
+	var stone := Color(0.22, 0.18, 0.15)
+	var ink := Color(0.9, 0.78, 0.48)
+	var dim := Color(0.45, 0.38, 0.3)
+	match kind:
+		"hall":
+			_fill_rect(img, 18, 16, 132, 72, stone)
+			_fill_rect(img, 22, 20, 124, 64, Color(0.12, 0.1, 0.09))
+			_fill_rect(img, 28, 26, 22, 14, Color(0.55, 0.22, 0.16))
+			_fill_rect(img, 118, 24, 20, 16, Color(0.72, 0.58, 0.28))
+			_fill_rect(img, 112, 58, 24, 16, Color(0.46, 0.32, 0.62))
+			_fill_rect(img, 70, 74, 18, 10, ink)
+			_fill_rect(img, 138, 42, 8, 18, Color(0.35, 0.48, 0.38))
+			_fill_circle(img, 78, 48, 4, Color(0.95, 0.9, 0.7))
+		"worlds":
+			for i in 4:
+				var h := 16 + i * 12
+				_fill_rect(img, 24 + i * 34, 80 - h, 24, h, ink.darkened(0.15 * float(3 - i)))
+				_fill_rect(img, 28 + i * 34, 84 - h, 16, 4, Color(0.95, 0.9, 0.7))
+		"floor":
+			_fill_rect(img, 18, 22, 40, 28, stone)
+			_fill_rect(img, 64, 22, 40, 28, stone)
+			_fill_rect(img, 64, 56, 40, 28, stone)
+			_fill_rect(img, 110, 56, 40, 28, stone)
+			_fill_rect(img, 54, 32, 14, 6, dim)
+			_fill_rect(img, 80, 46, 6, 14, dim)
+			_fill_rect(img, 100, 66, 14, 6, dim)
+			_fill_circle(img, 32, 34, 4, Color(0.95, 0.55, 0.2))
+			_fill_rect(img, 124, 64, 10, 10, ink)
+			_fill_circle(img, 78, 32, 3, Color(0.45, 0.7, 1.0))
+		"fight":
+			_fill_circle(img, 48, 58, 10, Color(0.75, 0.68, 0.55))
+			_fill_rect(img, 42, 66, 12, 16, Color(0.3, 0.28, 0.32))
+			_fill_poly(img, PackedVector2Array([Vector2(58, 52), Vector2(120, 28), Vector2(112, 40), Vector2(58, 60)]), ink)
+			_fill_poly(img, PackedVector2Array([Vector2(70, 70), Vector2(130, 46), Vector2(118, 78)]), Color(1, 1, 1, 0.16))
+			_fill_circle(img, 132, 36, 8, Color(0.7, 0.22, 0.18))
+		"gear":
+			var cols: Array[Color] = [
+				Color(0.78, 0.74, 0.66), Color(0.45, 0.8, 0.45), Color(0.4, 0.62, 1.0),
+				Color(0.75, 0.42, 1.0), Color(1.0, 0.7, 0.22), Color(1.0, 0.36, 0.46)
+			]
+			for i in cols.size():
+				_fill_poly(img, PackedVector2Array([
+					Vector2(22 + i * 24, 28), Vector2(38 + i * 24, 52), Vector2(22 + i * 24, 76), Vector2(6 + i * 24, 52)
+				]), cols[i])
+		"heart":
+			_fill_circle(img, 70, 52, 22, Color(0.55, 0.08, 0.1))
+			_fill_circle(img, 98, 52, 22, Color(0.55, 0.08, 0.1))
+			_fill_poly(img, PackedVector2Array([Vector2(50, 60), Vector2(84, 92), Vector2(118, 60)]), Color(0.7, 0.1, 0.12))
+			_fill_rect(img, 82, 40, 4, 28, Color(1.0, 0.55, 0.3))
+		_:
+			_fill_rect(img, 20, 20, 128, 64, stone)
+	_fill_rect(img, 0, 0, 168, 2, ink)
+	_fill_rect(img, 0, 102, 168, 2, ink)
+	var tex := ImageTexture.create_from_image(img)
+	_marks[cache] = tex
 	return tex
 
 
@@ -313,6 +510,17 @@ static func talisman_texture(effect: String, tint: Color) -> Texture2D:
 			_fill_rect(img, 21, 12, 6, 24, tint)
 			_fill_rect(img, 12, 21, 24, 6, tint)
 			_fill_rect(img, 22, 22, 4, 4, lit)
+		"spirit_hit":
+			_fill_poly(img, PackedVector2Array([Vector2(24, 6), Vector2(40, 24), Vector2(24, 42), Vector2(8, 24)]), edge)
+			_fill_rect(img, 22, 14, 4, 20, tint)
+			_fill_rect(img, 16, 22, 16, 4, lit)
+		"crit_power":
+			_fill_poly(img, _star(24, 24, 18, 8), edge)
+			_fill_poly(img, _star(24, 24, 10, 4), tint)
+		"reach":
+			_fill_rect(img, 8, 22, 32, 4, edge)
+			_fill_poly(img, PackedVector2Array([Vector2(36, 16), Vector2(46, 24), Vector2(36, 32)]), tint)
+			_fill_rect(img, 10, 22, 20, 4, lit)
 		_:
 			_fill_poly(img, PackedVector2Array([Vector2(24, 40), Vector2(8, 16), Vector2(18, 16), Vector2(24, 6), Vector2(30, 16), Vector2(40, 16)]), edge)
 			_fill_poly(img, PackedVector2Array([Vector2(24, 34), Vector2(14, 18), Vector2(20, 18), Vector2(24, 10), Vector2(28, 18), Vector2(34, 18)]), tint)

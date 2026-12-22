@@ -108,10 +108,10 @@ func _world_scale() -> Vector2:
 		if node != null:
 			world_i = clampi(int(node.get("world_index")), 0, 3)
 			local = maxi(1, int(node.get("depth")))
-	var powers: Array[float] = [1.0, 1.48, 2.05, 2.75]
-	var power: float = powers[world_i]
-	var hp := power * (1.0 + float(local - 1) * 0.042)
-	var dmg := (1.0 + (power - 1.0) * 0.58) * (1.0 + float(local - 1) * 0.028)
+	var hp_powers: Array[float] = [1.0, 1.34, 1.68, 2.02]
+	var dmg_powers: Array[float] = [1.0, 1.42, 1.95, 2.55]
+	var hp := hp_powers[world_i] * (1.0 + float(local - 1) * 0.03)
+	var dmg := dmg_powers[world_i] * (1.0 + float(local - 1) * 0.038)
 	return Vector2(hp, dmg)
 
 
@@ -234,12 +234,12 @@ func _flavor_stats() -> void:
 	elif world_seen == "basements":
 		speed *= 0.96
 		if archetype == "brute" or archetype == "knight" or archetype == "sentinel":
-			max_health *= 1.12
+			max_health *= 1.06
 			health = max_health
 	elif world_seen == "pit":
 		if archetype == "knight" or archetype == "brute" or archetype == "sentinel":
 			speed *= 0.92
-			max_health *= 1.16
+			max_health *= 1.08
 			health = max_health
 		elif archetype == "crawler" or archetype == "lurker":
 			speed *= 1.1

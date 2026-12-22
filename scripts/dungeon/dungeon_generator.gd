@@ -721,6 +721,10 @@ func _build_lobby() -> void:
 	stall.setup(hud)
 	actors.add_child(stall)
 	stall.global_position = hall.global_position + Vector2(118, 206)
+	var buyer := GearBuyer.new()
+	buyer.setup(hud)
+	actors.add_child(buyer)
+	buyer.global_position = hall.global_position + Vector2(486, 408)
 	var oath := Oathkeeper.new()
 	oath.setup(hud, true)
 	actors.add_child(oath)
@@ -1444,6 +1448,7 @@ func fail_world() -> void:
 		run_open = true
 	death_resume = resume
 	if player:
+		player.forfeit_diamonds()
 		player.revive_for_world()
 		player.begin_travel()
 	Campaign.save_run(self, player)
@@ -1553,17 +1558,7 @@ func _roll_wares() -> void:
 
 
 func ware_cost(reward: Dictionary) -> int:
-	var rarity := str(reward.get("rarity", "common"))
-	var base := 10
-	if rarity == "uncommon":
-		base = 16
-	elif rarity == "rare":
-		base = 28
-	elif rarity == "epic":
-		base = 44
-	elif rarity == "legendary":
-		base = 70
-	return base + world_index * 6
+	return ItemDB.buy_price(str(reward.get("rarity", "common")), world_index)
 
 
 func _save_kit() -> void:

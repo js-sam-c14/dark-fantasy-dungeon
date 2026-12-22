@@ -64,6 +64,16 @@ func _load_stats() -> void:
 			kit.append(str(item))
 	if kit.is_empty():
 		kit.append("slam_short")
+	var bite := 1.0
+	if wid == "tombs":
+		bite = 1.16
+	elif wid == "basements":
+		bite = 1.34
+	elif wid == "pit":
+		bite = 1.52
+	elif wid == "heart":
+		bite = 1.7
+	damage *= bite
 	var mood_m := _mood_scale()
 	max_health *= mood_m
 	damage *= mood_m
@@ -85,17 +95,17 @@ func _profile(wid: String, tier: int) -> Dictionary:
 	var tombs: Array = [
 		{"id": "scarab_matron", "name": "Scarab Matron", "kind": 1, "shape": "circle", "tint": Color(0.62, 0.42, 0.16), "shot": Color(0.9, 0.62, 0.22), "drop": "orb", "hp": 480.0, "dmg": 18.0, "speed": 104.0, "range": 90.0, "height": 80.0, "radius": 15.0, "kit": ["spill", "sand_fan", "leap"]},
 		{"id": "tomb_guardian", "name": "Tomb Guardian", "kind": 1, "shape": "square", "tint": Color(0.78, 0.58, 0.28), "shot": Color(0.95, 0.7, 0.28), "drop": "orb", "hp": 720.0, "dmg": 22.0, "speed": 58.0, "range": 100.0, "height": 98.0, "radius": 19.0, "kit": ["summon", "sand_ball", "slam_wide", "drop_charge"]},
-		{"id": "dust_pharaoh", "name": "Dust Pharaoh", "kind": 1, "shape": "circle", "tint": Color(0.92, 0.72, 0.32), "shot": Color(1.05, 0.74, 0.24), "drop": "orb", "hp": 1040.0, "dmg": 26.0, "speed": 68.0, "range": 112.0, "height": 96.0, "radius": 18.0, "kit": ["gap_ring", "sun_lance", "spill", "heavy_charge"]},
+		{"id": "dust_pharaoh", "name": "Dust Pharaoh", "kind": 1, "shape": "circle", "tint": Color(0.92, 0.72, 0.32), "shot": Color(1.05, 0.74, 0.24), "drop": "orb", "hp": 1280.0, "dmg": 28.0, "speed": 68.0, "range": 112.0, "height": 96.0, "radius": 18.0, "kit": ["gap_ring", "sun_lance", "spill", "heavy_charge"]},
 	]
 	var works: Array = [
 		{"id": "valve_fiend", "name": "Valve Fiend", "kind": 2, "shape": "shard", "tint": Color(0.32, 0.55, 0.36), "shot": Color(0.5, 0.95, 0.55), "drop": "cinder", "hp": 660.0, "dmg": 22.0, "speed": 98.0, "range": 86.0, "height": 78.0, "radius": 15.0, "kit": ["spill", "steam_jet", "leap"]},
 		{"id": "pipe_warden", "name": "Pipe Warden", "kind": 2, "shape": "square", "tint": Color(0.38, 0.48, 0.4), "shot": Color(0.55, 0.85, 0.5), "drop": "cinder", "hp": 980.0, "dmg": 26.0, "speed": 52.0, "range": 100.0, "height": 102.0, "radius": 20.0, "kit": ["rivet_line", "gap_ring", "slam_wide"]},
-		{"id": "boiler_king", "name": "Boiler King", "kind": 2, "shape": "star", "tint": Color(0.42, 0.5, 0.32), "shot": Color(0.45, 0.95, 0.4), "drop": "cinder", "hp": 1380.0, "dmg": 32.0, "speed": 46.0, "range": 108.0, "height": 112.0, "radius": 23.0, "kit": ["pressure", "spill", "heavy_charge", "steam_ring"]},
+		{"id": "boiler_king", "name": "Boiler King", "kind": 2, "shape": "star", "tint": Color(0.42, 0.5, 0.32), "shot": Color(0.45, 0.95, 0.4), "drop": "cinder", "hp": 1680.0, "dmg": 34.0, "speed": 46.0, "range": 108.0, "height": 112.0, "radius": 23.0, "kit": ["pressure", "spill", "heavy_charge", "steam_ring"]},
 	]
 	var pit: Array = [
-		{"id": "the_gaoler", "name": "The Gaoler", "kind": 0, "shape": "square", "tint": Color(0.34, 0.38, 0.44), "shot": Color(0.55, 0.68, 0.82), "drop": "shard", "hp": 980.0, "dmg": 24.0, "speed": 84.0, "range": 88.0, "height": 90.0, "radius": 17.0, "kit": ["leap", "iron_bolt", "summon"]},
-		{"id": "the_rack", "name": "The Rack", "kind": 2, "shape": "square", "tint": Color(0.28, 0.32, 0.36), "shot": Color(0.5, 0.62, 0.74), "drop": "shard", "hp": 1420.0, "dmg": 30.0, "speed": 48.0, "range": 108.0, "height": 108.0, "radius": 22.0, "kit": ["grate_slam", "gap_ring", "chain_fan", "drip"]},
-		{"id": "pit_warden", "name": "Pit Warden", "kind": 2, "shape": "hex", "tint": Color(0.22, 0.26, 0.32), "shot": Color(0.4, 0.58, 0.78), "drop": "orb", "hp": 1980.0, "dmg": 36.0, "speed": 58.0, "range": 112.0, "height": 112.0, "radius": 22.0, "kit": ["iron_ring", "spill", "heavy_charge", "summon"]},
+		{"id": "the_gaoler", "name": "The Gaoler", "kind": 0, "shape": "square", "tint": Color(0.34, 0.38, 0.44), "shot": Color(0.55, 0.68, 0.82), "drop": "shard", "hp": 1280.0, "dmg": 28.0, "speed": 84.0, "range": 88.0, "height": 90.0, "radius": 17.0, "kit": ["leap", "iron_bolt", "summon"]},
+		{"id": "the_rack", "name": "The Rack", "kind": 2, "shape": "square", "tint": Color(0.28, 0.32, 0.36), "shot": Color(0.5, 0.62, 0.74), "drop": "shard", "hp": 1880.0, "dmg": 34.0, "speed": 48.0, "range": 108.0, "height": 108.0, "radius": 22.0, "kit": ["grate_slam", "gap_ring", "chain_fan", "drip"]},
+		{"id": "pit_warden", "name": "Pit Warden", "kind": 2, "shape": "hex", "tint": Color(0.22, 0.26, 0.32), "shot": Color(0.4, 0.58, 0.78), "drop": "orb", "hp": 2680.0, "dmg": 40.0, "speed": 58.0, "range": 112.0, "height": 112.0, "radius": 22.0, "kit": ["iron_ring", "spill", "heavy_charge", "summon"]},
 	]
 	var book: Array = crypt
 	if wid == "tombs":
@@ -113,8 +123,8 @@ func _profile(wid: String, tier: int) -> Dictionary:
 			"tint": Color(0.62, 0.08, 0.1),
 			"shot": Color(0.95, 0.18, 0.14),
 			"drop": "orb",
-			"hp": 3400.0,
-			"dmg": 38.0,
+			"hp": 4400.0,
+			"dmg": 44.0,
 			"speed": 62.0,
 			"range": 130.0,
 			"height": 130.0,
