@@ -4,6 +4,7 @@ const DEFAULT_PORT := 24567
 const FIND_PORT := 24568
 const PARTY_CAP := 3
 const MAX_CLIENTS := 4
+const REVIVE_COST := 10
 
 var active := false
 var hosting := false
@@ -26,6 +27,8 @@ var shot_dolls := {}
 var hazard_dolls := {}
 var fx_dolls := {}
 var prop_nodes := {}
+var tombs := {}
+var spectating := false
 var pose_t := 0.0
 var world_t := 0.0
 var beacon_t := 0.0
@@ -211,6 +214,7 @@ func leave_session() -> void:
 	delve_ready.clear()
 	delve_arming = false
 	waiting_delve = false
+	spectating = false
 	_free_ghosts()
 	_free_views()
 	status_text = "Not connected"
@@ -232,6 +236,7 @@ func on_world_ready() -> void:
 		return
 	push_world.rpc(packet)
 	_push_props()
+	_sync_tombs()
 
 
 func _process(delta: float) -> void:
@@ -242,7 +247,7 @@ func _process(delta: float) -> void:
 	pose_t += delta
 	world_t += delta
 	if hosting:
-		_revive_ghosts(delta)
+		_watch_downed()
 		_pulse_beacon(delta)
 		if pose_t >= 0.05:
 			pose_t = 0.0
@@ -257,6 +262,7 @@ func _process(delta: float) -> void:
 			pose_t = 0.0
 			_send_pose()
 		_glide_dolls(delta)
+		_watch_spectate()
 
 
 func _on_connected() -> void:
@@ -328,11 +334,14 @@ func _on_peer_disconnected(id: int) -> void:
 	names.erase(id)
 	down.erase(id)
 	delve_ready.erase(id)
+	_clear_tomb(id)
 	_drop_doll(id)
 	if hosting:
 		status_text = "Hosting on port %d. %s" % [port, local_addresses()]
 		roster.rpc(_roster_packet())
 		_sync_delve()
+		_sync_tombs()
+		retune_party()
 	_refresh_ui()
 
 
@@ -358,6 +367,7 @@ func hello(who: String, kit: Dictionary, secret: String) -> void:
 	welcome.rpc_id(id, _roster_packet(), _pack_world(), id)
 	roster.rpc(_roster_packet())
 	_toast("%s joined." % names[id])
+	retune_party()
 	_refresh_ui()
 
 
@@ -522,11 +532,17 @@ func vitals(hp: float, max_hp: float, sp: float, max_sp: float) -> void:
 	body.health_changed.emit(body.health, body.max_health)
 	body.spirit_changed.emit(body.spirit, body.max_spirit)
 	if was > 0.0 and body.health <= 0.0:
-		body.dead = true
-		body.velocity = Vector2.ZERO
-		_toast("You fell. The party pulls you up.")
+		if not spectating:
+			body.dead = true
+			body.velocity = Vector2.ZERO
+			body.set_corpse(true)
+			body.set_physics_process(false)
+			_begin_spectate()
 	elif body.health > 0.0 and body.dead and body.net_role == "guest":
+		if spectating:
+			return
 		body.dead = false
+		body.set_corpse(false)
 		body.set_physics_process(true)
 
 
@@ -559,6 +575,38 @@ func supplies(stims: int, vials: int, item: String) -> void:
 	suppress_kit = false
 	if after < before:
 		Sfx.world("drink", body.global_position, 0.0, 1.0)
+
+
+@rpc("any_peer", "reliable")
+func request_raise(id: int) -> void:
+	if not hosting or id <= 0:
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	var reviver: Player = ghosts.get(sender, null)
+	if reviver == null or not is_instance_valid(reviver):
+		return
+	_finish_raise(id, reviver, sender)
+
+
+@rpc("authority", "reliable")
+func notice(text: String) -> void:
+	if hosting:
+		return
+	_toast(text)
+
+
+@rpc("authority", "reliable")
+func raised(x: float, y: float, hp: float, max_hp: float) -> void:
+	if hosting:
+		return
+	_end_spectate(Vector2(x, y), hp, max_hp)
+
+
+@rpc("authority", "reliable")
+func tomb_state(rows: Array) -> void:
+	if hosting:
+		return
+	_apply_tombs(rows)
 
 
 @rpc("authority", "reliable")
@@ -994,6 +1042,8 @@ func _broadcast_poses() -> void:
 		if ghost == null or not is_instance_valid(ghost):
 			continue
 		var aim2 := ghost.net_aim
+		if ghost.dead:
+			continue
 		packet.append([int(id), ghost.global_position.x, ghost.global_position.y, aim2.x, aim2.y, 0])
 	if packet.is_empty():
 		return
@@ -1057,27 +1107,213 @@ func _ghost_bag(id: int) -> void:
 	supplies.rpc_id(id, int(ghost.consumables.get("stimpack", 0)), int(ghost.consumables.get("spirit_vial", 0)), str(ghost.selected_item))
 
 
-func _revive_ghosts(delta: float) -> void:
-	var host_body := _main_player()
+func _watch_downed() -> void:
 	for id in ghosts.keys():
 		var ghost: Player = ghosts[id]
 		if ghost == null or not is_instance_valid(ghost):
 			continue
-		if not ghost.dead:
-			down.erase(id)
+		if ghost.health <= 0.0 and not ghost.dead:
+			ghost._die()
+		elif ghost.dead and not tombs.has(int(id)):
+			note_down(int(id))
+
+
+func note_down(id: int) -> void:
+	if not hosting or id <= 0:
+		return
+	var ghost: Player = ghosts.get(id, null)
+	if ghost == null or not is_instance_valid(ghost):
+		return
+	ghost.dead = true
+	ghost.set_corpse(true)
+	var fresh := not tombs.has(id)
+	_ensure_tomb(id, ghost.global_position)
+	if not fresh:
+		return
+	var who := str(names.get(id, "Friend"))
+	_toast("%s fell. Stand at the gravestone and press E. Raising them costs %d diamonds." % [who, REVIVE_COST])
+	_sync_tombs()
+
+
+func raise_tomb(id: int, reviver: Player) -> void:
+	if not hosting:
+		if guest and id > 0:
+			request_raise.rpc_id(1, id)
+		return
+	_finish_raise(id, reviver, 0)
+
+
+func _finish_raise(id: int, reviver: Player, sender: int) -> void:
+	if reviver == null or not is_instance_valid(reviver) or reviver.dead:
+		return
+	if not tombs.has(id):
+		return
+	var ghost: Player = ghosts.get(id, null)
+	if ghost == null or not is_instance_valid(ghost) or not ghost.dead:
+		return
+	if reviver.diamonds < REVIVE_COST:
+		var line := "You need %d diamonds to raise them." % REVIVE_COST
+		if sender > 0:
+			notice.rpc_id(sender, line)
+		else:
+			_toast(line)
+		return
+	reviver.diamonds -= REVIVE_COST
+	reviver.diamonds_changed.emit(reviver.diamonds)
+	var spot: Vector2 = (tombs[id] as Node2D).global_position + Vector2(0, 16)
+	_clear_tomb(id)
+	ghost.set_corpse(false)
+	ghost.dead = false
+	ghost.health = maxf(1.0, ghost.max_health * 0.6)
+	ghost.invuln = 1.4
+	ghost.velocity = Vector2.ZERO
+	ghost.set_physics_process(true)
+	ghost.global_position = spot
+	ghost.health_changed.emit(ghost.health, ghost.max_health)
+	var who := str(names.get(id, "Friend"))
+	if sender > 0:
+		_toast("%s raised %s." % [str(names.get(sender, "A friend")), who])
+	else:
+		_toast("You raised %s." % who)
+	notice.rpc("%s is raised." % who)
+	raised.rpc_id(id, spot.x, spot.y, ghost.health, ghost.max_health)
+	_sync_tombs()
+
+
+func _ensure_tomb(id: int, at: Vector2) -> void:
+	var stone: Gravestone = tombs.get(id, null)
+	if stone == null or not is_instance_valid(stone):
+		stone = Gravestone.new()
+		stone.setup(id, str(names.get(id, "Friend")), REVIVE_COST)
+		add_child(stone)
+		tombs[id] = stone
+	else:
+		stone.setup(id, str(names.get(id, "Friend")), REVIVE_COST)
+	stone.global_position = at
+
+
+func _clear_tomb(id: int) -> void:
+	var stone: Gravestone = tombs.get(id, null)
+	if stone != null and is_instance_valid(stone):
+		stone.queue_free()
+	tombs.erase(id)
+
+
+func _sync_tombs() -> void:
+	if not hosting or multiplayer.multiplayer_peer == null:
+		return
+	var rows: Array = []
+	for id in tombs.keys():
+		var stone: Gravestone = tombs[id]
+		if stone == null or not is_instance_valid(stone):
 			continue
-		down[id] = float(down.get(id, 0.0)) + delta
-		if float(down[id]) < 2.4 or host_body == null or host_body.dead:
+		rows.append([int(id), stone.global_position.x, stone.global_position.y, stone.who])
+	tomb_state.rpc(rows)
+
+
+func _apply_tombs(rows: Array) -> void:
+	var seen := {}
+	for row in rows:
+		if not (row is Array) or (row as Array).size() < 4:
 			continue
-		ghost.dead = false
-		ghost.health = maxf(1.0, ghost.max_health * 0.6)
-		ghost.invuln = 1.2
-		ghost.velocity = Vector2.ZERO
-		ghost.set_physics_process(true)
-		ghost.global_position = host_body.global_position + Vector2(28.0, 6.0)
-		ghost.health_changed.emit(ghost.health, ghost.max_health)
-		down.erase(id)
-		pulled.rpc_id(int(id), ghost.global_position.x, ghost.global_position.y)
+		var data: Array = row
+		var id := int(data[0])
+		seen[id] = true
+		var stone: Gravestone = tombs.get(id, null)
+		if stone == null or not is_instance_valid(stone):
+			stone = Gravestone.new()
+			add_child(stone)
+			tombs[id] = stone
+		stone.setup(id, str(data[3]), REVIVE_COST)
+		stone.global_position = Vector2(float(data[1]), float(data[2]))
+		if id == multiplayer.get_unique_id():
+			_begin_spectate()
+	var stale: Array = []
+	for key in tombs.keys():
+		if not seen.has(int(key)):
+			stale.append(key)
+	for key in stale:
+		_clear_tomb(int(key))
+
+
+func _begin_spectate() -> void:
+	var body := _main_player()
+	if body:
+		body.dead = true
+		body.velocity = Vector2.ZERO
+		body.set_corpse(true)
+		body.set_physics_process(false)
+	if spectating:
+		return
+	spectating = true
+	var hud := _hud()
+	if hud and hud.has_method("show_downed"):
+		hud.show_downed()
+
+
+func _watch_spectate() -> void:
+	if not spectating:
+		return
+	var body := _main_player()
+	if body == null or body.camera == null:
+		return
+	var host_doll: Node2D = dolls.get(1, null)
+	if host_doll == null or not is_instance_valid(host_doll):
+		return
+	body.camera.position_smoothing_enabled = false
+	body.camera.global_position = host_doll.global_position
+
+
+func _end_spectate(at: Vector2, hp: float, max_hp: float) -> void:
+	spectating = false
+	var body := _main_player()
+	if body:
+		body.set_corpse(false)
+		body.dead = false
+		body.max_health = max_hp
+		body.health = hp
+		body.invuln = 1.4
+		body.velocity = Vector2.ZERO
+		body.set_physics_process(true)
+		body.global_position = at
+		body.health_changed.emit(body.health, body.max_health)
+		if body.camera:
+			body.camera.position = Vector2.ZERO
+			body.camera.position_smoothing_enabled = true
+		body.snap_camera()
+	var hud := _hud()
+	if hud and hud.has_method("hide_downed"):
+		hud.hide_downed()
+	_toast("You are raised.")
+
+
+func party_extra() -> int:
+	if not active:
+		return 0
+	return maxi(0, names.size() - 1)
+
+
+func retune_party() -> void:
+	var extra := party_extra()
+	var tree := get_tree()
+	if tree == null:
+		return
+	for node in tree.get_nodes_in_group("enemies"):
+		if not (node is Enemy):
+			continue
+		var prev := int(node.get_meta("party_extra", 0))
+		if prev == extra:
+			continue
+		var old_hp := 1.0 + float(prev) * 0.12
+		var new_hp := 1.0 + float(extra) * 0.12
+		var old_dmg := 1.0 + float(prev) * 0.08
+		var new_dmg := 1.0 + float(extra) * 0.08
+		node.max_health = float(node.max_health) / old_hp * new_hp
+		node.health = minf(float(node.health) / old_hp * new_hp, node.max_health)
+		node.damage = float(node.damage) / old_dmg * new_dmg
+		node.set_meta("party_extra", extra)
+		if node.has_signal("health_changed"):
+			node.health_changed.emit(node.health, node.max_health)
 
 
 func _place_ghosts() -> void:
@@ -1090,9 +1326,12 @@ func _place_ghosts() -> void:
 		if ghost == null or not is_instance_valid(ghost):
 			continue
 		if ghost.dead:
-			ghost.dead = false
-			ghost.health = ghost.max_health
-			ghost.set_physics_process(true)
+			var spot := host_body.global_position + Vector2(30.0 * float(n), 8.0)
+			ghost.global_position = spot
+			if tombs.has(int(id)) and is_instance_valid(tombs[id]):
+				(tombs[id] as Node2D).global_position = spot
+			n += 1
+			continue
 		ghost.global_position = host_body.global_position + Vector2(30.0 * float(n), 8.0)
 		n += 1
 		if hosting and multiplayer.multiplayer_peer != null:
@@ -1572,6 +1811,10 @@ func _free_views() -> void:
 		if is_instance_valid(prop_nodes[id]):
 			prop_nodes[id].queue_free()
 	prop_nodes.clear()
+	for id in tombs.keys():
+		if is_instance_valid(tombs[id]):
+			tombs[id].queue_free()
+	tombs.clear()
 
 
 func _restore_home() -> void:

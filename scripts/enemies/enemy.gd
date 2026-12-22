@@ -83,6 +83,10 @@ func _load_stats() -> void:
 	max_health = float(row["hp"]) * hp_m
 	health = max_health
 	damage = float(row["dmg"]) * dmg_m
+	var bump := _party_bump()
+	max_health *= bump.x
+	damage *= bump.y
+	health = max_health
 	speed = float(row["speed"])
 	attack_range = float(row["range"])
 	attack_cooldown = float(row["cd"]) * 0.9
@@ -98,6 +102,17 @@ func _load_stats() -> void:
 	_world_shot()
 	_flavor_stats()
 	_apply_variant()
+
+
+func _party_bump() -> Vector2:
+	var extra := 0
+	var tree := get_tree()
+	if tree != null:
+		var coop := tree.get_first_node_in_group("coop")
+		if coop and coop.has_method("party_extra"):
+			extra = int(coop.party_extra())
+	set_meta("party_extra", extra)
+	return Vector2(1.0 + float(extra) * 0.12, 1.0 + float(extra) * 0.08)
 
 
 func _world_scale() -> Vector2:

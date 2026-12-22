@@ -82,6 +82,9 @@ func _load_stats() -> void:
 	var mood_m := _mood_scale()
 	max_health *= mood_m
 	damage *= mood_m
+	var bump := _party_bump()
+	max_health *= bump.x
+	damage *= bump.y
 	health = max_health
 	attack_cooldown = 0.95
 	spirit_drop = 28.0 + float(tier) * 8.0

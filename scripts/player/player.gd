@@ -1082,11 +1082,39 @@ func take_damage(amount: float, kind: String = "melee") -> void:
 		_die()
 
 
+func set_corpse(down: bool) -> void:
+	if figure:
+		figure.visible = not down
+	if net_tag:
+		net_tag.visible = not down
+	if body_light:
+		body_light.enabled = not down
+	if aim_light:
+		aim_light.enabled = not down
+	for child in get_children():
+		if child is Polygon2D:
+			child.visible = not down
+	collision_layer = 0 if down else 2
+	collision_mask = 0 if down else (1 | 4)
+	if down:
+		if is_in_group("net_body"):
+			remove_from_group("net_body")
+	elif net_role == "ghost" and not is_in_group("net_body"):
+		add_to_group("net_body")
+
+
 func _die() -> void:
 	if dead:
 		return
 	dead = true
 	velocity = Vector2.ZERO
+	if net_role == "ghost":
+		set_corpse(true)
+		set_physics_process(false)
+		var coop := get_tree().get_first_node_in_group("coop")
+		if coop and coop.has_method("note_down"):
+			coop.note_down(net_id)
+		return
 	Sfx.world("die", global_position, 0.0, 1.0)
 	Sfx.duck(-10.0)
 	Sfx.set_tension(false)

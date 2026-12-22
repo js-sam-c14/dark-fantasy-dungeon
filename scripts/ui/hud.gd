@@ -117,6 +117,11 @@ var online_label: Label
 var gate_root: Control
 var gate_count: Label
 var gate_sub: Label
+var spectate_root: ColorRect
+var spectate_title: Label
+var spectate_sub: Label
+var spectate_banner: Label
+var spectate_hold := 0.0
 var ending_root: Control
 var saves_root: Panel
 var save_labels: Array = []
@@ -235,6 +240,7 @@ func _build() -> void:
 	_build_pause()
 	_build_online()
 	_build_gate()
+	_build_spectate()
 	_build_death()
 	_build_title()
 	_build_controls()
@@ -560,16 +566,21 @@ func _build_online() -> void:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	online_root.add_child(title)
 	var note := Label.new()
-	note.text = "Your name is only what friends see. It does not have to match the host. The password is the only thing that has to match. Three players. Chests open for you alone. Levers, stairs, and the rest are shared."
-	note.position = Vector2(28, 52)
-	note.size = Vector2(504, 64)
+	note.text = "Your user name is only what friends see.\nIt does not have to match the host.\nOnly the password has to match."
+	note.position = Vector2(40, 52)
+	note.size = Vector2(480, 72)
+	note.custom_minimum_size = Vector2(480, 72)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	note.clip_text = true
 	note.add_theme_font_size_override("font_size", 13)
 	note.add_theme_color_override("font_color", Color(0.78, 0.74, 0.66))
 	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	online_root.add_child(note)
-	online_name = _online_edit("Display name", Vector2(28, 128))
-	online_password = _online_edit("Server password", Vector2(28, 176))
+	online_root.clip_contents = true
+	online_name = _online_edit("User name", Vector2(28, 136))
+	online_password = _online_edit("Server password", Vector2(28, 184))
 	online_name.text = "Adventurer"
 	online_name.placeholder_text = "friends see this. it is not checked"
 	online_password.placeholder_text = "this is the only thing that must match"
@@ -577,17 +588,23 @@ func _build_online() -> void:
 	_menu_button(online_root, "Join server", Vector2(220, 228), _join_online)
 	_menu_button(online_root, "Copy", Vector2(28, 276), _copy_server_line)
 	online_status = Label.new()
-	online_status.position = Vector2(28, 324)
-	online_status.size = Vector2(504, 68)
+	online_status.position = Vector2(40, 332)
+	online_status.size = Vector2(480, 64)
+	online_status.custom_minimum_size = Vector2(480, 64)
 	online_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	online_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	online_status.clip_text = true
 	online_status.add_theme_font_size_override("font_size", 13)
 	online_status.add_theme_color_override("font_color", Color(0.9, 0.82, 0.62))
 	online_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	online_root.add_child(online_status)
 	online_roster = Label.new()
-	online_roster.position = Vector2(28, 394)
-	online_roster.size = Vector2(504, 88)
+	online_roster.position = Vector2(40, 400)
+	online_roster.size = Vector2(480, 80)
+	online_roster.custom_minimum_size = Vector2(480, 80)
 	online_roster.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	online_roster.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	online_roster.clip_text = true
 	online_roster.add_theme_font_size_override("font_size", 14)
 	online_roster.add_theme_color_override("font_color", Color(0.82, 0.86, 0.78))
 	online_roster.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -795,6 +812,80 @@ func _step_back_gate() -> void:
 		hide_gate()
 
 
+func _build_spectate() -> void:
+	spectate_root = ColorRect.new()
+	spectate_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	spectate_root.color = Color(0.05, 0.0, 0.0, 0.92)
+	spectate_root.visible = false
+	spectate_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(spectate_root)
+	spectate_title = Label.new()
+	spectate_title.text = "YOU DIED"
+	spectate_title.set_anchors_preset(Control.PRESET_CENTER)
+	spectate_title.offset_left = -280
+	spectate_title.offset_top = -80
+	spectate_title.offset_right = 280
+	spectate_title.offset_bottom = -16
+	spectate_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	spectate_title.add_theme_font_size_override("font_size", 52)
+	spectate_title.add_theme_color_override("font_color", Color(0.82, 0.08, 0.08))
+	spectate_title.add_theme_color_override("font_outline_color", Color(0.2, 0.0, 0.0))
+	spectate_title.add_theme_constant_override("outline_size", 8)
+	spectate_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spectate_root.add_child(spectate_title)
+	spectate_sub = Label.new()
+	spectate_sub.text = "You are watching the host.\nA friend can raise your gravestone for 10 diamonds."
+	spectate_sub.set_anchors_preset(Control.PRESET_CENTER)
+	spectate_sub.offset_left = -320
+	spectate_sub.offset_top = -4
+	spectate_sub.offset_right = 320
+	spectate_sub.offset_bottom = 64
+	spectate_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	spectate_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	spectate_sub.add_theme_font_size_override("font_size", 16)
+	spectate_sub.add_theme_color_override("font_color", Color(0.9, 0.82, 0.76))
+	spectate_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spectate_root.add_child(spectate_sub)
+	spectate_banner = Label.new()
+	spectate_banner.text = "Watching the host    ·    10 diamonds raises your gravestone"
+	spectate_banner.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	spectate_banner.offset_left = -360
+	spectate_banner.offset_top = -78
+	spectate_banner.offset_right = 360
+	spectate_banner.offset_bottom = -36
+	spectate_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	spectate_banner.visible = false
+	spectate_banner.add_theme_font_size_override("font_size", 15)
+	spectate_banner.add_theme_color_override("font_color", Color(0.93, 0.84, 0.7))
+	spectate_banner.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	spectate_banner.add_theme_constant_override("outline_size", 4)
+	spectate_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spectate_root.add_child(spectate_banner)
+
+
+func show_downed() -> void:
+	spectate_hold = 1.8
+	if spectate_root:
+		spectate_root.color = Color(0.05, 0.0, 0.0, 0.92)
+		spectate_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	if spectate_title:
+		spectate_title.visible = true
+	if spectate_sub:
+		spectate_sub.visible = true
+	if spectate_banner:
+		spectate_banner.visible = false
+	if mode != "spectate":
+		_set_mode("spectate")
+
+
+func hide_downed() -> void:
+	spectate_hold = 0.0
+	if mode == "spectate":
+		_set_mode("play")
+	elif spectate_root:
+		spectate_root.visible = false
+
+
 func _build_death() -> void:
 	death_root = ColorRect.new()
 	death_root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -890,127 +981,74 @@ func _build_title() -> void:
 	var title := Label.new()
 	title.text = "DUNGEONS AND SHAPES"
 	title.set_anchors_preset(Control.PRESET_CENTER)
-	title.offset_left = -520
-	title.offset_top = -230
-	title.offset_right = 520
-	title.offset_bottom = -168
+	title.offset_left = -460
+	title.offset_top = -268
+	title.offset_right = 460
+	title.offset_bottom = -210
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 32)
-	title.add_theme_color_override("font_color", Color(0.9, 0.78, 0.55))
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 36)
+	title.add_theme_color_override("font_color", Color(0.93, 0.82, 0.55))
 	title.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	title.add_theme_constant_override("outline_size", 6)
 	title_root.add_child(title)
+	var rule := ColorRect.new()
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rule.color = Color(0.82, 0.66, 0.32, 0.95)
+	rule.set_anchors_preset(Control.PRESET_CENTER)
+	rule.offset_left = -36
+	rule.offset_right = 36
+	rule.offset_top = -204
+	rule.offset_bottom = -201
+	title_root.add_child(rule)
 	var bio := Label.new()
-	bio.text = "Four worlds, fifteen levels each. Death sends you to the last checkpoint and takes your diamonds. Gear stays. Clear a world to open the next."
+	bio.text = "Gear stays. Diamonds do not."
 	bio.set_anchors_preset(Control.PRESET_CENTER)
 	bio.offset_left = -280
-	bio.offset_top = -150
+	bio.offset_top = -192
 	bio.offset_right = 280
-	bio.offset_bottom = -70
-	bio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bio.offset_bottom = -160
 	bio.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bio.add_theme_font_size_override("font_size", 15)
-	bio.add_theme_color_override("font_color", Color(0.82, 0.78, 0.7))
+	bio.add_theme_color_override("font_color", Color(0.78, 0.74, 0.66))
 	title_root.add_child(bio)
 	title_save = Label.new()
 	title_save.set_anchors_preset(Control.PRESET_CENTER)
-	title_save.offset_left = -280
-	title_save.offset_top = -58
-	title_save.offset_right = 280
-	title_save.offset_bottom = -28
+	title_save.offset_left = -320
+	title_save.offset_top = -154
+	title_save.offset_right = 320
+	title_save.offset_bottom = -122
 	title_save.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_save.clip_text = true
 	title_save.add_theme_font_size_override("font_size", 14)
 	title_save.add_theme_color_override("font_color", Color(0.9, 0.78, 0.48))
 	title_root.add_child(title_save)
-	var begin := Button.new()
-	begin.text = "Descend"
-	begin.set_anchors_preset(Control.PRESET_CENTER)
-	begin.offset_left = -306
-	begin.offset_top = 20
-	begin.offset_right = -110
-	begin.offset_bottom = 64
-	begin.pressed.connect(_begin)
-	_style_button(begin)
-	title_root.add_child(begin)
-	var online := Button.new()
-	online.text = "Online"
-	online.set_anchors_preset(Control.PRESET_CENTER)
-	online.offset_left = -98
-	online.offset_top = 20
-	online.offset_right = 98
-	online.offset_bottom = 64
-	online.pressed.connect(_open_online)
-	_style_button(online)
-	title_root.add_child(online)
-	var controls := Button.new()
-	controls.text = "Controls"
-	controls.set_anchors_preset(Control.PRESET_CENTER)
-	controls.offset_left = 110
-	controls.offset_top = 20
-	controls.offset_right = 306
-	controls.offset_bottom = 64
-	controls.pressed.connect(_open_controls)
-	_style_button(controls)
-	title_root.add_child(controls)
-	var quit := Button.new()
-	quit.text = "Quit"
-	quit.set_anchors_preset(Control.PRESET_CENTER)
-	quit.offset_left = -92
-	quit.offset_top = 80
-	quit.offset_right = 92
-	quit.offset_bottom = 120
-	quit.pressed.connect(_quit_game)
-	_style_button(quit)
-	title_root.add_child(quit)
-	var worlds := Button.new()
-	worlds.text = "Worlds"
-	worlds.set_anchors_preset(Control.PRESET_CENTER)
-	worlds.offset_left = -92
-	worlds.offset_top = 128
-	worlds.offset_right = 92
-	worlds.offset_bottom = 168
-	worlds.pressed.connect(_open_worlds_from_here)
-	_style_button(worlds)
-	title_root.add_child(worlds)
-	var guide_btn := Button.new()
-	guide_btn.text = "Guide"
-	guide_btn.set_anchors_preset(Control.PRESET_CENTER)
-	guide_btn.offset_left = -92
-	guide_btn.offset_top = 176
-	guide_btn.offset_right = 92
-	guide_btn.offset_bottom = 216
-	guide_btn.pressed.connect(_open_guide)
-	_style_button(guide_btn)
-	title_root.add_child(guide_btn)
-	var saves_btn := Button.new()
-	saves_btn.text = "Saves"
-	saves_btn.set_anchors_preset(Control.PRESET_CENTER)
-	saves_btn.offset_left = -92
-	saves_btn.offset_top = 272
-	saves_btn.offset_right = 92
-	saves_btn.offset_bottom = 312
-	saves_btn.pressed.connect(_open_saves)
-	_style_button(saves_btn)
-	title_root.add_child(saves_btn)
-	var settings_btn := Button.new()
-	settings_btn.text = "Settings"
-	settings_btn.set_anchors_preset(Control.PRESET_CENTER)
-	settings_btn.offset_left = -92
-	settings_btn.offset_top = 224
-	settings_btn.offset_right = 92
-	settings_btn.offset_bottom = 264
-	settings_btn.pressed.connect(_open_settings)
-	_style_button(settings_btn)
-	title_root.add_child(settings_btn)
-	var rule := ColorRect.new()
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rule.color = Color(0.78, 0.62, 0.32, 0.9)
-	rule.set_anchors_preset(Control.PRESET_CENTER)
-	rule.offset_left = -70
-	rule.offset_right = 70
-	rule.offset_top = -166
-	rule.offset_bottom = -164
-	title_root.add_child(rule)
+	_title_btn("Descend", -150, -96, 150, -40, _begin, true)
+	_title_btn("Online", -246, -8, -86, 36, _open_online, false)
+	_title_btn("Worlds", -80, -8, 80, 36, _open_worlds_from_here, false)
+	_title_btn("Saves", 86, -8, 246, 36, _open_saves, false)
+	_title_btn("Guide", -252, 56, -132, 96, _open_guide, false)
+	_title_btn("Controls", -122, 56, -2, 96, _open_controls, false)
+	_title_btn("Settings", 2, 56, 122, 96, _open_settings, false)
+	_title_btn("Quit", 132, 56, 252, 96, _quit_game, false)
+
+
+func _title_btn(text: String, left: float, top: float, right: float, bottom: float, callback: Callable, primary: bool) -> void:
+	var button := Button.new()
+	button.text = text
+	button.set_anchors_preset(Control.PRESET_CENTER)
+	button.offset_left = left
+	button.offset_top = top
+	button.offset_right = right
+	button.offset_bottom = bottom
+	button.pressed.connect(callback)
+	_style_button(button)
+	if primary:
+		button.add_theme_font_size_override("font_size", 20)
+		button.add_theme_stylebox_override("normal", _box(Color(0.16, 0.11, 0.07), Color(0.9, 0.74, 0.38), 2))
+		button.add_theme_stylebox_override("hover", _box(Color(0.24, 0.16, 0.09), Color(1.0, 0.86, 0.5), 2))
+		button.add_theme_stylebox_override("pressed", _box(Color(0.1, 0.07, 0.05), Color(0.72, 0.56, 0.26), 2))
+	title_root.add_child(button)
 
 
 func _center_title(parent: Control, text: String, size: int, y: float) -> Label:
@@ -1433,6 +1471,17 @@ func _process(delta: float) -> void:
 	if toast_time > 0.0:
 		toast_time -= delta
 		toast_label.modulate.a = 1.0 if toast_time > 0.35 else toast_time / 0.35
+	if mode == "spectate" and spectate_hold > 0.0:
+		spectate_hold = maxf(0.0, spectate_hold - delta)
+		if spectate_hold <= 0.0 and spectate_root:
+			spectate_root.color = Color(0, 0, 0, 0)
+			spectate_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			if spectate_title:
+				spectate_title.visible = false
+			if spectate_sub:
+				spectate_sub.visible = false
+			if spectate_banner:
+				spectate_banner.visible = true
 	if pain:
 		var floor_a := 0.0
 		if mode == "play" and hp_max > 0.0 and hp_target > 0.0 and hp_target / hp_max < 0.35:
@@ -1677,6 +1726,8 @@ func _on_escape() -> void:
 			_close_online()
 		"gate":
 			_step_back_gate()
+		"spectate":
+			toast("You are down. A friend can raise your gravestone for 10 diamonds.")
 		"guide":
 			_close_guide()
 		"world":
@@ -1699,8 +1750,8 @@ func _set_mode(next: String) -> void:
 			Sfx.ui("ui")
 		else:
 			Sfx.ui("ui_open")
-	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root, wares_root, oath_root, world_root, guide_root, confirm_root, sell_root, settings_root, ending_root, saves_root, online_root, gate_root]
-	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop", "wares", "oath", "world", "guide", "confirm", "sell", "settings", "ending", "saves", "online", "gate"]
+	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root, wares_root, oath_root, world_root, guide_root, confirm_root, sell_root, settings_root, ending_root, saves_root, online_root, gate_root, spectate_root]
+	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop", "wares", "oath", "world", "guide", "confirm", "sell", "settings", "ending", "saves", "online", "gate", "spectate"]
 	mode = next
 	for i in panels.size():
 		var node: Control = panels[i]
@@ -1721,7 +1772,7 @@ func _animate_panel(node: Control, opening: bool) -> void:
 		var old: Tween = node.get_meta("pop")
 		if old != null and is_instance_valid(old):
 			old.kill()
-	var fullscreen: bool = node == title_root or node == death_root or node == ending_root or node == gate_root
+	var fullscreen: bool = node == title_root or node == death_root or node == ending_root or node == gate_root or node == spectate_root
 	if opening:
 		node.visible = true
 		node.modulate = Color(1, 1, 1, 0)
@@ -3106,13 +3157,13 @@ func _build_guide() -> void:
 	], "hall")
 	_guide_card(box, "Together", [
 		"Online is on the title screen and the pause menu.",
-		"Your name is what friends see. It does not have to match the host, or anyone else.",
+		"Your user name is what friends see. It does not have to match the host, or anyone else.",
 		"Host a server, type a password, and press Host server. Friends join with that password. On your Wi-Fi, that is enough.",
 		"If a friend is somewhere else, send the longer line the server shows, like ember@1.2.3.4.",
 		"The hall door waits. The screen shows how many have stepped in, out of the party. The floor starts when everyone has.",
 		"Chests, levers, braziers, gates, and stairs are on every screen. A chest you open stays open for you and closed for everyone else.",
 		"A lever, a brazier, a rune, or a gate is shared. The host still takes the stairs down.",
-		"If you fall and the host lives, the party pulls you up. If the host falls, the run ends together.",
+		"If you fall and the host lives, your body becomes a gravestone and you watch the host. A friend stands at the stone and presses E. Raising you costs 10 diamonds. Enemies leave the stone alone. If the host falls, the run ends together.",
 	], "together")
 	_guide_card(box, "Worlds", [
 		"Crypt, Tombs, Basements, Pit. Fifteen levels each. Each world hits harder.",
