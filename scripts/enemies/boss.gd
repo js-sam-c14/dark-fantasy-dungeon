@@ -85,6 +85,8 @@ func _load_stats() -> void:
 	var bump := _party_bump()
 	max_health *= bump.x
 	damage *= bump.y
+	var friends := int(get_meta("party_extra", 0))
+	max_health *= 1.0 + float(friends) * 0.5
 	health = max_health
 	attack_cooldown = 0.95
 	spirit_drop = 28.0 + float(tier) * 8.0

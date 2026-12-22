@@ -388,6 +388,7 @@ func _populate(built: Dictionary) -> void:
 			"combat":
 				for _i in _enemy_count():
 					_spawn_enemy(_random_enemy(), room, false)
+				room.set_meta("party_adds", party_size_extra())
 			"elite":
 				var big := "demon"
 				var threat := threat_level()
@@ -402,6 +403,9 @@ func _populate(built: Dictionary) -> void:
 				_spawn_enemy(big, room, true)
 				if depth < 10:
 					_spawn_enemy(_random_enemy(), room, false)
+				for _j in party_size_extra():
+					_spawn_enemy(_random_enemy(), room, false)
+				room.set_meta("party_adds", party_size_extra())
 			"treasure":
 				_chest(room, 2)
 			"boss":
@@ -416,7 +420,30 @@ func _populate(built: Dictionary) -> void:
 func _enemy_count() -> int:
 	var n := 3 if world_index >= 2 else 2
 	n += int(BoonCards.floor_mods(card_id).get("foes", 0))
+	n += party_size_extra()
 	return maxi(1, n)
+
+
+func party_size_extra() -> int:
+	var coop := get_tree().get_first_node_in_group("coop")
+	if coop and coop.has_method("party_extra"):
+		return int(coop.party_extra())
+	return 0
+
+
+func reinforce_party(extra: int) -> void:
+	if in_lobby or in_finale or extra <= 0:
+		return
+	for key in room_by.keys():
+		var room: Room = room_by[key]
+		if room.room_type != "combat" and room.room_type != "elite":
+			continue
+		var already := int(room.get_meta("party_adds", 0))
+		var need := extra - already
+		for _i in need:
+			_spawn_enemy(_random_enemy(), room, false)
+		if need > 0:
+			room.set_meta("party_adds", extra)
 
 
 func _random_enemy() -> String:

@@ -3340,6 +3340,7 @@ func _build_guide() -> void:
 		"Chests, levers, braziers, gates, and stairs are on every screen. A chest you open stays open for you and closed for everyone else.",
 		"A lever, a brazier, a rune, or a gate is shared. The host still takes the stairs down.",
 		"The host picks the card after a boss. The whole party shares it.",
+		"Each extra friend adds one enemy to every fight room, and half again to the boss's health. Cards still apply. Bosses do not learn new attacks.",
 		"If you fall and the host lives, your body becomes a gravestone and you watch the host. A friend stands at the stone and presses E. Raising you costs 10 diamonds, and you get up with full health and spirit. Enemies leave the stone alone. If the host falls, the run ends together.",
 	], "together")
 	_guide_card(box, "Worlds", [

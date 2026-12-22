@@ -1439,9 +1439,17 @@ func retune_party() -> void:
 		node.max_health = float(node.max_health) / old_hp * new_hp
 		node.health = minf(float(node.health) / old_hp * new_hp, node.max_health)
 		node.damage = float(node.damage) / old_dmg * new_dmg
+		if bool(node.get("is_boss")):
+			var old_chunk := 1.0 + float(prev) * 0.5
+			var new_chunk := 1.0 + float(extra) * 0.5
+			node.max_health = float(node.max_health) / old_chunk * new_chunk
+			node.health = minf(float(node.health) / old_chunk * new_chunk, node.max_health)
 		node.set_meta("party_extra", extra)
 		if node.has_signal("health_changed"):
 			node.health_changed.emit(node.health, node.max_health)
+	var dungeon := _dungeon()
+	if dungeon and dungeon.has_method("reinforce_party"):
+		dungeon.reinforce_party(extra)
 
 
 func _place_ghosts() -> void:
