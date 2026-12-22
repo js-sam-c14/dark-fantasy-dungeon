@@ -14,6 +14,8 @@ static func save_run(dungeon, player: Player) -> void:
 	var depth_n: int = int(dungeon.depth)
 	var open_n: bool = bool(dungeon.run_open)
 	var cleared_src: Array = dungeon.cleared
+	var finale_open_n: bool = bool(dungeon.finale_open)
+	var finale_done_n: bool = bool(dungeon.finale_done)
 	if dungeon.has_method("campaign_for_save"):
 		var snap: Dictionary = dungeon.campaign_for_save()
 		if not snap.is_empty():
@@ -24,10 +26,14 @@ static func save_run(dungeon, player: Player) -> void:
 			var held: Variant = snap.get("cleared", [])
 			if held is Array:
 				cleared_src = held
+			finale_open_n = bool(snap.get("finale_open", finale_open_n))
+			finale_done_n = bool(snap.get("finale_done", finale_done_n))
 	cfg.set_value("run", "world", world_n)
 	cfg.set_value("run", "unlocked", unlocked_n)
 	cfg.set_value("run", "depth", depth_n)
 	cfg.set_value("run", "open", 1 if open_n else 0)
+	cfg.set_value("run", "finale_open", 1 if finale_open_n else 0)
+	cfg.set_value("run", "finale_done", 1 if finale_done_n else 0)
 	var flags := PackedByteArray()
 	for i in 4:
 		var bit := 0
@@ -66,6 +72,8 @@ static func load_run() -> Dictionary:
 		"unlocked": int(cfg.get_value("run", "unlocked", 0)),
 		"depth": int(cfg.get_value("run", "depth", 0)),
 		"open": int(cfg.get_value("run", "open", 1)) != 0,
+		"finale_open": int(cfg.get_value("run", "finale_open", 0)) != 0,
+		"finale_done": int(cfg.get_value("run", "finale_done", 0)) != 0,
 		"cleared": cleared,
 		"kit": _kit_from(str(cfg.get_value("run", "kit", ""))),
 	}

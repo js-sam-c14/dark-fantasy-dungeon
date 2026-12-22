@@ -95,6 +95,10 @@ var world_root: Panel
 var world_buttons: Array[Button] = []
 var world_hint: Label
 var world_announce := false
+var floor_map: FloorMap
+var wares_root: Panel
+var ware_buttons: Array = []
+var ware_gems: Label
 
 const STATS := ["sweep", "range", "strength", "speed"]
 const STAT_NAMES := ["Sweep", "Range", "Strength", "Speed"]
@@ -175,6 +179,15 @@ func _build() -> void:
 	depth_rule.color = Color(0.62, 0.5, 0.28, 0.35)
 	depth_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(depth_rule)
+	floor_map = FloorMap.new()
+	floor_map.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	floor_map.offset_left = -168.0
+	floor_map.offset_top = 14.0
+	floor_map.offset_right = -14.0
+	floor_map.offset_bottom = 132.0
+	floor_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	floor_map.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(floor_map)
 
 	_build_hotbar()
 	_build_consumable()
@@ -191,6 +204,7 @@ func _build() -> void:
 	_build_controls()
 	_build_inventory()
 	_build_shop()
+	_build_wares()
 	_build_oath()
 	_build_worlds()
 	_build_veil()
@@ -986,6 +1000,17 @@ func _build_inventory() -> void:
 	drag_ghost_label.add_theme_color_override("font_color", Color(1, 0.94, 0.78))
 	drag_ghost_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	drag_ghost.add_child(drag_ghost_label)
+	var rare_names: Array[String] = ["Common", "Uncommon", "Rare", "Epic", "Legendary"]
+	var rare_ids: Array[String] = ["common", "uncommon", "rare", "epic", "legendary"]
+	for i in rare_names.size():
+		var rare := Label.new()
+		rare.text = rare_names[i]
+		rare.position = Vector2(24 + i * 114, 508)
+		rare.size = Vector2(110, 20)
+		rare.add_theme_font_size_override("font_size", 13)
+		rare.add_theme_color_override("font_color", ItemDB.rarity_color(rare_ids[i]))
+		rare.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inventory_root.add_child(rare)
 	_trim(inventory_root)
 
 
@@ -1287,8 +1312,8 @@ func _set_mode(next: String) -> void:
 			Sfx.ui("ui")
 		else:
 			Sfx.ui("ui_open")
-	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root, oath_root, world_root]
-	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop", "oath", "world"]
+	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root, wares_root, oath_root, world_root]
+	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop", "wares", "oath", "world"]
 	mode = next
 	for i in panels.size():
 		var node: Control = panels[i]
@@ -1428,6 +1453,11 @@ func _on_died() -> void:
 
 func show_world_death(place: String) -> void:
 	death_floor.text = "The %s starts over at level 1.\nYour other worlds stay open.\nGear stays. Stims and vials are fresh." % place
+	_set_mode("dead")
+
+
+func show_heart_death() -> void:
+	death_floor.text = "The Heart spits you out.\nThe Pit stays cleared.\nGear stays."
 	_set_mode("dead")
 
 
@@ -1649,6 +1679,8 @@ func _tick(panel: Control, preset: int, ox: float, oy: float, w: float, h: float
 func set_depth(value: int, world_name: String = "") -> void:
 	if world_name == "":
 		depth_label.text = "LEVEL %d" % value
+	elif world_name.to_lower() == "heart":
+		depth_label.text = "THE HEART"
 	else:
 		depth_label.text = "%s  %d / 15" % [world_name.to_upper(), value]
 
@@ -1891,6 +1923,129 @@ func _build_shop() -> void:
 	_trim(shop_root)
 
 
+func _build_wares() -> void:
+	wares_root = Panel.new()
+	wares_root.set_anchors_preset(Control.PRESET_CENTER)
+	wares_root.offset_left = -280
+	wares_root.offset_top = -230
+	wares_root.offset_right = 280
+	wares_root.offset_bottom = 230
+	wares_root.visible = false
+	wares_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	wares_root.add_theme_stylebox_override("panel", _box(Color(0.05, 0.04, 0.035, 0.98), Color(0.72, 0.58, 0.32), 2))
+	add_child(wares_root)
+	var title := Label.new()
+	title.text = "Gear Stall"
+	title.position = Vector2(0, 14)
+	title.size = Vector2(560, 28)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", Color(0.95, 0.86, 0.66))
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wares_root.add_child(title)
+	ware_gems = Label.new()
+	ware_gems.position = Vector2(0, 46)
+	ware_gems.size = Vector2(560, 22)
+	ware_gems.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ware_gems.add_theme_font_size_override("font_size", 14)
+	ware_gems.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
+	ware_gems.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wares_root.add_child(ware_gems)
+	for i in 3:
+		var button := Button.new()
+		button.position = Vector2(28, 82 + i * 86)
+		button.size = Vector2(504, 76)
+		button.custom_minimum_size = Vector2(504, 76)
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.pressed.connect(_buy_ware.bind(i))
+		_style_button(button)
+		wares_root.add_child(button)
+		ware_buttons.append(button)
+	var close := Button.new()
+	close.text = "Close"
+	close.position = Vector2(190, 352)
+	close.size = Vector2(180, 36)
+	close.custom_minimum_size = Vector2(180, 36)
+	close.pressed.connect(_close_wares)
+	_style_button(close)
+	wares_root.add_child(close)
+	var note := Label.new()
+	note.text = "Weapons and armour from this world. The rack changes when you return."
+	note.position = Vector2(16, 396)
+	note.size = Vector2(528, 36)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_font_size_override("font_size", 12)
+	note.add_theme_color_override("font_color", Color(0.7, 0.64, 0.54))
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wares_root.add_child(note)
+	_trim(wares_root)
+
+
+func open_wares() -> void:
+	if mode != "play" or player == null:
+		return
+	_refresh_wares()
+	_set_mode("wares")
+
+
+func _close_wares() -> void:
+	if mode == "wares":
+		_set_mode("play")
+
+
+func _refresh_wares() -> void:
+	if player == null or ware_gems == null:
+		return
+	ware_gems.text = "Diamonds  %d" % player.diamonds
+	var dungeon := _dungeon()
+	for i in ware_buttons.size():
+		var button: Button = ware_buttons[i]
+		if dungeon == null or i >= dungeon.wares.size():
+			button.visible = false
+			button.disabled = true
+			continue
+		button.visible = true
+		var reward: Dictionary = dungeon.wares[i]
+		var sold := false
+		if i < dungeon.ware_sold.size():
+			sold = bool(dungeon.ware_sold[i])
+		var cost: int = dungeon.ware_cost(reward)
+		var kind := str(reward.get("kind", "gear"))
+		var title := str(reward.get("title", "Gear"))
+		var blurb := str(reward.get("blurb", "")).replace("\n", "  ")
+		if sold:
+			button.text = "%s\nSold" % title
+			button.disabled = true
+		else:
+			button.text = "%s   %s\n%s\n%d diamonds" % [title, kind, blurb, cost]
+			button.disabled = player.diamonds < cost
+		button.add_theme_color_override("font_color", ItemDB.rarity_color(str(reward.get("rarity", "common"))))
+
+
+func _buy_ware(index: int) -> void:
+	var dungeon := _dungeon()
+	if dungeon == null or player == null:
+		return
+	if index < 0 or index >= dungeon.wares.size():
+		return
+	if index < dungeon.ware_sold.size() and bool(dungeon.ware_sold[index]):
+		return
+	var reward: Dictionary = dungeon.wares[index]
+	var cost: int = dungeon.ware_cost(reward)
+	if player.diamonds < cost:
+		toast("Not enough diamonds")
+		return
+	player.diamonds -= cost
+	player.diamonds_changed.emit(player.diamonds)
+	player.receive_reward(reward)
+	dungeon.ware_sold[index] = true
+	Sfx.ui("ui")
+	toast("Bought %s" % str(reward.get("title", "gear")))
+	_refresh_wares()
+
+
 func _build_oath() -> void:
 	oath_root = Panel.new()
 	oath_root.set_anchors_preset(Control.PRESET_CENTER)
@@ -2116,6 +2271,8 @@ func _on_diamonds(amount: int) -> void:
 		gem_label.text = "%d" % amount
 	if mode == "shop":
 		_refresh_shop()
+	if mode == "wares":
+		_refresh_wares()
 
 
 func _begin() -> void:
@@ -2151,10 +2308,23 @@ func _refresh_worlds() -> void:
 			world_hint.text = "Debug: every world is open. Press / to lock them again."
 		elif world_announce and dungeon:
 			world_hint.text = "The %s is finished. Continue on the map." % dungeon.world_title()
+		elif dungeon and dungeon.finale_open:
+			world_hint.text = "The Heart is open. Fifteen levels, then the last door."
 		else:
 			world_hint.text = "Fifteen levels. Death restarts this world only."
 	for i in world_buttons.size():
 		var button: Button = world_buttons[i]
+		if i >= names.size():
+			var open_heart := dungeon != null and (dungeon.finale_open or dungeon.debug_worlds)
+			var done := dungeon != null and dungeon.finale_done
+			var heart_state := "Locked — clear the Pit"
+			if open_heart and done:
+				heart_state = "Stilled — enter again"
+			elif open_heart:
+				heart_state = "The last door"
+			button.text = "The Heart\nEvery world, in one body.\n%s" % heart_state
+			button.disabled = not open_heart
+			continue
 		var locked := true
 		var here := false
 		var cleared := false
@@ -2183,6 +2353,15 @@ func _refresh_worlds() -> void:
 func _pick_world(index: int) -> void:
 	var dungeon := _dungeon()
 	if dungeon == null:
+		return
+	if index >= 4:
+		if not dungeon.in_lobby:
+			toast("The Heart waits in the hall")
+			return
+		if dungeon.begin_finale():
+			_set_mode("play")
+		else:
+			toast("The Heart is still shut")
 		return
 	if dungeon.world_locked(index):
 		return
@@ -2236,11 +2415,11 @@ func _build_worlds() -> void:
 	world_hint.add_theme_color_override("font_color", Color(0.74, 0.68, 0.58))
 	world_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	world_root.add_child(world_hint)
-	for i in 4:
+	for i in 5:
 		var button := Button.new()
-		button.position = Vector2(28, 96 + i * 78)
-		button.size = Vector2(584, 70)
-		button.custom_minimum_size = Vector2(584, 70)
+		button.position = Vector2(28, 80 + i * 68)
+		button.size = Vector2(584, 62)
+		button.custom_minimum_size = Vector2(584, 62)
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.add_theme_font_size_override("font_size", 13)
 		button.pressed.connect(_pick_world.bind(i))
@@ -2249,7 +2428,7 @@ func _build_worlds() -> void:
 		world_buttons.append(button)
 	var close := Button.new()
 	close.text = "Close"
-	close.position = Vector2(28, 416)
+	close.position = Vector2(28, 428)
 	close.size = Vector2(180, 36)
 	close.custom_minimum_size = Vector2(180, 36)
 	close.pressed.connect(_close_worlds)
@@ -2257,7 +2436,7 @@ func _build_worlds() -> void:
 	world_root.add_child(close)
 	var erase := Button.new()
 	erase.text = "Erase campaign"
-	erase.position = Vector2(360, 416)
+	erase.position = Vector2(360, 428)
 	erase.size = Vector2(252, 36)
 	erase.custom_minimum_size = Vector2(252, 36)
 	erase.pressed.connect(_erase_campaign)

@@ -943,7 +943,14 @@ func _animate(_delta: float) -> void:
 		sprite.flip_h = p.global_position.x < global_position.x
 	var moving := velocity.length() > 12.0
 	var bob := sin(float(Time.get_ticks_msec()) / (140.0 if moving else 380.0)) * (1.6 if moving else 0.6)
-	sprite.position = Vector2(0, foot + bob)
+	var lean := Vector2.ZERO
+	if windup_left > 0.0:
+		var foe = _player()
+		if foe:
+			var to: Vector2 = foe.global_position - global_position
+			if to.length() > 1.0:
+				lean = to.normalized() * 8.0
+	sprite.position = Vector2(lean.x, foot + bob + lean.y * 0.25)
 	if hit_scale > 1.0:
 		hit_scale = move_toward(hit_scale, 1.0, _delta * 2.4)
 	sprite.scale = base_scale * hit_scale

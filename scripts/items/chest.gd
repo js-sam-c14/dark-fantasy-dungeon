@@ -116,8 +116,10 @@ func resolve(index: int) -> void:
 	if opener and index >= 0 and index < rewards.size():
 		opener.receive_reward(rewards[index])
 	inside.visible = true
-	lid.rotation = -1.05
-	lid.position = Vector2(-4, -8)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(lid, "rotation", -1.05, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lid, "position", Vector2(-4, -8), 0.28)
 	lid.color = Color(0.32, 0.2, 0.1)
 	body.color = Color(0.24, 0.15, 0.09)
 	if clasp:

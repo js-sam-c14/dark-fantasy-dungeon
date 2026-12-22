@@ -64,14 +64,16 @@ func interact(_player) -> void:
 	if thrown:
 		return
 	thrown = true
+	var tw := create_tween()
+	tw.set_parallel(true)
 	if arm:
-		arm.position = Vector2(-6, 0)
-		arm.rotation = 0.7
+		tw.tween_property(arm, "position", Vector2(-6, 0), 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(arm, "rotation", 0.7, 0.2)
 		arm.color = Color(0.45, 0.7, 0.4)
 	var knob := get_node_or_null("Knob")
 	if knob is Polygon2D:
-		knob.position = Vector2(-6, 0)
-		knob.rotation = 0.7
+		tw.tween_property(knob, "position", Vector2(-6, 0), 0.2)
+		tw.tween_property(knob, "rotation", 0.7, 0.2)
 		knob.color = Color(0.45, 0.85, 0.4)
 	Sfx.world("unlock", global_position, -2.0, 0.8)
 	if dungeon and dungeon.has_method("throw_lever"):

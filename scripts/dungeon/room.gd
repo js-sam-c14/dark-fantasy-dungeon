@@ -9,6 +9,7 @@ var cell := Vector2i.ZERO
 var world_id := "crypt"
 var wall_t := 26.0
 var wall_body: StaticBody2D
+var sways: Array = []
 
 
 func build() -> void:
@@ -131,6 +132,17 @@ func door_inside(dir: String) -> Vector2:
 		_:
 			anchor.x -= 46.0
 	return global_position + anchor
+
+
+func _process(_delta: float) -> void:
+	if sways.is_empty():
+		return
+	var t := float(Time.get_ticks_msec()) / 1000.0
+	var i := 0
+	for node in sways:
+		if node is Node2D and is_instance_valid(node):
+			(node as Node2D).rotation = sin(t * 1.25 + float(i) * 0.7) * 0.09
+		i += 1
 
 
 func doorway_center(dir: String) -> Vector2:
@@ -542,6 +554,8 @@ func _floor_base() -> Color:
 		return Color(0.07, 0.09, 0.08)
 	if world_id == "pit":
 		return Color(0.055, 0.06, 0.075)
+	if world_id == "heart":
+		return Color(0.07, 0.025, 0.028)
 	return Color(0.07, 0.065, 0.08)
 
 
@@ -552,6 +566,8 @@ func _floor_alt() -> Color:
 		return Color(0.1, 0.13, 0.11)
 	if world_id == "pit":
 		return Color(0.08, 0.09, 0.11)
+	if world_id == "heart":
+		return Color(0.11, 0.035, 0.038)
 	return Color(0.1, 0.092, 0.11)
 
 
@@ -562,6 +578,8 @@ func _wall_color() -> Color:
 		return Color(0.2, 0.26, 0.24)
 	if world_id == "pit":
 		return Color(0.16, 0.18, 0.22)
+	if world_id == "heart":
+		return Color(0.18, 0.07, 0.07)
 	return Color(0.24, 0.22, 0.26)
 
 
@@ -572,6 +590,8 @@ func _brick_color() -> Color:
 		return Color(0.34, 0.42, 0.38)
 	if world_id == "pit":
 		return Color(0.28, 0.32, 0.36)
+	if world_id == "heart":
+		return Color(0.36, 0.12, 0.12)
 	return Color(0.4, 0.36, 0.38)
 
 
@@ -582,6 +602,8 @@ func _brick_alt() -> Color:
 		return Color(0.24, 0.32, 0.3)
 	if world_id == "pit":
 		return Color(0.18, 0.2, 0.24)
+	if world_id == "heart":
+		return Color(0.22, 0.06, 0.06)
 	return Color(0.33, 0.3, 0.34)
 
 
@@ -592,6 +614,8 @@ func _torch_color() -> Color:
 		return Color(0.55, 0.95, 0.62)
 	if world_id == "pit":
 		return Color(0.55, 0.7, 0.95)
+	if world_id == "heart":
+		return Color(0.85, 0.22, 0.16)
 	return Color(1.0, 0.62, 0.28)
 
 
@@ -602,6 +626,8 @@ func _world_accent() -> Color:
 		return Color(0.12, 0.28, 0.16)
 	if world_id == "pit":
 		return Color(0.22, 0.12, 0.08)
+	if world_id == "heart":
+		return Color(0.32, 0.05, 0.05)
 	return Color(0.28, 0.08, 0.08)
 
 
@@ -724,6 +750,11 @@ func _hang_chain(host: Node2D) -> void:
 		p = Vector2(size.x * 0.22, 48.0)
 		if _near_door(p):
 			return
+	var rig := Node2D.new()
+	rig.position = p
+	rig.z_index = 3
+	host.add_child(rig)
+	sways.append(rig)
 	for i in 4:
 		var link := Polygon2D.new()
 		var y := float(i) * 8.0
@@ -731,9 +762,7 @@ func _hang_chain(host: Node2D) -> void:
 			Vector2(-3, y), Vector2(3, y), Vector2(3, y + 5), Vector2(-3, y + 5)
 		])
 		link.color = Color(0.5, 0.54, 0.58, 0.95)
-		link.position = p
-		link.z_index = 3
-		host.add_child(link)
+		rig.add_child(link)
 
 
 func _cage(host: Node2D) -> void:

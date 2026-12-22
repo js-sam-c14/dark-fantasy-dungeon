@@ -41,6 +41,10 @@ func unlock() -> void:
 		return
 	unlocked = true
 	modulate = Color(1.15, 1.05, 0.82)
+	scale = Vector2(0.72, 0.72)
+	var tw := create_tween()
+	tw.tween_property(self, "scale", Vector2(1.12, 1.12), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "scale", Vector2.ONE, 0.12)
 	for step in steps:
 		if step is Polygon2D:
 			step.color = Color(0.55, 0.5, 0.42)

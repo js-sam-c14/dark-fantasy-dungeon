@@ -2,6 +2,7 @@ extends Node2D
 class_name Shopkeeper
 
 var hud: GameHUD
+var figure: Node2D
 
 
 func setup(h: GameHUD) -> void:
@@ -13,7 +14,7 @@ func _ready() -> void:
 	z_index = 0
 	y_sort_enabled = false
 	_stall()
-	var figure := Node2D.new()
+	figure = Node2D.new()
 	figure.position = Vector2(0, -58)
 	figure.z_index = 0
 	add_child(figure)
@@ -144,6 +145,12 @@ func _circle(radius: float) -> PackedVector2Array:
 		var ang: float = TAU * float(i) / 12.0
 		pts.append(Vector2.from_angle(ang) * radius)
 	return pts
+
+
+func _process(_delta: float) -> void:
+	if figure == null:
+		return
+	figure.position.y = -58.0 + sin(float(Time.get_ticks_msec()) / 480.0) * 1.8
 
 
 func can_interact() -> bool:

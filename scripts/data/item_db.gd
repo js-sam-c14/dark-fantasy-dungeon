@@ -110,26 +110,90 @@ static func describe(reward: Dictionary) -> String:
 
 
 static func roll_reward(depth: int, luck: int, world_index: int = 0) -> Dictionary:
-	var rarity := _roll_rarity(depth + world_index * 8, luck)
+	var rarity := _roll_rarity(depth, luck, world_index)
+	var cut := 0.22
+	if world_index >= 2:
+		cut = 0.12
 	var roll := randf()
-	if roll < 0.22:
+	if roll < cut:
 		return _consumable_reward(rarity)
-	if roll < 0.40:
+	if roll < cut + 0.16:
 		return _wrap_talisman(_pick(_talismans(), rarity, world_index))
-	if roll < 0.68:
+	if roll < cut + 0.48:
 		return _wrap_weapon(_pick(_weapons(), rarity, world_index))
 	return _wrap_armor(_pick(_armors(), rarity, world_index))
 
 
-static func _roll_rarity(depth: int, luck: int) -> String:
+static func roll_stall(world_index: int) -> Dictionary:
+	var depth := 8 + world_index * 3
+	var guard := 0
+	while guard < 12:
+		guard += 1
+		var rarity := _roll_rarity(depth, 5, world_index)
+		if world_index <= 0 and rarity == "legendary":
+			rarity = "epic"
+		if world_index >= 1 and rarity == "common":
+			rarity = "uncommon"
+		var reward: Dictionary = _wrap_armor(_pick(_armors(), rarity, world_index))
+		if randf() < 0.58:
+			reward = _wrap_weapon(_pick(_weapons(), rarity, world_index))
+		var got := str(reward.get("rarity", "common"))
+		if world_index <= 0 and got == "legendary":
+			continue
+		if world_index >= 1 and got == "common":
+			continue
+		return reward
+	return _wrap_weapon(_pick(_weapons(), "uncommon", world_index))
+
+
+static func _roll_rarity(depth: int, luck: int, world_index: int = 0) -> String:
 	var tiers: Array[String] = ["common", "uncommon", "rare", "epic", "legendary"]
-	var weights: Array[int] = [48, 28, 14, 7, 3]
-	var bonus: int = (depth - 1) * 7 + luck * 8
-	weights[0] = maxi(4, weights[0] - bonus)
-	weights[1] = maxi(6, weights[1] - int(bonus * 0.35))
-	weights[2] += maxi(0, int(bonus * 0.5))
-	weights[3] += maxi(0, int(bonus * 0.34))
-	weights[4] += maxi(0, int(bonus * 0.22))
+	var band := 0
+	if depth >= 11:
+		band = 2
+	elif depth >= 6:
+		band = 1
+	var table: Array = [
+		[70, 26, 4, 0, 0],
+		[40, 38, 18, 4, 0],
+		[22, 34, 28, 14, 2],
+	]
+	if world_index == 1:
+		table = [
+			[18, 42, 30, 10, 0],
+			[8, 28, 36, 22, 6],
+			[2, 16, 32, 34, 16],
+		]
+	elif world_index == 2:
+		table = [
+			[4, 18, 40, 30, 8],
+			[0, 10, 32, 38, 20],
+			[0, 4, 22, 42, 32],
+		]
+	elif world_index >= 3:
+		table = [
+			[0, 6, 22, 44, 28],
+			[0, 2, 14, 40, 44],
+			[0, 0, 8, 32, 60],
+		]
+	var row: Array = table[band]
+	var weights: Array[int] = [0, 0, 0, 0, 0]
+	for i in 5:
+		weights[i] = int(row[i])
+	var nudge: int = luck * 6
+	weights[0] = maxi(0, weights[0] - nudge)
+	weights[1] = maxi(0, weights[1] - int(nudge * 0.35))
+	weights[2] += int(nudge * 0.4)
+	weights[3] += int(nudge * 0.3)
+	weights[4] += int(nudge * 0.2)
+	if world_index <= 0 and depth < 11:
+		weights[4] = 0
+	if world_index <= 0 and depth < 6:
+		weights[3] = mini(weights[3], 2)
+	if world_index >= 2 and depth >= 8:
+		weights[0] = 0
+	if world_index >= 3:
+		weights[0] = 0
 	var total: int = 0
 	for w in weights:
 		total += int(w)
@@ -143,20 +207,47 @@ static func _roll_rarity(depth: int, luck: int) -> String:
 
 
 static func _pick(pool: Array, rarity: String, world_index: int) -> Dictionary:
+	var tiers: Array[String] = ["common", "uncommon", "rare", "epic", "legendary"]
+	var preferred: Array = []
 	var allowed: Array = []
 	for item in pool:
 		var row: Dictionary = item
-		if int(row.get("min_world", 0)) <= world_index:
-			allowed.append(row)
-	if allowed.is_empty():
-		allowed = pool
-	var exact: Array = []
-	for item in allowed:
-		var row: Dictionary = item
-		if str(row.get("rarity", "")) == rarity:
-			exact.append(row)
-	var source: Array = exact if not exact.is_empty() else allowed
-	return (source[randi() % source.size()] as Dictionary).duplicate(true)
+		var gate: int = int(row.get("min_world", 0))
+		if gate > world_index:
+			continue
+		allowed.append(row)
+		if world_index >= 2 and gate >= world_index - 1:
+			preferred.append(row)
+		elif world_index < 2:
+			preferred.append(row)
+	if preferred.is_empty():
+		preferred = allowed
+	if preferred.is_empty():
+		preferred = pool
+	var start := tiers.find(rarity)
+	if start < 0:
+		start = 0
+	for step in tiers.size():
+		var up: int = start + step
+		var down: int = start - step
+		var order: Array[int] = []
+		if step == 0:
+			order.append(start)
+		else:
+			if up < tiers.size():
+				order.append(up)
+			if down >= 0:
+				order.append(down)
+		for idx in order:
+			var want := tiers[idx]
+			var exact: Array = []
+			for item in preferred:
+				var row: Dictionary = item
+				if str(row.get("rarity", "")) == want:
+					exact.append(row)
+			if not exact.is_empty():
+				return (exact[randi() % exact.size()] as Dictionary).duplicate(true)
+	return (preferred[randi() % preferred.size()] as Dictionary).duplicate(true)
 
 
 static func _consumable_reward(rarity: String) -> Dictionary:

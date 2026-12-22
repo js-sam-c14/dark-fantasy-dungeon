@@ -33,6 +33,10 @@ func setup(id: String, area: Rect2) -> void:
 		haze = Color(0.16, 0.22, 0.3, 0.045)
 		count = 42
 		wind = Vector2(6, 78)
+	elif world_id == "heart":
+		haze = Color(0.28, 0.04, 0.04, 0.06)
+		count = 40
+		wind = Vector2(10, 22)
 	if haze.a > 0.0:
 		var veil := Polygon2D.new()
 		veil.polygon = PackedVector2Array([
@@ -66,6 +70,10 @@ func _shape() -> PackedVector2Array:
 		return PackedVector2Array([
 			Vector2(-1.1, -3.2), Vector2(1.1, -3.2), Vector2(0.7, 3.4), Vector2(-0.7, 3.4)
 		])
+	if world_id == "heart":
+		return PackedVector2Array([
+			Vector2(-1.6, -2.2), Vector2(1.8, -1.4), Vector2(1.0, 2.4), Vector2(-1.2, 1.6)
+		])
 	return PackedVector2Array([
 		Vector2(-2.2, -2), Vector2(2.4, -1.2), Vector2(1.2, 2.2), Vector2(-1.6, 1.8)
 	])
@@ -78,6 +86,8 @@ func _ink() -> Color:
 		return Color(0.62, 0.9, 0.7, randf_range(0.16, 0.36))
 	if world_id == "pit":
 		return Color(0.55, 0.68, 0.82, randf_range(0.18, 0.42))
+	if world_id == "heart":
+		return Color(0.85, 0.22, 0.14, randf_range(0.2, 0.48))
 	return Color(0.62, 0.56, 0.5, randf_range(0.12, 0.28))
 
 
@@ -115,3 +125,5 @@ func _process(delta: float) -> void:
 		Sfx.world("hiss", at, -10.0, randf_range(0.7, 0.88))
 	elif world_id == "pit":
 		Sfx.world("drip_a", at, -8.0, randf_range(0.8, 1.05))
+	elif world_id == "heart":
+		Sfx.world("heartbeat", at, -10.0, randf_range(0.64, 0.78))

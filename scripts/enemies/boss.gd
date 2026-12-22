@@ -17,6 +17,8 @@ var world_id := "crypt"
 var boss_id := "grave_knight"
 var pending_move := "slam_short"
 var kit: Array[String] = []
+var intro := false
+var intro_t := 0.0
 
 
 func _init() -> void:
@@ -68,6 +70,8 @@ func _load_stats() -> void:
 	spirit_drop = 28.0 + float(tier) * 8.0
 	shot_speed = 280.0
 	shot_radius = 7.0
+	if intro:
+		hit_scale = 0.18
 
 
 func _profile(wid: String, tier: int) -> Dictionary:
@@ -98,6 +102,23 @@ func _profile(wid: String, tier: int) -> Dictionary:
 		book = works
 	elif wid == "pit":
 		book = pit
+	elif wid == "heart":
+		return {
+			"id": "dungeon_heart",
+			"name": "The Heart",
+			"kind": 2,
+			"shape": "circle",
+			"tint": Color(0.62, 0.08, 0.1),
+			"shot": Color(0.95, 0.18, 0.14),
+			"drop": "orb",
+			"hp": 3400.0,
+			"dmg": 38.0,
+			"speed": 62.0,
+			"range": 130.0,
+			"height": 130.0,
+			"radius": 28.0,
+			"kit": ["heart_pulse", "sand_ring", "iron_ring", "bone_fan", "heavy_charge", "drip", "grate_slam"],
+		}
 	return book[clampi(tier, 0, 2)] as Dictionary
 
 
@@ -111,6 +132,8 @@ func _build() -> void:
 		_build_warden()
 	_world_marks()
 	_boss_sigil()
+	if boss_id == "dungeon_heart":
+		_heart_rings()
 
 
 func _boss_title(wid: String, tier: int) -> String:
@@ -154,6 +177,9 @@ func _boss_sigil() -> void:
 	elif boss_id == "pit_warden":
 		mark.color = Color(0.45, 0.62, 0.82)
 		mark.polygon = PackedVector2Array([Vector2(-10, 4), Vector2(0, -14), Vector2(10, 4), Vector2(0, 0)])
+	elif boss_id == "dungeon_heart":
+		mark.color = Color(0.95, 0.16, 0.12)
+		mark.polygon = PackedVector2Array([Vector2(0, -16), Vector2(10, -4), Vector2(6, 10), Vector2(-6, 10), Vector2(-10, -4)])
 	else:
 		mark.color = Color(0.95, 0.3, 0.16)
 		mark.polygon = PackedVector2Array([Vector2(0, -10), Vector2(8, 6), Vector2(-8, 6)])
@@ -187,6 +213,16 @@ func _world_marks() -> void:
 		chain.color = Color(0.5, 0.55, 0.6)
 		chain.z_index = 2
 		add_child(chain)
+	elif world_id == "heart":
+		for i in 3:
+			var vein := Polygon2D.new()
+			var y := -10.0 + float(i) * 9.0
+			vein.polygon = PackedVector2Array([
+				Vector2(-20, y), Vector2(18, y - 2), Vector2(16, y + 2), Vector2(-18, y + 3)
+			])
+			vein.color = Color(0.55, 0.08, 0.08, 0.9)
+			vein.z_index = 2
+			add_child(vein)
 
 
 func _build_warden() -> void:
@@ -270,6 +306,9 @@ func _build_colossus() -> void:
 	if world_id == "basements":
 		bone = Color(0.55, 0.62, 0.48)
 		light = Color(0.4, 0.9, 0.45)
+	elif world_id == "heart":
+		bone = Color(0.62, 0.1, 0.1)
+		light = Color(0.9, 0.16, 0.12)
 	halo = _ring(8, body_radius + 14.0, 3.0, Color(bone.r, bone.g, bone.b, 0.85))
 	add_child(halo)
 	for i in 6:
@@ -284,6 +323,28 @@ func _build_colossus() -> void:
 		spike.z_index = 0
 		add_child(spike)
 	_boss_light(light, 0.7, 1.8)
+
+
+func _heart_rings() -> void:
+	spinner = Node2D.new()
+	add_child(spinner)
+	var cols: Array[Color] = [
+		Color(0.92, 0.78, 0.48),
+		Color(0.95, 0.58, 0.18),
+		Color(0.4, 0.85, 0.48),
+		Color(0.42, 0.58, 0.82),
+	]
+	for i in 4:
+		var ring := _ring(8, body_radius + 16.0 + float(i) * 10.0, 1.7, cols[i])
+		ring.rotation = float(i) * 0.35
+		spinner.add_child(ring)
+	var core := Polygon2D.new()
+	core.color = Color(1.05, 0.22, 0.16, 0.9)
+	core.polygon = PackedVector2Array([
+		Vector2(0, -12), Vector2(8, 0), Vector2(0, 12), Vector2(-8, 0)
+	])
+	core.z_index = 3
+	add_child(core)
 
 
 func _ring(count: int, radius: float, width: float, color: Color) -> Line2D:
@@ -342,7 +403,24 @@ func _die() -> void:
 	super._die()
 
 
+func _animate(delta: float) -> void:
+	if intro:
+		intro_t += delta
+		var u := clampf(intro_t / 2.4, 0.0, 1.0)
+		hit_scale = lerpf(0.18, 1.0, u)
+		if u >= 1.0:
+			intro = false
+			hit_scale = 1.0
+	super._animate(delta)
+
+
 func _ai(delta: float) -> void:
+	if intro:
+		velocity = Vector2.ZERO
+		wants_separate = false
+		warning = false
+		_hide_telegraph()
+		return
 	var p = _player()
 	if p == null or p.dead:
 		velocity = Vector2.ZERO
@@ -415,13 +493,15 @@ func _windup_for(move: String) -> float:
 		return 0.48
 	if move == "pressure" or move == "slam_wide" or move == "sand_ring" or move == "iron_ring" or move == "grate_slam":
 		return 0.7
+	if move == "heart_pulse":
+		return 0.78
 	return 0.42
 
 
 func _tele_for(move: String) -> float:
 	if move.ends_with("charge"):
 		return 150.0
-	if move == "slam_wide" or move == "pressure" or move == "grate_slam":
+	if move == "slam_wide" or move == "pressure" or move == "grate_slam" or move == "heart_pulse":
 		return 130.0
 	return 78.0
 
@@ -471,6 +551,8 @@ func _play_move(move: String, dir: Vector2, phase2: bool) -> void:
 			_nova(8 if phase2 else 6, 0.5, 170.0, 5.5, Color(0.5, 0.64, 0.8), "shard", 1.2, 1)
 		"grate_slam":
 			_slam(136.0, 1.4, Color(0.45, 0.58, 0.72))
+		"heart_pulse":
+			_heart_pulse(dir)
 		"glass_line":
 			_fan(dir, 4, 0.04, 0.6, 560.0, 3.0, Color(0.86, 0.74, 1.08), "shard", 0.62, 3)
 		"hymn_ring":
@@ -485,6 +567,27 @@ func _play_move(move: String, dir: Vector2, phase2: bool) -> void:
 			_begin_charge(dir, 250.0, 0.36, true)
 		_:
 			_slam(100.0, 1.2, shot_color)
+
+
+func _heart_pulse(dir: Vector2) -> void:
+	Sfx.world("heartbeat", global_position, -4.0, 0.72)
+	var dirs: Array[Vector2] = [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, dir]
+	var cols: Array[Color] = [
+		Color(0.92, 0.82, 0.55),
+		Color(0.95, 0.64, 0.22),
+		Color(0.5, 0.92, 0.55),
+		Color(0.62, 0.74, 0.86),
+	]
+	var styles: Array[String] = ["bone", "orb", "cinder", "shard"]
+	var speeds: Array[float] = [230.0, 150.0, 190.0, 460.0]
+	var radii: Array[float] = [6.0, 13.0, 7.0, 3.6]
+	for i in 4:
+		var shot_dir: Vector2 = dirs[i]
+		if shot_dir.length() < 0.2:
+			shot_dir = Vector2.DOWN
+		var shot := Projectile.spawn(get_parent(), global_position + shot_dir * 26.0, shot_dir, damage * 0.55, false, speeds[i], radii[i], cols[i], styles[i], 1.15, 1, "magic")
+		shot.hit_kind = "magic"
+	_slam(118.0, 1.15, Color(0.9, 0.12, 0.1))
 
 
 func _one_shot(dir: Vector2, mul: float, spd: float, radius: float, color: Color, style: String, life: float, pierce: int) -> void:

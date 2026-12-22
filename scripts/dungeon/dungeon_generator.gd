@@ -37,6 +37,19 @@ var chest_rooms: Array[Vector2i] = []
 var fx: WorldFx
 var needs_lever := false
 var lever_open := false
+var puzzle := "none"
+var puzzle_need := 0
+var puzzle_have := 0
+var puzzle_hint := "clear the level"
+var rune_next := 0
+var bars: Array = []
+var grid_size := Vector2i(2, 2)
+var in_finale := false
+var finale_open := false
+var finale_done := false
+var death_from_heart := false
+var wares: Array = []
+var ware_sold: Array[bool] = [false, false, false]
 
 const WORLD_LEN := 15
 const WORLD_IDS: Array[String] = ["crypt", "tombs", "basements", "pit"]
@@ -63,6 +76,8 @@ func setup(p: Player, h: GameHUD) -> void:
 	if not player.diamonds_changed.is_connected(_save_kit_gems):
 		player.diamonds_changed.connect(_save_kit_gems)
 	_atmosphere()
+	if hud and hud.get("floor_map") != null:
+		hud.floor_map.dungeon = self
 
 
 func generate(which: int) -> void:
@@ -166,14 +181,32 @@ func _process(_delta: float) -> void:
 
 func _build() -> void:
 	sync_world()
+	if in_finale:
+		_build_finale()
+		return
 	chest_rooms.clear()
 	needs_lever = false
 	lever_open = false
+	puzzle = "none"
+	puzzle_need = 0
+	puzzle_have = 0
+	puzzle_hint = "clear the level"
+	rune_next = 0
+	bars.clear()
 	_roll_mood()
 	_apply_mood()
 	Sfx.set_world(world)
 	var cols := 2
 	var rows := 2
+	if world_index == 1:
+		cols = 3
+	elif world_index == 2:
+		cols = 3
+		rows = 3
+	elif world_index >= 3:
+		cols = 4
+		rows = 3
+	grid_size = Vector2i(cols, rows)
 	links = {}
 	room_by = {}
 	var cells: Array = []
@@ -193,7 +226,8 @@ func _build() -> void:
 			far = c
 	var added := 0
 	var guard := 0
-	while added < 1 and guard < 20:
+	var extra := 1 + world_index
+	while added < extra and guard < 40:
 		guard += 1
 		var a: Vector2i = cells[randi() % cells.size()]
 		var nbs := _grid_neighbors(a, cols, rows)
@@ -220,6 +254,12 @@ func _build() -> void:
 			types[special] = "treasure"
 		elif depth >= 5 and depth % 2 == 1:
 			types[special] = "elite"
+		if rest.size() > 1 and world_index >= 2:
+			var second: Vector2i = rest[1] as Vector2i
+			if str(types[special]) == "treasure":
+				types[second] = "elite"
+			else:
+				types[second] = "treasure"
 	for c in cells:
 		var room := Room.new()
 		room.room_type = str(types[c])
@@ -262,6 +302,57 @@ func _build() -> void:
 		Sfx.world("level", player.global_position, 0.0, 1.0)
 	if not is_boss_floor() and stairs_node:
 		_try_open_stairs(false)
+
+
+func _build_finale() -> void:
+	chest_rooms.clear()
+	needs_lever = false
+	lever_open = true
+	puzzle = "none"
+	puzzle_need = 0
+	puzzle_have = 0
+	bars.clear()
+	grid_size = Vector2i(1, 1)
+	mood = "dark"
+	world = "heart"
+	_apply_mood()
+	Sfx.set_world("heart")
+	Sfx.set_tension(true)
+	var room := Room.new()
+	room.room_type = "boss"
+	room.size = Vector2(1100, 700)
+	room.cell = Vector2i.ZERO
+	room.world_id = "heart"
+	room.tint = Color(0.85, 0.28, 0.24)
+	room.doors = {}
+	rooms_root.add_child(room)
+	room.position = Vector2.ZERO
+	room.build()
+	_lift_sorted(room)
+	room_by[Vector2i.ZERO] = room
+	player.global_position = room.center() + Vector2(0, 230)
+	player.snap_camera()
+	player.heal(player.max_health)
+	player.spirit = player.max_spirit
+	player.spirit_changed.emit(player.spirit, player.max_spirit)
+	var boss := BossEnemy.new()
+	boss.floor_index = 48
+	boss.intro = true
+	actors.add_child(boss)
+	boss.global_position = room.center()
+	boss_node = boss
+	boss.health_changed.connect(hud.on_boss_health)
+	boss.died.connect(_on_boss_died)
+	hud.on_boss_health(boss.health, boss.max_health)
+	hud.set_boss_name(boss.display_name)
+	hud.set_depth(1, "Heart")
+	hud.reveal_boss(false)
+	hud.toast("The Heart. Everything the dungeon kept.")
+	Sfx.world("roar", boss.global_position, -3.0, 0.55)
+	Sfx.world("heartbeat", boss.global_position, -8.0, 0.66)
+	_sync_fx()
+	if player:
+		player._sync_held()
 
 
 func _populate(built: Dictionary) -> void:
@@ -487,7 +578,9 @@ func _on_boss_died() -> void:
 	boss_node = null
 	if hud:
 		hud.reveal_boss(false)
-	if depth >= WORLD_LEN:
+	if in_finale:
+		finish_finale()
+	elif depth >= WORLD_LEN:
 		finish_world()
 	else:
 		travel_to_lobby()
@@ -530,6 +623,7 @@ func _arrive_lobby() -> void:
 	Sfx.set_world(world)
 	Sfx.set_tension(false)
 	_wipe()
+	_roll_wares()
 	_apply_mood()
 	if ambient:
 		ambient.color = _hall_ambient()
@@ -603,6 +697,10 @@ func _build_lobby() -> void:
 	keeper.setup(hud)
 	actors.add_child(keeper)
 	keeper.global_position = hall.global_position + Vector2(578, 140)
+	var stall := GearStall.new()
+	stall.setup(hud)
+	actors.add_child(stall)
+	stall.global_position = hall.global_position + Vector2(118, 206)
 	var oath := Oathkeeper.new()
 	oath.setup(hud, true)
 	actors.add_child(oath)
@@ -720,6 +818,9 @@ func _crypt_skirt(room_size: Vector2) -> void:
 	elif world == "pit":
 		base_col = Color(0.03, 0.04, 0.05)
 		alt_col = Color(0.05, 0.06, 0.08)
+	elif world == "heart":
+		base_col = Color(0.04, 0.015, 0.016)
+		alt_col = Color(0.08, 0.025, 0.024)
 	base.color = base_col
 	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	skirt.add_child(base)
@@ -750,10 +851,49 @@ func _on_minion_died() -> void:
 
 
 func throw_lever() -> void:
+	puzzle_ping()
+
+
+func puzzle_ping() -> void:
+	puzzle_have += 1
+	if puzzle_have < puzzle_need:
+		if hud:
+			hud.toast("%d still sealed" % (puzzle_need - puzzle_have))
+		return
 	lever_open = true
+	for gate in bars:
+		if is_instance_valid(gate) and gate.has_method("raise"):
+			gate.raise()
 	if hud:
-		hud.toast("The lever clacks")
+		var line := "The lever clacks"
+		if puzzle == "brazier":
+			line = "The braziers catch"
+		elif puzzle == "bars":
+			line = "The gate lifts"
+		elif puzzle == "runes":
+			line = "The runes agree"
+		elif puzzle_need > 1:
+			line = "Both levers throw"
+		hud.toast(line)
 	_try_open_stairs(false)
+
+
+func press_rune(plate: FloorPuzzle) -> void:
+	if plate == null or plate.lit:
+		return
+	if plate.index != rune_next:
+		rune_next = 0
+		puzzle_have = 0
+		if actors:
+			for node in actors.get_children():
+				if node is FloorPuzzle and str(node.kind) == "rune":
+					node.reset_rune()
+		if hud:
+			hud.toast("The seals snap back")
+		return
+	plate.sink()
+	rune_next += 1
+	puzzle_ping()
 
 
 func _try_open_stairs(from_kill: bool) -> void:
@@ -762,9 +902,9 @@ func _try_open_stairs(from_kill: bool) -> void:
 	if stairs_node.unlocked:
 		return
 	if needs_lever and not lever_open:
-		stairs_node.locked_reason = "Sealed — throw the lever"
+		stairs_node.locked_reason = "Sealed — " + puzzle_hint
 		if from_kill and _living_count() <= 0 and hud:
-			hud.toast("A lever still seals the stairs")
+			hud.toast("Still sealed — " + puzzle_hint)
 		return
 	if _living_count() > 0:
 		stairs_node.locked_reason = "Sealed — clear the level"
@@ -802,8 +942,7 @@ func _place_contraptions() -> void:
 		for j in trap_n:
 			var trap_room: Room = rooms[(j + 1) % rooms.size()] as Room
 			_hazard(trap_kind, trap_room)
-	if depth % 3 == 2:
-		_place_lever(rooms)
+	_place_puzzles(rooms)
 
 
 func _side_rooms() -> Array:
@@ -829,20 +968,140 @@ func _hazard_damage() -> float:
 	return power * (1.0 + float(maxi(0, depth - 1)) * 0.03)
 
 
-func _place_lever(rooms: Array) -> void:
-	needs_lever = true
-	var room: Room = rooms[rooms.size() - 1] as Room
+func _place_puzzles(rooms: Array) -> void:
+	if rooms.is_empty():
+		return
+	var kind := "none"
+	var slot := depth % 4
+	if slot == 2:
+		kind = "lever"
+	elif slot == 3:
+		kind = "brazier"
+	elif slot == 0:
+		if world_index <= 0:
+			kind = "lever"
+		elif world == "pit":
+			kind = "runes"
+		else:
+			kind = "bars"
+	puzzle = kind
+	if kind == "lever":
+		_place_levers(rooms, 2 if world_index >= 2 else 1)
+	elif kind == "brazier":
+		_place_braziers(rooms, 3 if world_index >= 2 else 2)
+	elif kind == "bars":
+		_place_bars(rooms)
+	elif kind == "runes":
+		_place_runes(rooms)
+
+
+func _quiet_rooms(rooms: Array) -> Array:
+	var spots: Array = []
 	for item in rooms:
-		var candidate: Room = item as Room
-		if candidate.room_type != "exit":
-			room = candidate
+		var room: Room = item as Room
+		if room.room_type == "exit":
+			continue
+		spots.append(room)
+	if spots.is_empty():
+		return rooms
+	return spots
+
+
+func _place_levers(rooms: Array, count: int) -> void:
+	needs_lever = true
+	var spots: Array = _quiet_rooms(rooms)
+	var n: int = mini(count, spots.size())
+	puzzle_need = n
+	puzzle_have = 0
+	puzzle_hint = "throw both levers" if n > 1 else "throw the lever"
+	for i in n:
+		var room: Room = spots[i] as Room
+		var lever := FloorLever.new()
+		lever.setup(self)
+		actors.add_child(lever)
+		var shift := -80.0 if i == 0 else 74.0
+		lever.global_position = room.center() + Vector2(shift, 42)
+	if stairs_node:
+		stairs_node.locked_reason = "Sealed — " + puzzle_hint
+
+
+func _place_braziers(rooms: Array, count: int) -> void:
+	needs_lever = true
+	var spots: Array = _quiet_rooms(rooms)
+	var n: int = mini(count, spots.size())
+	puzzle_need = n
+	puzzle_have = 0
+	puzzle_hint = "light the braziers"
+	for i in n:
+		var room: Room = spots[i] as Room
+		var flame := FloorPuzzle.new()
+		flame.setup(self, "brazier", i)
+		actors.add_child(flame)
+		flame.global_position = room.random_point(84.0)
+	if stairs_node:
+		stairs_node.locked_reason = "Sealed — " + puzzle_hint
+
+
+func _place_runes(rooms: Array) -> void:
+	needs_lever = true
+	var spots: Array = _quiet_rooms(rooms)
+	var n: int = mini(3, spots.size())
+	puzzle_need = n
+	puzzle_have = 0
+	rune_next = 0
+	puzzle_hint = "step the runes in order"
+	for i in n:
+		var room: Room = spots[i] as Room
+		var plate := FloorPuzzle.new()
+		plate.setup(self, "rune", i)
+		actors.add_child(plate)
+		plate.global_position = room.center() + Vector2(-36, 28)
+	if stairs_node:
+		stairs_node.locked_reason = "Sealed — " + puzzle_hint
+
+
+func _place_bars(rooms: Array) -> void:
+	needs_lever = true
+	puzzle_need = 1
+	puzzle_have = 0
+	puzzle_hint = "turn the wheel"
+	var dist := _distances(links, Vector2i.ZERO)
+	var placed := false
+	for key in room_by.keys():
+		var cell: Vector2i = key
+		var room: Room = room_by[cell]
+		for dir_name in ["e", "s"]:
+			if not room.doors.has(dir_name):
+				continue
+			var nb: Vector2i = cell + DIRS[dir_name]
+			if not room_by.has(nb):
+				continue
+			if int(dist.get(nb, 0)) <= int(dist.get(cell, 0)):
+				continue
+			var gate := Portcullis.new()
+			gate.setup(dir_name)
+			actors.add_child(gate)
+			gate.global_position = room.doorway_center(dir_name)
+			bars.append(gate)
+			placed = true
 			break
+		if placed:
+			break
+	if not placed:
+		_place_levers(rooms, 1)
+		return
+	var spots: Array = _quiet_rooms(rooms)
+	var wheel_room: Room = spots[0] as Room
 	var lever := FloorLever.new()
 	lever.setup(self)
 	actors.add_child(lever)
-	lever.global_position = room.center() + Vector2(-70, 36)
+	lever.global_position = wheel_room.center() + Vector2(0, 30)
 	if stairs_node:
-		stairs_node.locked_reason = "Sealed — throw the lever"
+		stairs_node.locked_reason = "Sealed — " + puzzle_hint
+
+
+func _place_lever(rooms: Array) -> void:
+	_place_levers(rooms, 1)
 
 
 func _living_count() -> int:
@@ -950,6 +1209,10 @@ func threat_level() -> int:
 
 
 func sync_world() -> void:
+	if in_finale:
+		world = "heart"
+		world_layer = 0
+		return
 	world_index = clampi(world_index, 0, WORLD_IDS.size() - 1)
 	if not debug_worlds and world_index > unlocked:
 		world_index = unlocked
@@ -967,6 +1230,9 @@ func toggle_debug_worlds() -> bool:
 	if not debug_worlds and campaign_snap.is_empty():
 		campaign_snap = _campaign_snap()
 	debug_worlds = not debug_worlds
+	if not debug_worlds and not campaign_snap.is_empty():
+		finale_open = bool(campaign_snap.get("finale_open", finale_open))
+		finale_done = bool(campaign_snap.get("finale_done", finale_done))
 	return debug_worlds
 
 
@@ -980,6 +1246,8 @@ func _campaign_snap() -> Dictionary:
 		"depth": depth,
 		"open": run_open,
 		"cleared": flags,
+		"finale_open": finale_open,
+		"finale_done": finale_done,
 	}
 
 
@@ -1003,12 +1271,17 @@ func apply_campaign(save: Dictionary) -> void:
 		for i in mini(4, list.size()):
 			cleared[i] = bool(list[i])
 	run_open = bool(save.get("open", true))
+	finale_open = bool(save.get("finale_open", false))
+	finale_done = bool(save.get("finale_done", false))
+	in_finale = false
 	if depth == 0 and world_index < cleared.size() and cleared[world_index]:
 		run_open = bool(save.get("open", false))
 	sync_world()
 
 
 func mark_world_cleared() -> void:
+	if world_index == 3:
+		finale_open = true
 	if not debug_worlds:
 		if world_index >= 0 and world_index < cleared.size():
 			cleared[world_index] = true
@@ -1043,12 +1316,44 @@ func _show_world_menu() -> void:
 		hud.open_worlds(true)
 
 
+func finish_finale() -> void:
+	if traveling:
+		return
+	traveling = true
+	in_finale = false
+	finale_done = true
+	if player and player.has_method("begin_travel"):
+		player.begin_travel()
+	if player:
+		player.add_diamonds(48)
+		Sfx.world("level", player.global_position, -2.0, 0.7)
+	if hud and hud.has_method("fade_through"):
+		hud.fade_through(0.8, 1.05, _arrive_lobby, _after_heart)
+	else:
+		_arrive_lobby()
+		_after_heart()
+
+
+func _after_heart() -> void:
+	_finish_travel()
+	if hud:
+		hud.toast("The heart stills.")
+
+
 func fail_world() -> void:
 	if traveling:
 		return
 	traveling = true
-	depth = 0
-	run_open = true
+	death_from_heart = in_finale
+	in_finale = false
+	if death_from_heart:
+		if not debug_worlds:
+			world_index = 3
+			depth = 0
+			run_open = false
+	else:
+		depth = 0
+		run_open = true
 	if player:
 		player.revive_for_world()
 		player.begin_travel()
@@ -1063,7 +1368,10 @@ func fail_world() -> void:
 func _after_death() -> void:
 	_finish_travel()
 	if hud and hud.has_method("show_world_death"):
-		hud.show_world_death(world_title())
+		if death_from_heart:
+			hud.show_heart_death()
+		else:
+			hud.show_world_death(world_title())
 
 
 func reset_progress() -> void:
@@ -1078,6 +1386,9 @@ func reset_progress() -> void:
 func new_campaign() -> void:
 	debug_worlds = false
 	campaign_snap = {}
+	in_finale = false
+	finale_open = false
+	finale_done = false
 	world_index = 0
 	unlocked = 0
 	depth = 0
@@ -1110,6 +1421,62 @@ func begin_world(index: int) -> bool:
 	return true
 
 
+func begin_finale() -> bool:
+	if not in_lobby or traveling:
+		return false
+	if not finale_open and not debug_worlds:
+		return false
+	in_finale = true
+	traveling = true
+	if player and player.has_method("begin_travel"):
+		player.begin_travel()
+	if player:
+		Sfx.world("descend", player.global_position, -6.0, 0.62)
+	if hud and hud.has_method("fade_through"):
+		hud.fade_through(0.6, 0.85, _enter_finale, _finish_travel)
+	else:
+		_enter_finale()
+		_finish_travel()
+	return true
+
+
+func _enter_finale() -> void:
+	in_lobby = false
+	generate(1)
+
+
+func _roll_wares() -> void:
+	wares.clear()
+	ware_sold = [false, false, false]
+	var seen: Array[String] = []
+	var guard := 0
+	while wares.size() < 3 and guard < 24:
+		guard += 1
+		var reward: Dictionary = ItemDB.roll_stall(world_index)
+		var item: Dictionary = reward.get("item", {})
+		var id := str(item.get("id", ""))
+		if id != "" and seen.has(id):
+			continue
+		seen.append(id)
+		wares.append(reward)
+	while wares.size() < 3:
+		wares.append(ItemDB.roll_stall(world_index))
+
+
+func ware_cost(reward: Dictionary) -> int:
+	var rarity := str(reward.get("rarity", "common"))
+	var base := 10
+	if rarity == "uncommon":
+		base = 16
+	elif rarity == "rare":
+		base = 28
+	elif rarity == "epic":
+		base = 44
+	elif rarity == "legendary":
+		base = 70
+	return base + world_index * 6
+
+
 func _save_kit() -> void:
 	if not accept_saves or player == null:
 		return
@@ -1128,6 +1495,8 @@ func _hall_ambient() -> Color:
 		col = Color(0.1, 0.16, 0.13)
 	elif world == "pit":
 		col = Color(0.08, 0.1, 0.13)
+	elif world == "heart":
+		col = Color(0.14, 0.04, 0.045)
 	return col.lerp(Color(0.05, 0.045, 0.06), 0.42)
 
 
@@ -1143,7 +1512,9 @@ func _sync_fx() -> void:
 func _fx_field() -> Rect2:
 	if in_lobby:
 		return Rect2(-30, -30, 1240, 520)
-	return Rect2(-30, -30, ROOM_W * 2.0 + 60.0, ROOM_H * 2.0 + 60.0)
+	if in_finale:
+		return Rect2(-50, -50, 1200, 800)
+	return Rect2(-30, -30, ROOM_W * float(grid_size.x) + 60.0, ROOM_H * float(grid_size.y) + 60.0)
 
 
 func world_title() -> String:
@@ -1153,6 +1524,8 @@ func world_title() -> String:
 		return "Basements"
 	if world == "pit":
 		return "Pit"
+	if world == "heart":
+		return "Heart"
 	return "Crypt"
 
 
@@ -1164,6 +1537,8 @@ func _world_line() -> String:
 		line = "The Basements. Pipes tick under the stone."
 	elif world == "pit":
 		line = "The Pit. Wet stone, iron, and what was locked below."
+	elif world == "heart":
+		line = "The Heart. Every world, in one body."
 	if world_layer > 0:
 		line += " Deeper than before."
 	return line
@@ -1185,6 +1560,8 @@ func _apply_mood() -> void:
 		col = Color(0.1, 0.15, 0.13)
 	elif world == "pit":
 		col = Color(0.07, 0.09, 0.12)
+	elif world == "heart":
+		col = Color(0.11, 0.035, 0.04)
 	if mood == "cursed":
 		col = col.lerp(Color(0.18, 0.08, 0.2), 0.28)
 	elif mood == "rich":
