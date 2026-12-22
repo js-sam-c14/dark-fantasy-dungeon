@@ -1057,6 +1057,18 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SLASH:
+		var dungeon := _dungeon()
+		if dungeon:
+			var open: bool = dungeon.toggle_debug_worlds()
+			if open:
+				toast("Debug: every world is open")
+			else:
+				toast("Debug: worlds follow the campaign")
+			if mode == "world":
+				_refresh_worlds()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and mode == "inventory":
 		if drag_flying:
 			return
@@ -2135,7 +2147,9 @@ func _refresh_worlds() -> void:
 		"Pale stone and violet glass.",
 	]
 	if world_hint:
-		if world_announce and dungeon:
+		if dungeon and dungeon.debug_worlds:
+			world_hint.text = "Debug: every world is open. Press / to lock them again."
+		elif world_announce and dungeon:
 			world_hint.text = "The %s is finished. Continue on the map." % dungeon.world_title()
 		else:
 			world_hint.text = "Fifteen levels. Death restarts this world only."
@@ -2147,7 +2161,7 @@ func _refresh_worlds() -> void:
 		var open_run := true
 		var depth_n := 0
 		if dungeon:
-			locked = i > dungeon.unlocked
+			locked = dungeon.world_locked(i)
 			here = i == dungeon.world_index
 			cleared = i < dungeon.cleared.size() and bool(dungeon.cleared[i])
 			open_run = bool(dungeon.run_open)
@@ -2170,7 +2184,7 @@ func _pick_world(index: int) -> void:
 	var dungeon := _dungeon()
 	if dungeon == null:
 		return
-	if index > dungeon.unlocked:
+	if dungeon.world_locked(index):
 		return
 	if not dungeon.in_lobby:
 		toast("The world map waits in the hall")

@@ -28,6 +28,8 @@ var world := "crypt"
 var world_layer := 0
 var world_index := 0
 var unlocked := 0
+var debug_worlds := false
+var campaign_snap: Dictionary = {}
 var run_open := true
 var accept_saves := false
 var cleared: Array[bool] = [false, false, false, false]
@@ -851,10 +853,46 @@ func threat_level() -> int:
 
 func sync_world() -> void:
 	world_index = clampi(world_index, 0, WORLD_IDS.size() - 1)
-	if world_index > unlocked:
+	if not debug_worlds and world_index > unlocked:
 		world_index = unlocked
 	world = _world_key()
 	world_layer = 0
+
+
+func world_locked(index: int) -> bool:
+	if debug_worlds:
+		return false
+	return index > unlocked
+
+
+func toggle_debug_worlds() -> bool:
+	if not debug_worlds and campaign_snap.is_empty():
+		campaign_snap = _campaign_snap()
+	debug_worlds = not debug_worlds
+	return debug_worlds
+
+
+func _campaign_snap() -> Dictionary:
+	var flags: Array[bool] = [false, false, false, false]
+	for i in mini(4, cleared.size()):
+		flags[i] = cleared[i]
+	return {
+		"world": world_index,
+		"unlocked": unlocked,
+		"depth": depth,
+		"open": run_open,
+		"cleared": flags,
+	}
+
+
+func campaign_for_save() -> Dictionary:
+	var freeze: bool = debug_worlds or (not campaign_snap.is_empty() and world_index > unlocked)
+	if freeze:
+		if campaign_snap.is_empty():
+			campaign_snap = _campaign_snap()
+		return campaign_snap
+	campaign_snap = {}
+	return {}
 
 
 func apply_campaign(save: Dictionary) -> void:
@@ -873,10 +911,11 @@ func apply_campaign(save: Dictionary) -> void:
 
 
 func mark_world_cleared() -> void:
-	if world_index >= 0 and world_index < cleared.size():
-		cleared[world_index] = true
-	if world_index + 1 < WORLD_IDS.size():
-		unlocked = maxi(unlocked, world_index + 1)
+	if not debug_worlds:
+		if world_index >= 0 and world_index < cleared.size():
+			cleared[world_index] = true
+		if world_index + 1 < WORLD_IDS.size():
+			unlocked = maxi(unlocked, world_index + 1)
 	depth = 0
 	run_open = false
 	if player:
@@ -939,6 +978,8 @@ func reset_progress() -> void:
 
 
 func new_campaign() -> void:
+	debug_worlds = false
+	campaign_snap = {}
 	world_index = 0
 	unlocked = 0
 	depth = 0
@@ -956,7 +997,7 @@ func new_campaign() -> void:
 func begin_world(index: int) -> bool:
 	if not in_lobby:
 		return false
-	if index < 0 or index >= WORLD_IDS.size() or index > unlocked:
+	if index < 0 or index >= WORLD_IDS.size() or world_locked(index):
 		return false
 	if index == world_index and run_open:
 		return true

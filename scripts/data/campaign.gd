@@ -9,14 +9,29 @@ static func save_run(dungeon, player: Player) -> void:
 		return
 	var cfg := ConfigFile.new()
 	cfg.load(PATH)
-	cfg.set_value("run", "world", int(dungeon.world_index))
-	cfg.set_value("run", "unlocked", int(dungeon.unlocked))
-	cfg.set_value("run", "depth", int(dungeon.depth))
-	cfg.set_value("run", "open", 1 if bool(dungeon.run_open) else 0)
+	var world_n: int = int(dungeon.world_index)
+	var unlocked_n: int = int(dungeon.unlocked)
+	var depth_n: int = int(dungeon.depth)
+	var open_n: bool = bool(dungeon.run_open)
+	var cleared_src: Array = dungeon.cleared
+	if dungeon.has_method("campaign_for_save"):
+		var snap: Dictionary = dungeon.campaign_for_save()
+		if not snap.is_empty():
+			world_n = int(snap.get("world", world_n))
+			unlocked_n = int(snap.get("unlocked", unlocked_n))
+			depth_n = int(snap.get("depth", depth_n))
+			open_n = bool(snap.get("open", open_n))
+			var held: Variant = snap.get("cleared", [])
+			if held is Array:
+				cleared_src = held
+	cfg.set_value("run", "world", world_n)
+	cfg.set_value("run", "unlocked", unlocked_n)
+	cfg.set_value("run", "depth", depth_n)
+	cfg.set_value("run", "open", 1 if open_n else 0)
 	var flags := PackedByteArray()
 	for i in 4:
 		var bit := 0
-		if i < dungeon.cleared.size() and bool(dungeon.cleared[i]):
+		if i < cleared_src.size() and bool(cleared_src[i]):
 			bit = 1
 		flags.append(bit)
 	cfg.set_value("run", "cleared", flags)
