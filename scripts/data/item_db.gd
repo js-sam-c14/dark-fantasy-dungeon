@@ -230,6 +230,8 @@ static func buy_price(rarity: String, world_index: int) -> int:
 			base = 86
 		"relic":
 			base = 132
+		"common", _:
+			pass
 	return base + world_index * 8
 
 
@@ -353,6 +355,8 @@ static func _wrap_weapon(w: Dictionary) -> Dictionary:
 			blurb += "\nHomes toward foes"
 		"star":
 			blurb += "\nDrops a starfall"
+		_:
+			pass
 	return {
 		"kind": "weapon",
 		"rarity": w["rarity"],

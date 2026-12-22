@@ -370,6 +370,7 @@ static func guide_plate(kind: String) -> Texture2D:
 			_fill_rect(img, 22, 20, 124, 64, Color(0.12, 0.1, 0.09))
 			_fill_rect(img, 28, 26, 22, 14, Color(0.55, 0.22, 0.16))
 			_fill_rect(img, 118, 24, 20, 16, Color(0.72, 0.58, 0.28))
+			_fill_rect(img, 26, 64, 18, 14, Color(0.18, 0.55, 0.38))
 			_fill_rect(img, 112, 58, 24, 16, Color(0.46, 0.32, 0.62))
 			_fill_rect(img, 70, 74, 18, 10, ink)
 			_fill_rect(img, 138, 42, 8, 18, Color(0.35, 0.48, 0.38))

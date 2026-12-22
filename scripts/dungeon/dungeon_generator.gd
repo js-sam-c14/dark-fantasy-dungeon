@@ -392,6 +392,8 @@ func _populate(built: Dictionary) -> void:
 				_spawn_stairs(room, true)
 			"exit":
 				_spawn_stairs(room, false)
+			_:
+				pass
 
 
 func _enemy_count() -> int:
@@ -724,7 +726,7 @@ func _build_lobby() -> void:
 	var buyer := GearBuyer.new()
 	buyer.setup(hud)
 	actors.add_child(buyer)
-	buyer.global_position = hall.global_position + Vector2(486, 408)
+	buyer.global_position = hall.global_position + Vector2(68, 422)
 	var oath := Oathkeeper.new()
 	oath.setup(hud, true)
 	actors.add_child(oath)

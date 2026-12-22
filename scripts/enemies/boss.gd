@@ -491,6 +491,12 @@ func _ai(delta: float) -> void:
 				phase_state = "chase"
 				state_time = 0.32 if phase2 else 0.55
 				pattern = (pattern + 1) % maxi(1, kit.size())
+		_:
+			phase_state = "chase"
+			state_time = 0.4
+			velocity = Vector2.ZERO
+			warning = false
+			_hide_telegraph()
 
 
 func _resolve(dir: Vector2, phase2: bool) -> void:

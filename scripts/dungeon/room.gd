@@ -179,6 +179,8 @@ func _paint_floor() -> void:
 		"start":
 			base = base.lightened(0.04)
 			alt = alt.lightened(0.04)
+		_:
+			pass
 	_rect(Rect2(Vector2.ZERO, size), base, 0)
 	var step := 48.0
 	var y := 0.0
@@ -1139,6 +1141,8 @@ func _torches() -> void:
 		"exit":
 			n = 2
 			energy = 0.85
+		_:
+			pass
 	for i in n:
 		if _near_door(pts[i]):
 			continue

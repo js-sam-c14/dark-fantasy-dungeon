@@ -402,6 +402,8 @@ func _apply_variant() -> void:
 			speed *= 1.08
 			tint = tint.lerp(Color(0.7, 0.35, 0.95), 0.72)
 			display_name = "Hexed " + display_name
+		"normal", _:
+			pass
 	health = max_health
 
 
@@ -784,6 +786,8 @@ func _voice(volume_db: float) -> void:
 		"boss":
 			id = "roar"
 			pitch = randf_range(0.64, 0.8)
+		_:
+			id = "hiss"
 	Sfx.world(id, global_position, volume_db, pitch)
 
 

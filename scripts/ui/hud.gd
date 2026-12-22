@@ -2750,7 +2750,7 @@ func _build_guide() -> void:
 		"You start in the hall. Your weapon stays sheathed. Items do not work here.",
 		"North-east, the red stall: upgrade gear to level 5. Health is 28 diamonds, spirit is 24.",
 		"West wall: buy a weapon or a piece of armour from this world.",
-		"South side, the green stall marked SELL: sell a weapon, armour, or talisman. Your last weapon stays.",
+		"Bottom-left, against the wall, the stall marked SELL: sell a weapon, armour, or talisman. Your last weapon stays.",
 		"South-east: the oath lectern. One drawback, more diamonds from kills.",
 		"North: the Worlds map. South door goes down. East door is the training yard.",
 	], "hall")

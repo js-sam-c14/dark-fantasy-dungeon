@@ -68,6 +68,8 @@ func _paint() -> void:
 			hot = Color(0.8, 0.6, 1.05, 0.0)
 			hit_kind = "magic"
 			radius = 32.0
+		"bone", _:
+			pass
 	warn = Polygon2D.new()
 	warn.color = hot
 	warn.polygon = _ngon(10, radius)

@@ -686,6 +686,8 @@ func _recompute() -> void:
 				reach_mult += v
 			"spirit_hit":
 				spirit_on_hit += v
+			_:
+				pass
 	reduction = clampf(reduction, 0.0, 0.6)
 	melee_resist = 0.0
 	magic_resist = 0.0
