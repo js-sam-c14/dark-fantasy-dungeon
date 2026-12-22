@@ -53,6 +53,10 @@ var wares: Array = []
 var ware_sold: Array[bool] = [false, false, false]
 var net_guest := false
 var net_sigils := false
+var card_id := ""
+var pending_cards := false
+var cards_then_worlds := false
+var offered: Array[String] = []
 
 const WORLD_LEN := 15
 const WORLD_IDS: Array[String] = ["crypt", "tombs", "basements", "pit"]
@@ -298,6 +302,7 @@ func _build() -> void:
 		player.heal(10.0)
 	_populate(room_by)
 	_ensure_chest()
+	_card_extras()
 	_place_contraptions()
 	_paint_sigils()
 	hud.set_depth(depth, world_title())
@@ -409,9 +414,9 @@ func _populate(built: Dictionary) -> void:
 
 
 func _enemy_count() -> int:
-	if world_index >= 2:
-		return 3
-	return 2
+	var n := 3 if world_index >= 2 else 2
+	n += int(BoonCards.floor_mods(card_id).get("foes", 0))
+	return maxi(1, n)
 
 
 func _random_enemy() -> String:
@@ -483,6 +488,7 @@ func _spawn_enemy(kind: String, room: Room, elite: bool) -> void:
 	enemy.elite = elite
 	actors.add_child(enemy)
 	enemy.global_position = room.random_point(96.0)
+	_apply_card_foe(enemy)
 	enemy.died.connect(_on_minion_died)
 
 
@@ -495,6 +501,7 @@ func spawn_aide(kind: String, at: Vector2) -> void:
 	enemy.floor_index = threat_level()
 	actors.add_child(enemy)
 	enemy.global_position = at
+	_apply_card_foe(enemy)
 	enemy.died.connect(_on_minion_died)
 
 
@@ -503,6 +510,7 @@ func _spawn_boss(room: Room) -> void:
 	boss.floor_index = threat_level()
 	actors.add_child(boss)
 	boss.global_position = room.center() + Vector2(0, -16)
+	_apply_card_foe(boss)
 	boss_node = boss
 	boss.health_changed.connect(hud.on_boss_health)
 	boss.died.connect(_on_boss_died)
@@ -585,7 +593,7 @@ func _circle_line(radius: float, color: Color, width: float) -> Line2D:
 
 func _chest(room: Room, luck: int) -> TreasureChest:
 	var chest := TreasureChest.new()
-	var bonus: int = luck
+	var bonus: int = luck + int(BoonCards.floor_mods(card_id).get("luck", 0))
 	if mood == "rich":
 		bonus += 2
 	var owned: Array = []
@@ -613,9 +621,16 @@ func _on_boss_died() -> void:
 	if hud:
 		hud.reveal_boss(false)
 	_restore_vitals(true)
-	if in_finale:
+	var heart := in_finale
+	var worlds_after := (not heart) and depth >= WORLD_LEN
+	clear_card()
+	if heart:
 		finish_finale()
-	elif depth >= WORLD_LEN:
+		return
+	pending_cards = true
+	cards_then_worlds = worlds_after
+	offered = BoonCards.deal(3)
+	if worlds_after:
 		finish_world()
 	else:
 		travel_to_lobby()
@@ -629,6 +644,141 @@ func _restore_vitals(announce: bool) -> void:
 	var coop := get_tree().get_first_node_in_group("coop")
 	if coop and coop.has_method("fill_party"):
 		coop.fill_party(announce)
+
+
+func clear_card() -> void:
+	accept_card("", false, true)
+	var coop := get_tree().get_first_node_in_group("coop")
+	if coop and coop.has_method("sync_card") and bool(coop.get("hosting")):
+		coop.sync_card("")
+
+
+func accept_card(id: String, grant: bool = false, quiet: bool = false) -> void:
+	if not BoonCards.has_card(id):
+		id = ""
+	var changed := id != card_id or (player != null and player.card_id != id)
+	card_id = id
+	if player and changed:
+		player.card_id = id
+		player._recompute()
+	if grant and id != "":
+		_grant_card_goods()
+	if hud and hud.has_method("show_held_card"):
+		hud.show_held_card(id)
+		if not quiet and str(hud.mode) == "cards" and hud.has_method("hide_cards"):
+			hud.hide_cards()
+		if not quiet and id != "":
+			var card := BoonCards.get_card(id)
+			hud.toast("%s. It holds until the next boss." % str(card.get("name", "Card")))
+	if not quiet and id != "":
+		var coop := get_tree().get_first_node_in_group("coop")
+		if coop and coop.has_method("sync_card") and bool(coop.get("hosting")):
+			coop.sync_card(id)
+
+
+func _grant_card_goods() -> void:
+	if player == null:
+		return
+	var mods := BoonCards.floor_mods(card_id)
+	var stims := int(mods.get("stims", 0))
+	var vials := int(mods.get("vials", 0))
+	if stims <= 0 and vials <= 0:
+		return
+	player.consumables["stimpack"] = int(player.consumables.get("stimpack", 0)) + stims
+	player.consumables["spirit_vial"] = int(player.consumables.get("spirit_vial", 0)) + vials
+	player.inventory_changed.emit()
+	var coop := get_tree().get_first_node_in_group("coop")
+	if coop and coop.has_method("grant_goods") and bool(coop.get("hosting")):
+		coop.grant_goods(stims, vials)
+
+
+func choose_card(id: String) -> void:
+	if net_guest or not pending_cards or not BoonCards.has_card(id):
+		return
+	var then_worlds := cards_then_worlds
+	pending_cards = false
+	cards_then_worlds = false
+	offered = []
+	accept_card(id, true, false)
+	Campaign.save_run(self, player)
+	if then_worlds and hud and hud.has_method("open_worlds"):
+		hud.open_worlds(true)
+
+
+func resume_cards() -> void:
+	if not pending_cards or net_guest:
+		return
+	if hud and str(hud.mode) == "cards":
+		return
+	_begin_card_offer()
+
+
+func _begin_card_offer() -> void:
+	_finish_travel()
+	if net_guest or not pending_cards:
+		return
+	if offered.size() != 3:
+		offered = BoonCards.deal(3)
+	var coop := get_tree().get_first_node_in_group("coop")
+	if coop and bool(coop.get("active")) and coop.has_method("offer_cards"):
+		coop.offer_cards(offered)
+		return
+	if hud and hud.has_method("show_cards"):
+		hud.show_cards(offered, true)
+
+
+func _apply_card_foe(node: Enemy) -> void:
+	if node == null:
+		return
+	var mods := BoonCards.floor_mods(card_id)
+	var hp := float(mods.get("foe_hp", 1.0))
+	var dmg := float(mods.get("foe_dmg", 1.0))
+	if is_equal_approx(hp, 1.0) and is_equal_approx(dmg, 1.0):
+		return
+	node.max_health *= hp
+	node.health = node.max_health
+	node.damage *= dmg
+	if node.has_signal("health_changed"):
+		node.health_changed.emit(node.health, node.max_health)
+
+
+func _card_extras() -> void:
+	var mods := BoonCards.floor_mods(card_id)
+	if bool(mods.get("elite", false)):
+		var room := _any_room(["combat", "start"])
+		if room == null:
+			room = _any_room(["boss", "exit"])
+		if room:
+			_spawn_enemy(_elite_kind(), room, true)
+	var extra := int(mods.get("chests", 0))
+	for _i in extra:
+		var spot := _any_room(["combat", "start", "exit"])
+		if spot:
+			_chest(spot, 1)
+
+
+func _elite_kind() -> String:
+	var threat := threat_level()
+	if threat >= 28:
+		return "colossus"
+	if threat >= 22:
+		return "revenant"
+	if threat >= 16:
+		return "knight"
+	if threat >= 12:
+		return "brute"
+	return "demon"
+
+
+func _any_room(kinds: Array) -> Room:
+	var found: Array = []
+	for key in room_by.keys():
+		var room: Room = room_by[key]
+		if kinds.has(room.room_type):
+			found.append(room)
+	if found.is_empty():
+		return null
+	return found[randi() % found.size()]
 
 
 func travel_to_lobby() -> void:
@@ -647,6 +797,9 @@ func travel_to_lobby() -> void:
 
 
 func _opened_hearth() -> void:
+	if pending_cards:
+		_begin_card_offer()
+		return
 	if hud:
 		hud.toast("The hearth is open")
 	_finish_travel()
@@ -1422,6 +1575,22 @@ func apply_campaign(save: Dictionary) -> void:
 	if depth == 0 and world_index < cleared.size() and cleared[world_index]:
 		run_open = bool(save.get("open", false))
 	sync_world()
+	var saved_card := str(save.get("card", ""))
+	accept_card(saved_card, false, true)
+	offered = []
+	pending_cards = false
+	cards_then_worlds = false
+	if saved_card == "":
+		var raw := str(save.get("card_offer", ""))
+		var clean: Array[String] = []
+		for part in raw.split(",", false):
+			var bit := str(part).strip_edges()
+			if BoonCards.has_card(bit):
+				clean.append(bit)
+		if clean.size() == 3:
+			offered = clean
+			pending_cards = true
+			cards_then_worlds = bool(save.get("card_then", false))
 
 
 func mark_world_cleared() -> void:
@@ -1457,6 +1626,9 @@ func finish_world() -> void:
 
 func _show_world_menu() -> void:
 	_finish_travel()
+	if pending_cards:
+		_begin_card_offer()
+		return
 	if hud and hud.has_method("open_worlds"):
 		hud.open_worlds(true)
 
@@ -1550,8 +1722,13 @@ func new_campaign() -> void:
 	run_open = true
 	for i in cleared.size():
 		cleared[i] = false
+	card_id = ""
+	pending_cards = false
+	cards_then_worlds = false
+	offered = []
 	sync_world()
 	if player:
+		player.card_id = ""
 		player.wipe_campaign()
 	Campaign.wipe()
 	accept_saves = true
@@ -1727,6 +1904,8 @@ func _apply_mood() -> void:
 	if world_layer > 0:
 		var sink := clampf(float(world_layer) * 0.16, 0.0, 0.4)
 		col = col.lerp(Color(0.05, 0.04, 0.06), sink)
+	if bool(BoonCards.floor_mods(card_id).get("dark", false)) and not in_lobby:
+		col = col.lerp(Color(0.012, 0.008, 0.02), 0.58)
 	ambient.color = col
 
 

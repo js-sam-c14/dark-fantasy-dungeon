@@ -81,6 +81,9 @@ var shown_aim := Vector2.DOWN
 var held_len := 22.0
 var traveling := false
 var oath := ""
+var card_id := ""
+var card_low_bonus := 0.0
+var card_gem_mult := 1.0
 var net_role := "solo"
 var net_id := 1
 var net_aim := Vector2.DOWN
@@ -299,6 +302,8 @@ func _attack(heavy: bool) -> void:
 	var crit := randf() < crit_chance
 	if crit:
 		dmg *= 1.0 + crit_power
+	if card_low_bonus > 0.0 and max_health > 0.0 and health / max_health <= 0.4:
+		dmg *= 1.0 + card_low_bonus
 	var aim := _aim_dir()
 	lunge = aim * (8.0 if heavy else 5.0)
 	if magic:
@@ -798,6 +803,7 @@ func _recompute() -> void:
 	max_spirit = BASE_SPIRIT + bonus_spirit + spirit_from_charm
 	if oath == "well":
 		max_spirit = maxf(20.0, max_spirit - 35.0)
+	_apply_card()
 	if max_health > old_max:
 		health += max_health - old_max
 	health = minf(health, max_health)
@@ -809,6 +815,32 @@ func _recompute() -> void:
 	_sync_armor()
 
 
+func _apply_card() -> void:
+	card_low_bonus = 0.0
+	card_gem_mult = 1.0
+	var mods := BoonCards.player_mods(card_id)
+	if mods.is_empty():
+		return
+	damage_mult += float(mods.get("dmg", 0.0))
+	speed_mult = maxf(0.7, speed_mult + float(mods.get("speed", 0.0)))
+	haste = maxf(0.45, haste + float(mods.get("haste", 0.0)))
+	reach_mult += float(mods.get("reach", 0.0))
+	crit_chance += float(mods.get("crit", 0.0))
+	reduction = clampf(reduction + float(mods.get("reduction", 0.0)), -0.4, 0.72)
+	max_health = maxf(48.0, max_health + float(mods.get("hp", 0.0)))
+	max_spirit = maxf(20.0, max_spirit + float(mods.get("spirit", 0.0)))
+	spirit_on_kill += float(mods.get("spirit_kill", 0.0))
+	spirit_on_hit += float(mods.get("spirit_hit", 0.0))
+	life_on_kill += float(mods.get("life", 0.0))
+	life_regen += float(mods.get("regen", 0.0))
+	gem_on_kill += int(mods.get("gems", 0))
+	melee_resist = clampf(melee_resist + float(mods.get("melee", 0.0)), 0.0, 0.75)
+	magic_resist = clampf(magic_resist + float(mods.get("magic", 0.0)), 0.0, 0.75)
+	card_low_bonus = float(mods.get("low", 0.0))
+	if float(mods.get("gem_mult", 0.0)) > 0.0:
+		card_gem_mult = float(mods.get("gem_mult", 1.0))
+
+
 func add_diamonds(n: int) -> void:
 	if dead:
 		return
@@ -818,6 +850,7 @@ func add_diamonds(n: int) -> void:
 	var scaled: int = int(round(float(gain) * oath_rate()))
 	if scaled < gain:
 		scaled = gain
+	scaled = maxi(0, int(round(float(scaled) * card_gem_mult)))
 	diamonds += scaled
 	diamonds_changed.emit(diamonds)
 

@@ -130,6 +130,16 @@ var save_erase: Array = []
 var erase_arm := -1
 var title_save: Label
 var vol_sliders: Dictionary = {}
+var card_root: Control
+var card_hand: Control
+var card_title: Label
+var card_sub: Label
+var card_note: Label
+var card_faces: Array = []
+var card_can_pick := false
+var card_busy := false
+var card_chip: Label
+var held_card_id := ""
 
 const STATS := ["sweep", "range", "strength", "speed"]
 const STAT_NAMES := ["Sweep", "Range", "Strength", "Speed"]
@@ -196,6 +206,11 @@ func _build() -> void:
 	gem_label.text = "0"
 	online_label = _label(Vector2(22, 78), 12, Color(0.78, 0.86, 0.72))
 	online_label.text = ""
+	card_chip = _label(Vector2(22, 98), 12, Color(0.9, 0.78, 0.48))
+	card_chip.text = ""
+	card_chip.size = Vector2(280, 18)
+	card_chip.clip_text = true
+	card_chip.visible = false
 	depth_label = _anchored_label(Control.PRESET_CENTER_TOP, Vector2(-180, 10), Vector2(180, 32), 15)
 	depth_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	depth_label.add_theme_color_override("font_color", Color(0.72, 0.64, 0.5))
@@ -255,6 +270,7 @@ func _build() -> void:
 	_build_settings()
 	_build_ending()
 	_build_saves()
+	_build_cards()
 	_build_veil()
 
 
@@ -1726,6 +1742,8 @@ func _on_escape() -> void:
 			_close_online()
 		"gate":
 			_step_back_gate()
+		"cards":
+			toast("Choose a card.")
 		"spectate":
 			toast("You are down. A friend can raise your gravestone for 10 diamonds.")
 		"guide":
@@ -1750,8 +1768,8 @@ func _set_mode(next: String) -> void:
 			Sfx.ui("ui")
 		else:
 			Sfx.ui("ui_open")
-	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root, wares_root, oath_root, world_root, guide_root, confirm_root, sell_root, settings_root, ending_root, saves_root, online_root, gate_root, spectate_root]
-	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop", "wares", "oath", "world", "guide", "confirm", "sell", "settings", "ending", "saves", "online", "gate", "spectate"]
+	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root, wares_root, oath_root, world_root, guide_root, confirm_root, sell_root, settings_root, ending_root, saves_root, online_root, gate_root, spectate_root, card_root]
+	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop", "wares", "oath", "world", "guide", "confirm", "sell", "settings", "ending", "saves", "online", "gate", "spectate", "cards"]
 	mode = next
 	for i in panels.size():
 		var node: Control = panels[i]
@@ -1772,7 +1790,7 @@ func _animate_panel(node: Control, opening: bool) -> void:
 		var old: Tween = node.get_meta("pop")
 		if old != null and is_instance_valid(old):
 			old.kill()
-	var fullscreen: bool = node == title_root or node == death_root or node == ending_root or node == gate_root or node == spectate_root
+	var fullscreen: bool = node == title_root or node == death_root or node == ending_root or node == gate_root or node == spectate_root or node == card_root
 	if opening:
 		node.visible = true
 		node.modulate = Color(1, 1, 1, 0)
@@ -2200,6 +2218,161 @@ func _pick_reward(index: int) -> void:
 	pending_chest = null
 	if mode == "chest":
 		_set_mode("play")
+
+
+func _build_cards() -> void:
+	card_root = Control.new()
+	card_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	card_root.visible = false
+	card_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	card_root.z_index = 30
+	card_root.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(card_root)
+	var veil := ColorRect.new()
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.color = Color(0.02, 0.012, 0.03, 0.82)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card_root.add_child(veil)
+	card_title = Label.new()
+	card_title.text = "CHOOSE ONE"
+	card_title.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	card_title.offset_left = -260
+	card_title.offset_top = 28
+	card_title.offset_right = 260
+	card_title.offset_bottom = 72
+	card_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	card_title.add_theme_font_size_override("font_size", 28)
+	card_title.add_theme_color_override("font_color", Color(0.95, 0.86, 0.66))
+	card_title.add_theme_color_override("font_outline_color", Color(0.12, 0.06, 0.02))
+	card_title.add_theme_constant_override("outline_size", 6)
+	card_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card_root.add_child(card_title)
+	card_sub = Label.new()
+	card_sub.text = "Three are dealt. One stays, until the next boss falls."
+	card_sub.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	card_sub.offset_left = -320
+	card_sub.offset_top = 70
+	card_sub.offset_right = 320
+	card_sub.offset_bottom = 96
+	card_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	card_sub.add_theme_font_size_override("font_size", 14)
+	card_sub.add_theme_color_override("font_color", Color(0.78, 0.7, 0.58))
+	card_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card_root.add_child(card_sub)
+	card_note = Label.new()
+	card_note.text = "The host chooses."
+	card_note.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	card_note.offset_left = -220
+	card_note.offset_top = -36
+	card_note.offset_right = 220
+	card_note.offset_bottom = -12
+	card_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	card_note.add_theme_font_size_override("font_size", 14)
+	card_note.add_theme_color_override("font_color", Color(0.86, 0.78, 0.62))
+	card_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card_note.visible = false
+	card_root.add_child(card_note)
+	card_hand = Control.new()
+	card_hand.set_anchors_preset(Control.PRESET_CENTER)
+	card_hand.offset_left = -360
+	card_hand.offset_top = -130
+	card_hand.offset_right = 360
+	card_hand.offset_bottom = 200
+	card_hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card_root.add_child(card_hand)
+
+
+func show_cards(hand: Array, can_pick: bool) -> void:
+	if card_hand == null:
+		return
+	card_can_pick = can_pick
+	card_busy = false
+	for child in card_hand.get_children():
+		child.queue_free()
+	card_faces.clear()
+	if card_note:
+		card_note.visible = not can_pick
+	var rests := [Vector2(8, 36), Vector2(248, 18), Vector2(488, 36)]
+	var rots := [-0.09, 0.012, 0.085]
+	var step := 0
+	for raw in hand:
+		if not (raw is String) and not (raw is StringName):
+			continue
+		var data := BoonCards.get_card(str(raw))
+		if data.is_empty():
+			continue
+		var face := BoonCard.new()
+		card_hand.add_child(face)
+		face.setup(data, can_pick)
+		var i := mini(step, rests.size() - 1)
+		face.set_rest(rests[i], rots[i])
+		face.picked.connect(_on_card_picked)
+		face.play_deal(step)
+		card_faces.append(face)
+		step += 1
+	Sfx.ui("magic", -8.0, 0.64)
+	_set_mode("cards")
+
+
+func hide_cards() -> void:
+	card_busy = false
+	card_can_pick = false
+	if mode == "cards":
+		_set_mode("play")
+
+
+func show_held_card(id: String) -> void:
+	held_card_id = id
+	if card_chip == null:
+		return
+	if not BoonCards.has_card(id):
+		card_chip.visible = false
+		card_chip.text = ""
+		return
+	var card := BoonCards.get_card(id)
+	card_chip.text = str(card.get("name", "")).to_upper()
+	var kind := str(card.get("kind", "Boon"))
+	var col := Color(0.9, 0.78, 0.48)
+	if kind == "Pact":
+		col = Color(0.78, 0.66, 0.96)
+	elif kind == "Omen":
+		col = Color(0.92, 0.55, 0.42)
+	card_chip.add_theme_color_override("font_color", col)
+	card_chip.visible = true
+
+
+func _on_card_picked(id: String) -> void:
+	if card_busy:
+		return
+	if not card_can_pick:
+		toast("The host chooses.")
+		Sfx.ui("tick", -6.0, 0.72)
+		return
+	card_busy = true
+	Sfx.ui("unlock", -2.0, 0.88)
+	Sfx.ui("chest", -8.0, 1.22)
+	Sfx.ui("magic", -4.0, 0.74)
+	Sfx.ui("level", -7.0, 1.08)
+	Sfx.ui("tick", -1.0, 0.58)
+	for face in card_faces:
+		if face == null or not is_instance_valid(face):
+			continue
+		if str(face.card_id) == id:
+			face.take()
+		else:
+			face.discard()
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_interval(0.42)
+	tw.tween_callback(_commit_card.bind(id))
+
+
+func _commit_card(id: String) -> void:
+	var dungeon := _dungeon()
+	if dungeon and dungeon.has_method("choose_card"):
+		dungeon.choose_card(id)
+	elif mode == "cards":
+		hide_cards()
 
 
 func _build_veil() -> void:
@@ -2857,6 +3030,9 @@ func _on_diamonds(amount: int) -> void:
 
 func _begin() -> void:
 	_set_mode("play")
+	var dungeon := _dungeon()
+	if dungeon and dungeon.has_method("resume_cards"):
+		dungeon.resume_cards()
 
 
 func _dungeon() -> DungeonGenerator:
@@ -3163,6 +3339,7 @@ func _build_guide() -> void:
 		"The hall door waits. The screen shows how many have stepped in, out of the party. The floor starts when everyone has.",
 		"Chests, levers, braziers, gates, and stairs are on every screen. A chest you open stays open for you and closed for everyone else.",
 		"A lever, a brazier, a rune, or a gate is shared. The host still takes the stairs down.",
+		"The host picks the card after a boss. The whole party shares it.",
 		"If you fall and the host lives, your body becomes a gravestone and you watch the host. A friend stands at the stone and presses E. Raising you costs 10 diamonds, and you get up with full health and spirit. Enemies leave the stone alone. If the host falls, the run ends together.",
 	], "together")
 	_guide_card(box, "Worlds", [
@@ -3170,7 +3347,7 @@ func _build_guide() -> void:
 		"Gear and oaths carry over. Diamonds do not survive a death.",
 		"Health and spirit refill after a boss, when you die, and when you enter a world.",
 		"Stims return to 2, and vials to 1, only if you have fewer.",
-		"Bosses are on levels 5, 10, and 15.",
+		"Bosses are on levels 5, 10, and 15. After each one, three cards are dealt. Choose one. It lasts until the next boss falls. The Heart does not deal.",
 		"Die on 1-5 and you restart at 1. Die on 6-10 and you restart at 6. Die on 11-15 and you restart at 11.",
 		"Three saves. Saves, on the title and the pause menu, holds a separate campaign. Erase campaign wipes only the one you are in.",
 	], "worlds")

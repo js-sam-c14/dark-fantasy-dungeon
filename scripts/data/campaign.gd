@@ -87,6 +87,22 @@ static func save_run(dungeon, player: Player) -> void:
 	cfg.set_value("run", "cleared", flags)
 	if player:
 		cfg.set_value("run", "kit", JSON.stringify(player.export_kit()))
+	var held_card := ""
+	var offer := ""
+	var card_then := 0
+	if dungeon.get("card_id") != null:
+		held_card = str(dungeon.card_id)
+	if bool(dungeon.get("pending_cards")) and dungeon.get("offered") is Array:
+		var parts: Array = dungeon.offered
+		var bits: PackedStringArray = PackedStringArray()
+		for bit in parts:
+			bits.append(str(bit))
+		offer = ",".join(bits)
+	if bool(dungeon.get("cards_then_worlds")):
+		card_then = 1
+	cfg.set_value("run", "card", held_card)
+	cfg.set_value("run", "card_offer", offer)
+	cfg.set_value("run", "card_then", card_then)
 	cfg.save(path)
 
 
@@ -161,6 +177,9 @@ static func _read_path(path: String) -> Dictionary:
 		"finale_done": int(cfg.get_value("run", "finale_done", 0)) != 0,
 		"cleared": cleared,
 		"kit": _kit_from(str(cfg.get_value("run", "kit", ""))),
+		"card": str(cfg.get_value("run", "card", "")),
+		"card_offer": str(cfg.get_value("run", "card_offer", "")),
+		"card_then": int(cfg.get_value("run", "card_then", 0)) != 0,
 	}
 
 

@@ -28,6 +28,7 @@ var hazard_dolls := {}
 var fx_dolls := {}
 var prop_nodes := {}
 var tombs := {}
+var offered_hand: Array = []
 var spectating := false
 var pose_t := 0.0
 var world_t := 0.0
@@ -365,6 +366,8 @@ func hello(who: String, kit: Dictionary, secret: String) -> void:
 	names[id] = _clean_name(who)
 	_spawn_ghost(id, kit)
 	welcome.rpc_id(id, _roster_packet(), _pack_world(), id)
+	if not offered_hand.is_empty():
+		card_hand.rpc_id(id, offered_hand)
 	roster.rpc(_roster_packet())
 	_toast("%s joined." % names[id])
 	retune_party()
@@ -621,6 +624,64 @@ func pulled(x: float, y: float) -> void:
 	body.set_physics_process(true)
 	body.global_position = Vector2(x, y)
 	body.snap_camera()
+
+
+func offer_cards(hand: Array) -> void:
+	if not hosting:
+		return
+	offered_hand = hand.duplicate()
+	var hud := _hud()
+	if hud and hud.has_method("show_cards"):
+		hud.show_cards(hand, true)
+	if multiplayer.multiplayer_peer != null:
+		card_hand.rpc(hand)
+
+
+@rpc("authority", "reliable")
+func card_hand(hand: Array) -> void:
+	if hosting:
+		return
+	offered_hand = hand.duplicate()
+	var hud := _hud()
+	if hud and hud.has_method("show_cards"):
+		hud.show_cards(hand, false)
+
+
+func sync_card(id: String) -> void:
+	if not hosting:
+		return
+	offered_hand = []
+	for gid in ghosts.keys():
+		var ghost: Player = ghosts[gid]
+		if ghost == null or not is_instance_valid(ghost):
+			continue
+		ghost.card_id = id
+		ghost._recompute()
+	if multiplayer.multiplayer_peer != null:
+		card_set.rpc(id)
+
+
+@rpc("authority", "reliable")
+func card_set(id: String) -> void:
+	if hosting:
+		return
+	offered_hand = []
+	var dungeon := _dungeon()
+	if dungeon and dungeon.has_method("accept_card"):
+		dungeon.accept_card(str(id), false, false)
+
+
+func grant_goods(stims: int, vials: int) -> void:
+	if not hosting:
+		return
+	for gid in ghosts.keys():
+		var ghost: Player = ghosts[gid]
+		if ghost == null or not is_instance_valid(ghost):
+			continue
+		ghost.consumables["stimpack"] = int(ghost.consumables.get("stimpack", 0)) + stims
+		ghost.consumables["spirit_vial"] = int(ghost.consumables.get("spirit_vial", 0)) + vials
+		if multiplayer.multiplayer_peer != null:
+			supplies.rpc_id(int(gid), int(ghost.consumables["stimpack"]), int(ghost.consumables["spirit_vial"]), str(ghost.selected_item))
 
 
 func fill_party(announce: bool) -> void:
@@ -1128,6 +1189,12 @@ func _spawn_ghost(id: int, kit_data: Dictionary) -> void:
 	dungeon.actors.add_child(ghost)
 	if not kit_data.is_empty():
 		ghost.import_kit(kit_data)
+	var dungeon_card := ""
+	if dungeon.get("card_id") != null:
+		dungeon_card = str(dungeon.card_id)
+	if dungeon_card != "":
+		ghost.card_id = dungeon_card
+		ghost._recompute()
 	ghost.remove_from_group("player")
 	ghost.add_to_group("net_body")
 	ghost.show_net_tag(str(names.get(id, "Friend")), tint_for(id))
@@ -1443,6 +1510,7 @@ func _pack_world() -> Dictionary:
 		"sy": sy,
 		"goal": dungeon.floor_goal() if dungeon else "",
 		"props": _pack_props(),
+		"card": dungeon.card_id if dungeon else "",
 	}
 
 
@@ -1534,6 +1602,8 @@ func _apply_world(packet: Dictionary) -> void:
 		body.snap_camera()
 		body._sync_held()
 	_apply_props(packet.get("props", []))
+	if dungeon.has_method("accept_card"):
+		dungeon.accept_card(str(packet.get("card", "")), false, true)
 	waiting_delve = false
 	var gate := _hud()
 	if gate and gate.has_method("hide_gate"):

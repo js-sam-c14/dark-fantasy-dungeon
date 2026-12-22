@@ -91,9 +91,9 @@ func _ready() -> void:
 	_beds()
 
 
-static func ui(id: String, volume_db: float = 0.0) -> void:
+static func ui(id: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
 	if current:
-		current._ui(id, volume_db)
+		current._ui(id, volume_db, pitch)
 
 
 static func world(id: String, at: Vector2, volume_db: float = 0.0, pitch: float = 1.0) -> void:
@@ -388,14 +388,14 @@ func _near(origin: Vector2, close: float, far: float) -> Vector2:
 	return origin + Vector2.from_angle(ang) * dist
 
 
-func _ui(id: String, volume_db: float) -> void:
+func _ui(id: String, volume_db: float, pitch: float = 1.0) -> void:
 	if not streams.has(id) or flat.is_empty():
 		return
 	var player: AudioStreamPlayer = flat[flat_i]
 	flat_i = (flat_i + 1) % flat.size()
 	player.stream = streams[id]
 	player.volume_db = float(GAIN.get(id, -8.0)) + volume_db
-	player.pitch_scale = 1.0
+	player.pitch_scale = clampf(pitch, 0.5, 1.8)
 	player.bus = "Ui"
 	player.play()
 
