@@ -24,7 +24,7 @@ var intro_t := 0.0
 var heart_phase := 1
 var heart_step := 0
 var heart_hold := 0.0
-var heart_veil: Polygon2D
+var heart_veil: Node2D
 const HeartFx = preload("res://scripts/enemies/heart_fx.gd")
 
 
@@ -329,8 +329,8 @@ func _build_colossus() -> void:
 		bone = Color(0.55, 0.62, 0.48)
 		light = Color(0.4, 0.9, 0.45)
 	elif world_id == "heart":
-		bone = Color(0.62, 0.1, 0.1)
-		light = Color(0.9, 0.16, 0.12)
+		bone = Color(0.93, 0.8, 0.62)
+		light = Color(1.0, 0.55, 0.32)
 	halo = _ring(8, body_radius + 14.0, 3.0, Color(bone.r, bone.g, bone.b, 0.85))
 	add_child(halo)
 	for i in 6:
@@ -344,7 +344,10 @@ func _build_colossus() -> void:
 		spike.rotation = ang + PI * 0.5
 		spike.z_index = 0
 		add_child(spike)
-	_boss_light(light, 0.7, 1.8)
+	if world_id == "heart":
+		_boss_light(light, 0.38, 0.72)
+	else:
+		_boss_light(light, 0.7, 1.8)
 
 
 func _heart_rings() -> void:
@@ -873,12 +876,15 @@ func _heart_ai(delta: float) -> void:
 		warning = true
 		if heart_hold <= 0.0:
 			_heart_stop_blast()
-			state_time = 0.46
+			state_time = 1.05
 		return
 	warning = false
 	_hide_telegraph()
 	state_time -= delta
 	if state_time > 0.0:
+		return
+	if _heart_busy():
+		state_time = 0.2
 		return
 	_heart_act(p)
 
@@ -887,54 +893,53 @@ func _heart_phase_in() -> void:
 	if heart_phase == 2:
 		_heart_toast("The Heart agitates.")
 		Sfx.world("roar", global_position, -2.0, 0.7)
-		_heart_corrupt(3, 8.0)
+		state_time = 0.9
 	elif heart_phase == 3:
 		_heart_toast("The final beat.")
 		Sfx.world("roar", global_position, 0.0, 0.55)
 		_heart_dark()
-		_heart_corrupt(5, 14.0)
-		_heart_veins(6)
+		state_time = 1.1
 
 
 func _heart_act(p: Node) -> void:
-	var book: Array[String] = ["bolt", "beat", "tendril", "bolt", "beat", "blink"]
+	var book: Array[String] = ["bolt", "beat", "tendril", "blink"]
 	if heart_phase == 2:
-		book = ["beat", "tendrils", "hunt", "sweep", "corrupt", "beat"]
+		book = ["beat", "tendril", "hunt", "sweep", "corrupt", "blink"]
 	elif heart_phase == 3:
-		book = ["beat", "tendrils", "hunt", "sweep", "beat", "still"]
+		book = ["beat", "tendril", "hunt", "sweep", "veins", "still"]
 	var move := book[heart_step % book.size()]
 	heart_step += 1
 	match move:
 		"bolt":
-			_heart_bolts(p, 3)
+			_heart_bolts(p, 2)
 		"beat":
 			_heart_beats()
 		"tendril":
-			_heart_tendrils(2 if randf() < 0.45 else 1)
-		"tendrils":
-			_heart_tendrils(4 if heart_phase >= 3 else 3)
+			_heart_tendrils(1 if heart_phase < 3 else 2)
 		"hunt":
-			_heart_hunt(4 if heart_phase >= 3 else 3)
+			_heart_hunt(3)
 		"sweep":
 			_heart_sweep(p)
 		"corrupt":
-			_heart_corrupt(3 if heart_phase >= 3 else 2, 7.5)
+			_heart_corrupt(2, 6.0)
+		"veins":
+			_heart_veins(3)
 		"blink":
 			_heart_blink(p)
 		"still":
 			_heart_stillness()
 		_:
-			_heart_bolts(p, 3)
+			_heart_bolts(p, 2)
 	if move != "still":
 		state_time = _heart_gap()
 
 
 func _heart_gap() -> float:
 	if heart_phase <= 1:
-		return 0.72
+		return 1.45
 	if heart_phase == 2:
-		return 0.42
-	return 0.28
+		return 1.15
+	return 0.95
 
 
 func _heart_bolts(p: Node, count: int) -> void:
@@ -952,7 +957,7 @@ func _heart_bolts(p: Node, count: int) -> void:
 		var t := 0.5 if n <= 1 else float(i) / float(n - 1)
 		var ang := dir.angle() + lerpf(-0.32, 0.32, t)
 		var shot_dir := Vector2.from_angle(ang)
-		var shot := Projectile.spawn(parent, global_position + shot_dir * 30.0, shot_dir, damage * 0.62, false, spd, 6.5, Color(0.95, 0.16, 0.12), "orb", 1.55, 1, "magic")
+		var shot := Projectile.spawn(parent, global_position + shot_dir * 30.0, shot_dir, damage * 0.62, false, spd, 5.0, Color(1.0, 0.86, 0.42), "star", 1.35, 1, "magic")
 		if shot:
 			shot.hit_kind = "magic"
 
@@ -961,8 +966,8 @@ func _heart_beats() -> void:
 	if _heart_wave_live():
 		return
 	Sfx.world("heartbeat", global_position, -3.0, 0.74)
-	Vfx.pulse(get_tree().current_scene, global_position, Color(0.95, 0.12, 0.1), 0.3)
-	_heart_wave(damage * 0.82, 210.0, 34.0, 0.0)
+	Vfx.pulse(get_tree().current_scene, global_position, Color(1.0, 0.82, 0.42), 0.28)
+	_heart_wave(damage * 0.82, 190.0, 28.0, 0.42)
 
 
 func _heart_wave(dmg: float, spd: float, band: float, wait: float) -> void:
@@ -980,14 +985,14 @@ func _heart_tendrils(count: int) -> void:
 	var parent := get_parent()
 	if p == null or parent == null:
 		return
-	var chase := 0.68
-	var hunt := 170.0
+	var chase := 0.85
+	var hunt := 150.0
 	if heart_phase == 2:
-		chase = 0.5
-		hunt = 230.0
+		chase = 0.7
+		hunt = 190.0
 	elif heart_phase >= 3:
-		chase = 0.38
-		hunt = 280.0
+		chase = 0.55
+		hunt = 230.0
 	Sfx.world("hiss", global_position, -4.0, 0.8)
 	var n := maxi(1, count)
 	for i in n:
@@ -1058,18 +1063,39 @@ func _heart_dark() -> void:
 	var room := _heart_room()
 	if room == null:
 		return
-	var veil := Polygon2D.new()
-	veil.color = Color(0.1, 0.0, 0.02, 0.46)
-	veil.z_index = 0
-	var inset := 28.0
-	veil.polygon = PackedVector2Array([
-		Vector2(inset, inset),
-		Vector2(room.size.x - inset, inset),
-		Vector2(room.size.x - inset, room.size.y - inset),
-		Vector2(inset, room.size.y - inset),
-	])
-	room.add_child(veil)
-	heart_veil = veil
+	var host := Node2D.new()
+	host.z_index = 0
+	room.add_child(host)
+	var ink := Color(0.18, 0.02, 0.05, 0.55)
+	var band := 22.0
+	var strips: Array[Rect2] = [
+		Rect2(0, 0, room.size.x, band),
+		Rect2(0, room.size.y - band, room.size.x, band),
+		Rect2(0, 0, band, room.size.y),
+		Rect2(room.size.x - band, 0, band, room.size.y),
+	]
+	for rect in strips:
+		var veil := Polygon2D.new()
+		veil.color = ink
+		veil.polygon = PackedVector2Array([
+			rect.position,
+			rect.position + Vector2(rect.size.x, 0),
+			rect.position + rect.size,
+			rect.position + Vector2(0, rect.size.y),
+		])
+		host.add_child(veil)
+	heart_veil = host
+
+
+func _heart_busy() -> bool:
+	var tree := get_tree()
+	if tree == null:
+		return false
+	var n := 0
+	for node in tree.get_nodes_in_group("heart_fx"):
+		if is_instance_valid(node):
+			n += 1
+	return n > 0
 
 
 func _heart_stillness() -> void:
@@ -1081,9 +1107,9 @@ func _heart_stillness() -> void:
 
 func _heart_stop_blast() -> void:
 	Sfx.world("slam", global_position, 1.0, 0.6)
-	Vfx.pulse(get_tree().current_scene, global_position, Color(1.0, 0.08, 0.06), 0.72)
+	Vfx.pulse(get_tree().current_scene, global_position, Color(1.0, 0.92, 0.7), 0.55)
 	_clear_heart_waves()
-	_heart_wave(damage * 1.7, 210.0, 34.0, 0.0)
+	_heart_wave(damage * 1.7, 200.0, 30.0, 0.0)
 	warning = false
 
 
@@ -1122,8 +1148,8 @@ func _heart_blink(p: Node) -> void:
 			break
 	if not landed and room != null:
 		global_position = room.global_position + room.size * 0.5
-	Vfx.pulse(get_tree().current_scene, from, Color(0.55, 0.04, 0.06), 0.28)
-	Vfx.pulse(get_tree().current_scene, global_position, Color(0.95, 0.14, 0.1), 0.34)
+	Vfx.pulse(get_tree().current_scene, from, Color(0.45, 0.25, 0.85), 0.28)
+	Vfx.pulse(get_tree().current_scene, global_position, Color(0.72, 0.9, 1.0), 0.34)
 	Sfx.world("ghost", global_position, -4.0, 0.7)
 
 

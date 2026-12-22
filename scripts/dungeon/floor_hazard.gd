@@ -76,10 +76,10 @@ func _paint() -> void:
 			hit_kind = "magic"
 			radius = 28.0
 		"corrupt":
-			ink = Color(0.46, 0.05, 0.12, 0.92)
-			hot = Color(0.72, 0.08, 0.16, 0.0)
+			ink = Color(0.32, 0.72, 0.38, 0.92)
+			hot = Color(0.45, 0.95, 0.4, 0.0)
 			hit_kind = "magic"
-			radius = 36.0
+			radius = 34.0
 		"bone", _:
 			pass
 	warn = Polygon2D.new()

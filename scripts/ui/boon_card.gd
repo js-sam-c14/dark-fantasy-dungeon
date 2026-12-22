@@ -24,6 +24,7 @@ var lifted := false
 func _ready() -> void:
 	custom_minimum_size = Vector2(CARD_W, CARD_H)
 	size = Vector2(CARD_W, CARD_H)
+	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	pivot_offset = Vector2(CARD_W * 0.5, CARD_H * 0.72)
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -41,17 +42,15 @@ func setup(data: Dictionary, can_pick: bool) -> void:
 	var ink: Color = _palette()["ink"]
 	var gain_col: Color = _palette()["gain"]
 	var toll_col: Color = _palette()["toll"]
-	_label(kind.to_upper(), 14, 16, 178, 16, 11, ink, HORIZONTAL_ALIGNMENT_CENTER)
-	var title := _label(card_name, 18, 148, 170, 46, 20, ink, HORIZONTAL_ALIGNMENT_CENTER)
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var inset := 30.0
+	var col_w := CARD_W - inset * 2.0
+	_label(kind.to_upper(), inset, 18, col_w, 16, 11, ink, HORIZONTAL_ALIGNMENT_CENTER)
+	var title := _label(card_name, inset, 148, col_w, 40, 18, ink, HORIZONTAL_ALIGNMENT_CENTER)
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var flavor := _label(line, 16, 196, 174, 40, 12, Color(ink.r, ink.g, ink.b, 0.78), HORIZONTAL_ALIGNMENT_CENTER)
-	flavor.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var gift := _label(gain, 16, 240, 174, 32, 14, gain_col, HORIZONTAL_ALIGNMENT_CENTER)
-	gift.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var flavor := _label(line, inset, 192, col_w, 36, 11, Color(ink.r, ink.g, ink.b, 0.78), HORIZONTAL_ALIGNMENT_CENTER)
+	var gift := _label(gain, inset, 230, col_w, 28, 13, gain_col, HORIZONTAL_ALIGNMENT_CENTER)
 	if toll != "":
-		var cost := _label(toll, 16, 272, 174, 28, 12, toll_col, HORIZONTAL_ALIGNMENT_CENTER)
-		cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_label(toll, inset, 258, col_w, 26, 11, toll_col, HORIZONTAL_ALIGNMENT_CENTER)
 	queue_redraw()
 
 
@@ -182,16 +181,29 @@ func _draw() -> void:
 	draw_colored_polygon(plate, face)
 	var inner := _chamfer(Rect2(14, 14, CARD_W - 28, CARD_H - 28), 8)
 	draw_polyline(inner, Color(edge.r, edge.g, edge.b, 0.85), 1.6, true)
-	var band := clampf(shine, 0.0, 1.0)
-	var x := -30.0 + band * (CARD_W + 40.0)
-	draw_line(Vector2(x, 18), Vector2(x + 18, CARD_H - 18), Color(1, 1, 1, 0.14), 10.0)
+	_draw_shine(plate)
 	_sigil(Vector2(CARD_W * 0.5, 92), 28.0, edge.darkened(0.15))
-	_sigil(Vector2(28, 34), 8.0, edge)
-	_sigil(Vector2(CARD_W - 28, CARD_H - 30), 8.0, edge)
+	_sigil(Vector2(28, 34), 7.0, edge)
+	_sigil(Vector2(CARD_W - 28, 34), 7.0, edge)
 	draw_line(Vector2(36, 142), Vector2(CARD_W - 36, 142), Color(ink.r, ink.g, ink.b, 0.28), 1.0)
 	if lifted:
 		var glow := _chamfer(Rect2(3, 3, CARD_W - 6, CARD_H - 6), 15)
 		draw_polyline(glow, Color(edge.r, edge.g, edge.b, 0.9), 2.4, true)
+
+
+func _draw_shine(face: PackedVector2Array) -> void:
+	var band := clampf(shine, 0.0, 1.0)
+	var x := -30.0 + band * (CARD_W + 40.0)
+	var a := Vector2(x, 22.0)
+	var b := Vector2(x + 18.0, CARD_H - 22.0)
+	var dir := b - a
+	if dir.length_squared() < 1.0:
+		return
+	dir = dir.normalized()
+	var perp := Vector2(-dir.y, dir.x) * 5.0
+	var quad := PackedVector2Array([a + perp, b + perp, b - perp, a - perp])
+	for piece in Geometry2D.intersect_polygons(quad, face):
+		draw_colored_polygon(piece, Color(1, 1, 1, 0.14))
 
 
 func _chamfer(rect: Rect2, cut: float) -> PackedVector2Array:
@@ -266,6 +278,8 @@ func _label(text: String, x: float, y: float, w: float, h: float, font_size: int
 	lab.size = Vector2(w, h)
 	lab.horizontal_alignment = align
 	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lab.clip_text = true
 	lab.add_theme_font_size_override("font_size", font_size)
 	lab.add_theme_color_override("font_color", color)
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
