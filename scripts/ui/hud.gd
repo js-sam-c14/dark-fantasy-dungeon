@@ -105,6 +105,9 @@ var ware_gems: Label
 var sell_root: Panel
 var sell_list: VBoxContainer
 var sell_gems: Label
+var settings_root: Panel
+var ending_root: Control
+var vol_sliders: Dictionary = {}
 
 const STATS := ["sweep", "range", "strength", "speed"]
 const STAT_NAMES := ["Sweep", "Range", "Strength", "Speed"]
@@ -222,6 +225,8 @@ func _build() -> void:
 	_build_worlds()
 	_build_guide()
 	_build_confirm()
+	_build_settings()
+	_build_ending()
 	_build_veil()
 
 
@@ -497,7 +502,7 @@ func _menu_panel(wide: float, tall: float) -> Panel:
 
 
 func _build_pause() -> void:
-	pause_root = _menu_panel(360, 470)
+	pause_root = _menu_panel(360, 520)
 	var title := _center_title(pause_root, "Paused", 22, 16)
 	title.size = Vector2(360, 32)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -513,8 +518,9 @@ func _build_pause() -> void:
 	_menu_button(pause_root, "Worlds", Vector2(90, 132), _open_worlds_from_here)
 	_menu_button(pause_root, "Guide", Vector2(90, 176), _open_guide)
 	_menu_button(pause_root, "Controls", Vector2(90, 220), _open_controls)
-	_menu_button(pause_root, "Reset world", Vector2(90, 264), _reset_world)
-	_menu_button(pause_root, "Quit", Vector2(90, 308), _quit_game)
+	_menu_button(pause_root, "Settings", Vector2(90, 264), _open_settings)
+	_menu_button(pause_root, "Reset world", Vector2(90, 308), _reset_world)
+	_menu_button(pause_root, "Quit", Vector2(90, 352), _quit_game)
 	_trim(pause_root)
 
 
@@ -685,6 +691,16 @@ func _build_title() -> void:
 	guide_btn.pressed.connect(_open_guide)
 	_style_button(guide_btn)
 	title_root.add_child(guide_btn)
+	var settings_btn := Button.new()
+	settings_btn.text = "Settings"
+	settings_btn.set_anchors_preset(Control.PRESET_CENTER)
+	settings_btn.offset_left = -92
+	settings_btn.offset_top = 224
+	settings_btn.offset_right = 92
+	settings_btn.offset_bottom = 264
+	settings_btn.pressed.connect(_open_settings)
+	_style_button(settings_btn)
+	title_root.add_child(settings_btn)
 	var rule := ColorRect.new()
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rule.color = Color(0.78, 0.62, 0.32, 0.9)
@@ -863,12 +879,12 @@ func _build_inventory() -> void:
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.add_child(icon)
-		var name := Label.new()
-		name.position = Vector2(108, y)
-		name.size = Vector2(210, 22)
-		name.add_theme_font_size_override("font_size", 15)
-		name.add_theme_color_override("font_color", Color(0.92, 0.88, 0.8))
-		inventory_root.add_child(name)
+		var title_label := Label.new()
+		title_label.position = Vector2(108, y)
+		title_label.size = Vector2(210, 22)
+		title_label.add_theme_font_size_override("font_size", 15)
+		title_label.add_theme_color_override("font_color", Color(0.92, 0.88, 0.8))
+		inventory_root.add_child(title_label)
 		var magic := Label.new()
 		magic.text = "MAGIC"
 		magic.position = Vector2(320, y + 2)
@@ -933,7 +949,7 @@ func _build_inventory() -> void:
 			pierce_row.append(pip)
 		inv_weapon_panels.append(panel)
 		inv_weapon_icons.append(icon)
-		inv_weapon_names.append(name)
+		inv_weapon_names.append(title_label)
 		inv_pips.append(pip_rows)
 		inv_magic.append(magic)
 		inv_cost_labels.append(cost_lab)
@@ -1038,15 +1054,31 @@ func _build_inventory() -> void:
 	drag_ghost.add_child(drag_ghost_label)
 	var rare_names: Array[String] = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Relic"]
 	var rare_ids: Array[String] = ["common", "uncommon", "rare", "epic", "legendary", "relic"]
+	var legend := Panel.new()
+	legend.position = Vector2(18, 494)
+	legend.size = Vector2(552, 30)
+	legend.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	legend.add_theme_stylebox_override("panel", _box(Color(0.08, 0.06, 0.05, 0.92), Color(0.42, 0.34, 0.22), 1))
+	inventory_root.add_child(legend)
+	var chip_w := 86.0
 	for i in rare_names.size():
+		var swatch := ColorRect.new()
+		swatch.position = Vector2(8 + i * 90, 10)
+		swatch.size = Vector2(8, 10)
+		swatch.color = ItemDB.rarity_color(rare_ids[i])
+		swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		legend.add_child(swatch)
 		var rare := Label.new()
 		rare.text = rare_names[i]
-		rare.position = Vector2(24 + i * 142, 508)
-		rare.size = Vector2(136, 20)
-		rare.add_theme_font_size_override("font_size", 13)
+		rare.position = Vector2(18 + i * 90, 5)
+		rare.size = Vector2(chip_w - 10.0, 20)
+		rare.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		rare.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		rare.clip_text = true
+		rare.add_theme_font_size_override("font_size", 11)
 		rare.add_theme_color_override("font_color", ItemDB.rarity_color(rare_ids[i]))
 		rare.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inventory_root.add_child(rare)
+		legend.add_child(rare)
 	_trim(inventory_root)
 
 
@@ -1056,13 +1088,13 @@ func _item_card(pos: Vector2, title: String, hint: String) -> Panel:
 	panel.size = Vector2(128, 76)
 	panel.custom_minimum_size = Vector2(128, 76)
 	inventory_root.add_child(panel)
-	var name := Label.new()
-	name.text = title
-	name.position = Vector2(8, 4)
-	name.add_theme_font_size_override("font_size", 12)
-	name.add_theme_color_override("font_color", Color(0.9, 0.86, 0.76))
-	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(name)
+	var card_title := Label.new()
+	card_title.text = title
+	card_title.position = Vector2(8, 4)
+	card_title.add_theme_font_size_override("font_size", 12)
+	card_title.add_theme_color_override("font_color", Color(0.9, 0.86, 0.76))
+	card_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(card_title)
 	var count := Label.new()
 	count.position = Vector2(8, 22)
 	count.add_theme_font_size_override("font_size", 16)
@@ -1336,12 +1368,16 @@ func _on_escape() -> void:
 			_set_mode("play")
 		"controls":
 			_close_controls()
+		"settings":
+			_close_settings()
 		"guide":
 			_close_guide()
 		"world":
 			_close_worlds()
 		"confirm":
 			_cancel_erase()
+		"ending":
+			_set_mode("play")
 		"dead":
 			_resume()
 		_:
@@ -1356,8 +1392,8 @@ func _set_mode(next: String) -> void:
 			Sfx.ui("ui")
 		else:
 			Sfx.ui("ui_open")
-	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root, wares_root, oath_root, world_root, guide_root, confirm_root, sell_root]
-	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop", "wares", "oath", "world", "guide", "confirm", "sell"]
+	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root, wares_root, oath_root, world_root, guide_root, confirm_root, sell_root, settings_root, ending_root]
+	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop", "wares", "oath", "world", "guide", "confirm", "sell", "settings", "ending"]
 	mode = next
 	for i in panels.size():
 		var node: Control = panels[i]
@@ -1374,7 +1410,7 @@ func _animate_panel(node: Control, opening: bool) -> void:
 		var old: Tween = node.get_meta("pop")
 		if old != null and is_instance_valid(old):
 			old.kill()
-	var fullscreen: bool = node == title_root or node == death_root
+	var fullscreen: bool = node == title_root or node == death_root or node == ending_root
 	if opening:
 		node.visible = true
 		node.modulate = Color(1, 1, 1, 0)
@@ -1967,7 +2003,7 @@ func _build_shop() -> void:
 	_style_button(close)
 	shop_root.add_child(close)
 	var note := Label.new()
-	note.text = "Weapons and armour start at level 1 and stop at level 5."
+	note.text = "Level 1 to 5. Health and spirit cost more each time you buy them."
 	note.position = Vector2(0, 496)
 	note.size = Vector2(600, 22)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2176,7 +2212,7 @@ func _refresh_sell() -> void:
 		sell_gems.text = "Diamonds  %d" % player.diamonds
 	for child in sell_list.get_children():
 		sell_list.remove_child(child)
-		child.free()
+		child.queue_free()
 	var offers: Array = player.list_sales()
 	if offers.is_empty():
 		var empty := Label.new()
@@ -2191,18 +2227,18 @@ func _refresh_sell() -> void:
 		button.custom_minimum_size = Vector2(510, 52)
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var locked := bool(row.get("last_weapon", false))
-		var name := str(row.get("name", "Gear"))
+		var gear_name := str(row.get("name", "Gear"))
 		var kind := str(row.get("kind", "gear"))
 		var lv: int = int(row.get("level", 1))
 		var price: int = int(row.get("price", 0))
 		if locked:
-			button.text = "%s   Lv %d\nYou need a weapon" % [name, lv]
+			button.text = "%s   Lv %d\nYou need a weapon" % [gear_name, lv]
 			button.disabled = true
 		else:
 			var tag := kind
 			if kind == "weapon" or kind == "armor":
 				tag = "%s  Lv %d" % [kind, lv]
-			button.text = "%s\nSell the %s for %d diamonds" % [name, tag, price]
+			button.text = "%s\nSell the %s for %d diamonds" % [gear_name, tag, price]
 			button.disabled = false
 		button.add_theme_color_override("font_color", ItemDB.rarity_color(str(row.get("rarity", "common"))))
 		var sell_kind := kind
@@ -2217,11 +2253,11 @@ func _sell_pressed(kind: String, index: int) -> void:
 		return
 	if not player.sell_gear(kind, index):
 		toast("That stays with you")
-		_refresh_sell()
+		call_deferred("_refresh_sell")
 		return
 	Sfx.ui("ui")
 	toast("Sold")
-	_refresh_sell()
+	call_deferred("_refresh_sell")
 
 
 func _build_oath() -> void:
@@ -2253,10 +2289,10 @@ func _build_oath() -> void:
 	hint.add_theme_color_override("font_color", Color(0.72, 0.68, 0.78))
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	oath_root.add_child(hint)
-	var ids: Array[String] = ["still", "well", "vein"]
-	var titles: Array[String] = ["Still Feet", "Shallow Well", "Open Vein"]
+	var ids: Array[String] = ["lead", "well", "vein"]
+	var titles: Array[String] = ["Lead Boots", "Shallow Well", "Open Vein"]
 	var blurbs: Array[String] = [
-		"Dodge is sealed. Kills drop 50% more diamonds.",
+		"Sprint is sealed. Dodge stays. Kills drop 50% more diamonds.",
 		"Max spirit -35. Kills drop 40% more diamonds.",
 		"Hits hurt 25% more. Kills drop 60% more diamonds.",
 	]
@@ -2338,7 +2374,7 @@ func _pick_oath(id: String) -> void:
 		return
 	player.set_oath(id)
 	Sfx.ui("ui")
-	var spoken := "Still Feet"
+	var spoken := "Lead Boots"
 	if id == "well":
 		spoken = "Shallow Well"
 	elif id == "vein":
@@ -2409,11 +2445,13 @@ func _refresh_shop() -> void:
 			armor_button.text = "%s\nLv %d → %d     %d diamonds" % [piece_name, armor_lv, armor_next, armor_cost]
 			armor_button.disabled = player.diamonds < armor_cost
 	if shop_hp_button:
-		shop_hp_button.text = "Max health +25\n%d diamonds" % Player.HP_PRICE
-		shop_hp_button.disabled = player.diamonds < Player.HP_PRICE
+		var hp_cost: int = player.health_price()
+		shop_hp_button.text = "Max health +25\n%d diamonds" % hp_cost
+		shop_hp_button.disabled = player.diamonds < hp_cost
 	if shop_sp_button:
-		shop_sp_button.text = "Max spirit +20\n%d diamonds" % Player.SPIRIT_PRICE
-		shop_sp_button.disabled = player.diamonds < Player.SPIRIT_PRICE
+		var sp_cost: int = player.spirit_price()
+		shop_sp_button.text = "Max spirit +20\n%d diamonds" % sp_cost
+		shop_sp_button.disabled = player.diamonds < sp_cost
 
 
 func _buy_upgrade(slot: int) -> void:
@@ -2452,7 +2490,7 @@ func _on_diamonds(amount: int) -> void:
 	if mode == "wares":
 		_refresh_wares()
 	if mode == "sell":
-		_refresh_sell()
+		call_deferred("_refresh_sell")
 
 
 func _begin() -> void:
@@ -2502,7 +2540,7 @@ func _refresh_worlds() -> void:
 				heart_state = "Stilled — enter again"
 			elif open_heart:
 				heart_state = "The last door"
-			button.text = "The Heart\nEvery world, in one body.\n%s" % heart_state
+			button.text = "The Heart\nThree beats. Dash the waves.\n%s" % heart_state
 			button.disabled = not open_heart
 			continue
 		var locked := true
@@ -2748,10 +2786,11 @@ func _build_guide() -> void:
 	scroll.add_child(box)
 	_guide_card(box, "The Guild Hall", [
 		"You start in the hall. Your weapon stays sheathed. Items do not work here.",
-		"North-east, the red stall: upgrade gear to level 5. Health is 28 diamonds, spirit is 24.",
+		"North-east, the red stall: upgrade gear to level 5. Health starts at 36 diamonds, spirit at 30, and each buy costs more.",
 		"West wall: buy a weapon or a piece of armour from this world.",
 		"Bottom-left, against the wall, the stall marked SELL: sell a weapon, armour, or talisman. Your last weapon stays.",
-		"South-east: the oath lectern. One drawback, more diamonds from kills.",
+		"South-east: the oath lectern. Lead Boots seals sprint. Shallow Well cuts spirit. Open Vein takes harder hits.",
+		"Settings, on the title and the pause menu, sets master, music, background, effects, and interface. Erasing the campaign leaves the mix.",
 		"North: the Worlds map. South door goes down. East door is the training yard.",
 	], "hall")
 	_guide_card(box, "Worlds", [
@@ -2771,7 +2810,7 @@ func _build_guide() -> void:
 		"Every level has at least one chest.",
 	], "floor")
 	_guide_card(box, "Fighting", [
-		"WASD moves. Shift sprints. Space dodges, unless you swore Still Feet.",
+		"WASD moves. Shift sprints, unless you swore Lead Boots. Space always dodges.",
 		"Left click attacks. Wheel-click is the heavy swing. Wheel or 1 2 3 swaps weapons.",
 		"Right click uses the item. R swaps stim and vial. E interacts.",
 		"F inventory. T talisman. G drops the held weapon. Esc pauses, or closes the menu you are in.",
@@ -2787,8 +2826,11 @@ func _build_guide() -> void:
 	], "gear")
 	_guide_card(box, "The Heart", [
 		"Clear the Pit and the last door opens.",
-		"One arena. One boss. Dying there does not reset the Pit.",
-		"Diamonds are still lost if you die.",
+		"One arena. Awakening throws bolts, a shockwave you dash through, tendrils, and a blink.",
+		"Agitation is faster: several tendrils, a blood hunt, sweeping veins with a gap, and corrupted floor.",
+		"The final beat darkens the room. Sometimes it stops, then sends one hard wave. Dash through that too.",
+		"Dying there does not reset the Pit. Diamonds are still lost if you die.",
+		"When it dies you can return to the hall, erase the campaign, or quit.",
 	], "heart")
 	var back := Button.new()
 	back.text = "Back"
@@ -2889,6 +2931,169 @@ func _reset_world() -> void:
 
 func _open_worlds_from_here() -> void:
 	open_worlds(false)
+
+
+func _build_settings() -> void:
+	settings_root = _menu_panel(480, 460)
+	var title := _center_title(settings_root, "Settings", 22, 16)
+	title.size = Vector2(480, 32)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var rows: Array[String] = ["master", "music", "ambient", "effects", "ui"]
+	var labels: Array[String] = ["Master", "Music", "Background", "Effects", "Interface"]
+	Sfx.ensure_mix()
+	for i in rows.size():
+		var y := 64 + i * 62
+		var label := Label.new()
+		label.text = labels[i]
+		label.position = Vector2(36, y)
+		label.size = Vector2(160, 22)
+		label.add_theme_font_size_override("font_size", 15)
+		label.add_theme_color_override("font_color", Color(0.9, 0.84, 0.7))
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		settings_root.add_child(label)
+		var slider := HSlider.new()
+		slider.min_value = 0.0
+		slider.max_value = 100.0
+		slider.step = 1.0
+		slider.value = Sfx.mix_linear(rows[i]) * 100.0
+		slider.position = Vector2(36, y + 26)
+		slider.size = Vector2(408, 22)
+		slider.custom_minimum_size = Vector2(408, 22)
+		_style_slider(slider)
+		slider.value_changed.connect(_on_volume.bind(rows[i]))
+		settings_root.add_child(slider)
+		vol_sliders[rows[i]] = slider
+	var note := Label.new()
+	note.text = "The mix is kept on this machine, even if you erase the campaign."
+	note.position = Vector2(28, 380)
+	note.size = Vector2(424, 32)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.add_theme_font_size_override("font_size", 12)
+	note.add_theme_color_override("font_color", Color(0.68, 0.62, 0.54))
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	settings_root.add_child(note)
+	_menu_button(settings_root, "Back", Vector2(150, 412), _close_settings)
+	_trim(settings_root)
+
+
+func _style_slider(slider: HSlider) -> void:
+	var track := _box(Color(0.12, 0.1, 0.09), Color(0.4, 0.32, 0.2), 1)
+	track.content_margin_left = 0
+	track.content_margin_right = 0
+	track.content_margin_top = 6
+	track.content_margin_bottom = 6
+	var fill := _box(Color(0.78, 0.6, 0.28), Color(0.9, 0.74, 0.38), 0)
+	fill.content_margin_top = 6
+	fill.content_margin_bottom = 6
+	slider.add_theme_stylebox_override("slider", track)
+	slider.add_theme_stylebox_override("grabber_area", fill)
+	slider.add_theme_stylebox_override("grabber_area_highlight", fill)
+
+
+func _open_settings() -> void:
+	if mode != "settings":
+		return_mode = mode
+	_seed_volumes()
+	_set_mode("settings")
+
+
+func _close_settings() -> void:
+	var back := return_mode
+	if back == "" or back == "settings":
+		back = "play"
+	_set_mode(back)
+
+
+func _seed_volumes() -> void:
+	for key in vol_sliders.keys():
+		var slider: HSlider = vol_sliders[key]
+		if slider == null:
+			continue
+		slider.set_value_no_signal(Sfx.mix_linear(str(key)) * 100.0)
+
+
+func _on_volume(value: float, key: String) -> void:
+	Sfx.set_volume(key, value / 100.0)
+
+
+func _build_ending() -> void:
+	ending_root = ColorRect.new()
+	ending_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ending_root.color = Color(0.03, 0.0, 0.02, 0.94)
+	ending_root.visible = false
+	ending_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(ending_root)
+	var title := Label.new()
+	title.text = "THE HEART STILLS"
+	title.set_anchors_preset(Control.PRESET_CENTER)
+	title.offset_left = -360
+	title.offset_top = -210
+	title.offset_right = 360
+	title.offset_bottom = -150
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 36)
+	title.add_theme_color_override("font_color", Color(0.86, 0.18, 0.14))
+	title.add_theme_color_override("font_outline_color", Color(0.12, 0.0, 0.0))
+	title.add_theme_constant_override("outline_size", 6)
+	ending_root.add_child(title)
+	var body := Label.new()
+	body.text = "The dungeon is quiet. Gear you earned is still yours."
+	body.set_anchors_preset(Control.PRESET_CENTER)
+	body.offset_left = -320
+	body.offset_top = -130
+	body.offset_right = 320
+	body.offset_bottom = -70
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_theme_font_size_override("font_size", 16)
+	body.add_theme_color_override("font_color", Color(0.9, 0.82, 0.74))
+	ending_root.add_child(body)
+	var hall := Button.new()
+	hall.text = "Return to the hall"
+	hall.set_anchors_preset(Control.PRESET_CENTER)
+	hall.offset_left = -120
+	hall.offset_top = -20
+	hall.offset_right = 120
+	hall.offset_bottom = 24
+	hall.pressed.connect(_ending_hall)
+	_style_button(hall)
+	ending_root.add_child(hall)
+	var reset := Button.new()
+	reset.text = "Reset progress"
+	reset.set_anchors_preset(Control.PRESET_CENTER)
+	reset.offset_left = -120
+	reset.offset_top = 40
+	reset.offset_right = 120
+	reset.offset_bottom = 84
+	reset.pressed.connect(_ending_reset)
+	_style_button(reset)
+	ending_root.add_child(reset)
+	var quit := Button.new()
+	quit.text = "Quit"
+	quit.set_anchors_preset(Control.PRESET_CENTER)
+	quit.offset_left = -120
+	quit.offset_top = 100
+	quit.offset_right = 120
+	quit.offset_bottom = 144
+	quit.pressed.connect(_quit_game)
+	_style_button(quit)
+	ending_root.add_child(quit)
+
+
+func show_ending() -> void:
+	_set_mode("ending")
+
+
+func _ending_hall() -> void:
+	_set_mode("play")
+
+
+func _ending_reset() -> void:
+	var dungeon := _dungeon()
+	if dungeon:
+		dungeon.new_campaign()
+	show_title()
 
 
 func _quit_game() -> void:

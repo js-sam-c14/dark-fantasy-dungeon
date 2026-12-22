@@ -2,6 +2,14 @@ extends Node
 class_name Sfx
 
 static var current: Sfx
+static var mix_ready := false
+static var mix := {
+	"master": 1.0,
+	"music": 1.0,
+	"ambient": 1.0,
+	"effects": 1.0,
+	"ui": 1.0,
+}
 
 const LOOPS: Array[String] = ["ambience", "torch", "tension", "music", "heartbeat"]
 const GAIN := {
@@ -158,14 +166,21 @@ static func _step_id() -> String:
 
 
 func _buses() -> void:
-	if AudioServer.get_bus_index("World") != -1:
-		return
-	_bus("Ambient", 0.22, 0.62, 0.18)
-	_bus("World", 0.34, 0.78, 0.28)
-	var ui_bus := AudioServer.bus_count
-	AudioServer.add_bus(ui_bus)
-	AudioServer.set_bus_name(ui_bus, "Ui")
-	AudioServer.set_bus_send(ui_bus, "Master")
+	if AudioServer.get_bus_index("Ambient") == -1:
+		_bus("Ambient", 0.22, 0.62, 0.18)
+	if AudioServer.get_bus_index("World") == -1:
+		_bus("World", 0.34, 0.78, 0.28)
+	if AudioServer.get_bus_index("Ui") == -1:
+		var ui_bus := AudioServer.bus_count
+		AudioServer.add_bus(ui_bus)
+		AudioServer.set_bus_name(ui_bus, "Ui")
+		AudioServer.set_bus_send(ui_bus, "Master")
+	if AudioServer.get_bus_index("Music") == -1:
+		var music_bus := AudioServer.bus_count
+		AudioServer.add_bus(music_bus)
+		AudioServer.set_bus_name(music_bus, "Music")
+		AudioServer.set_bus_send(music_bus, "Master")
+	apply_mix()
 
 
 func _bus(bus_name: String, wet: float, room: float, damp: float) -> void:
@@ -231,7 +246,7 @@ func _beds() -> void:
 	bed = _loop_player("ambience", "Ambient", bed_db)
 	torch = _loop_player("torch", "Ambient", -23.0)
 	tension = _loop_player("tension", "Ambient", -60.0)
-	music = _loop_player("music", "Ambient", music_db)
+	music = _loop_player("music", "Music", music_db)
 	heartbeat = _loop_player("heartbeat", "Ambient", -22.0)
 	if bed:
 		bed.play()
@@ -361,3 +376,56 @@ func _world(id: String, at: Vector2, volume_db: float, pitch: float) -> void:
 	voice.global_position = at
 	voice.bus = "World"
 	voice.play()
+
+
+static func ensure_mix() -> void:
+	if mix_ready:
+		return
+	mix_ready = true
+	var cfg := ConfigFile.new()
+	if cfg.load("user://settings.cfg") != OK:
+		return
+	for key in mix.keys():
+		mix[key] = clampf(float(cfg.get_value("audio", key, mix[key])), 0.0, 1.0)
+
+
+static func mix_linear(key: String) -> float:
+	ensure_mix()
+	return clampf(float(mix.get(key, 1.0)), 0.0, 1.0)
+
+
+static func set_volume(key: String, linear: float) -> void:
+	ensure_mix()
+	if not mix.has(key):
+		return
+	mix[key] = clampf(linear, 0.0, 1.0)
+	_push_bus(key)
+	var cfg := ConfigFile.new()
+	cfg.load("user://settings.cfg")
+	for saved in mix.keys():
+		cfg.set_value("audio", saved, mix[saved])
+	cfg.save("user://settings.cfg")
+
+
+static func apply_mix() -> void:
+	ensure_mix()
+	for key in mix.keys():
+		_push_bus(key)
+
+
+static func _push_bus(key: String) -> void:
+	var bus_name := "Master"
+	if key == "music":
+		bus_name = "Music"
+	elif key == "ambient":
+		bus_name = "Ambient"
+	elif key == "effects":
+		bus_name = "World"
+	elif key == "ui":
+		bus_name = "Ui"
+	var idx := AudioServer.get_bus_index(bus_name)
+	if idx < 0:
+		return
+	var linear := clampf(float(mix.get(key, 1.0)), 0.0, 1.0)
+	var db := -80.0 if linear <= 0.001 else linear_to_db(linear)
+	AudioServer.set_bus_volume_db(idx, db)

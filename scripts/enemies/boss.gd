@@ -21,6 +21,11 @@ var leap_at := Vector2.ZERO
 var landing: Node2D
 var intro := false
 var intro_t := 0.0
+var heart_phase := 1
+var heart_step := 0
+var heart_hold := 0.0
+var heart_veil: Polygon2D
+const HeartFx = preload("res://scripts/enemies/heart_fx.gd")
 
 
 func _init() -> void:
@@ -88,24 +93,24 @@ func _load_stats() -> void:
 
 func _profile(wid: String, tier: int) -> Dictionary:
 	var crypt: Array = [
-		{"id": "grave_knight", "name": "Grave Knight", "kind": 0, "shape": "square", "tint": Color(0.55, 0.2, 0.18), "shot": Color(0.92, 0.78, 0.55), "drop": "bone", "hp": 340.0, "dmg": 16.0, "speed": 92.0, "range": 78.0, "height": 84.0, "radius": 16.0, "kit": ["leap", "bone_javelin", "slam_short"]},
-		{"id": "ossuary_choir", "name": "Ossuary Choir", "kind": 0, "shape": "diamond", "tint": Color(0.72, 0.62, 0.48), "shot": Color(0.9, 0.8, 0.58), "drop": "bone", "hp": 520.0, "dmg": 18.0, "speed": 64.0, "range": 120.0, "height": 88.0, "radius": 16.0, "kit": ["gap_ring", "bone_fan", "summon", "bone_ring"]},
-		{"id": "grave_warden", "name": "Grave Warden", "kind": 0, "shape": "hex", "tint": Color(0.72, 0.16, 0.14), "shot": Color(1.2, 0.32, 0.18), "drop": "bone", "hp": 760.0, "dmg": 22.0, "speed": 74.0, "range": 96.0, "height": 96.0, "radius": 18.0, "kit": ["leap", "heavy_charge", "bone_fan", "slam_wide"]},
+		{"id": "grave_knight", "name": "Grave Knight", "kind": 0, "shape": "square", "tint": Color(0.55, 0.2, 0.18), "shot": Color(0.92, 0.78, 0.55), "drop": "bone", "hp": 390.0, "dmg": 16.0, "speed": 92.0, "range": 78.0, "height": 84.0, "radius": 16.0, "kit": ["leap", "bone_javelin", "slam_short"]},
+		{"id": "ossuary_choir", "name": "Ossuary Choir", "kind": 0, "shape": "diamond", "tint": Color(0.72, 0.62, 0.48), "shot": Color(0.9, 0.8, 0.58), "drop": "bone", "hp": 590.0, "dmg": 18.0, "speed": 64.0, "range": 120.0, "height": 88.0, "radius": 16.0, "kit": ["gap_ring", "bone_fan", "summon", "bone_ring"]},
+		{"id": "grave_warden", "name": "Grave Warden", "kind": 0, "shape": "hex", "tint": Color(0.72, 0.16, 0.14), "shot": Color(1.2, 0.32, 0.18), "drop": "bone", "hp": 860.0, "dmg": 22.0, "speed": 74.0, "range": 96.0, "height": 96.0, "radius": 18.0, "kit": ["leap", "heavy_charge", "bone_fan", "slam_wide"]},
 	]
 	var tombs: Array = [
-		{"id": "scarab_matron", "name": "Scarab Matron", "kind": 1, "shape": "circle", "tint": Color(0.62, 0.42, 0.16), "shot": Color(0.9, 0.62, 0.22), "drop": "orb", "hp": 480.0, "dmg": 18.0, "speed": 104.0, "range": 90.0, "height": 80.0, "radius": 15.0, "kit": ["spill", "sand_fan", "leap"]},
-		{"id": "tomb_guardian", "name": "Tomb Guardian", "kind": 1, "shape": "square", "tint": Color(0.78, 0.58, 0.28), "shot": Color(0.95, 0.7, 0.28), "drop": "orb", "hp": 720.0, "dmg": 22.0, "speed": 58.0, "range": 100.0, "height": 98.0, "radius": 19.0, "kit": ["summon", "sand_ball", "slam_wide", "drop_charge"]},
-		{"id": "dust_pharaoh", "name": "Dust Pharaoh", "kind": 1, "shape": "circle", "tint": Color(0.92, 0.72, 0.32), "shot": Color(1.05, 0.74, 0.24), "drop": "orb", "hp": 1280.0, "dmg": 28.0, "speed": 68.0, "range": 112.0, "height": 96.0, "radius": 18.0, "kit": ["gap_ring", "sun_lance", "spill", "heavy_charge"]},
+		{"id": "scarab_matron", "name": "Scarab Matron", "kind": 1, "shape": "circle", "tint": Color(0.62, 0.42, 0.16), "shot": Color(0.9, 0.62, 0.22), "drop": "orb", "hp": 540.0, "dmg": 18.0, "speed": 104.0, "range": 90.0, "height": 80.0, "radius": 15.0, "kit": ["spill", "sand_fan", "leap"]},
+		{"id": "tomb_guardian", "name": "Tomb Guardian", "kind": 1, "shape": "square", "tint": Color(0.78, 0.58, 0.28), "shot": Color(0.95, 0.7, 0.28), "drop": "orb", "hp": 810.0, "dmg": 22.0, "speed": 58.0, "range": 100.0, "height": 98.0, "radius": 19.0, "kit": ["summon", "sand_ball", "slam_wide", "drop_charge"]},
+		{"id": "dust_pharaoh", "name": "Dust Pharaoh", "kind": 1, "shape": "circle", "tint": Color(0.92, 0.72, 0.32), "shot": Color(1.05, 0.74, 0.24), "drop": "orb", "hp": 1440.0, "dmg": 28.0, "speed": 68.0, "range": 112.0, "height": 96.0, "radius": 18.0, "kit": ["gap_ring", "sun_lance", "spill", "heavy_charge"]},
 	]
 	var works: Array = [
-		{"id": "valve_fiend", "name": "Valve Fiend", "kind": 2, "shape": "shard", "tint": Color(0.32, 0.55, 0.36), "shot": Color(0.5, 0.95, 0.55), "drop": "cinder", "hp": 660.0, "dmg": 22.0, "speed": 98.0, "range": 86.0, "height": 78.0, "radius": 15.0, "kit": ["spill", "steam_jet", "leap"]},
-		{"id": "pipe_warden", "name": "Pipe Warden", "kind": 2, "shape": "square", "tint": Color(0.38, 0.48, 0.4), "shot": Color(0.55, 0.85, 0.5), "drop": "cinder", "hp": 980.0, "dmg": 26.0, "speed": 52.0, "range": 100.0, "height": 102.0, "radius": 20.0, "kit": ["rivet_line", "gap_ring", "slam_wide"]},
-		{"id": "boiler_king", "name": "Boiler King", "kind": 2, "shape": "star", "tint": Color(0.42, 0.5, 0.32), "shot": Color(0.45, 0.95, 0.4), "drop": "cinder", "hp": 1680.0, "dmg": 34.0, "speed": 46.0, "range": 108.0, "height": 112.0, "radius": 23.0, "kit": ["pressure", "spill", "heavy_charge", "steam_ring"]},
+		{"id": "valve_fiend", "name": "Valve Fiend", "kind": 2, "shape": "shard", "tint": Color(0.32, 0.55, 0.36), "shot": Color(0.5, 0.95, 0.55), "drop": "cinder", "hp": 740.0, "dmg": 22.0, "speed": 98.0, "range": 86.0, "height": 78.0, "radius": 15.0, "kit": ["spill", "steam_jet", "leap"]},
+		{"id": "pipe_warden", "name": "Pipe Warden", "kind": 2, "shape": "square", "tint": Color(0.38, 0.48, 0.4), "shot": Color(0.55, 0.85, 0.5), "drop": "cinder", "hp": 1100.0, "dmg": 26.0, "speed": 52.0, "range": 100.0, "height": 102.0, "radius": 20.0, "kit": ["rivet_line", "gap_ring", "slam_wide"]},
+		{"id": "boiler_king", "name": "Boiler King", "kind": 2, "shape": "star", "tint": Color(0.42, 0.5, 0.32), "shot": Color(0.45, 0.95, 0.4), "drop": "cinder", "hp": 1900.0, "dmg": 34.0, "speed": 46.0, "range": 108.0, "height": 112.0, "radius": 23.0, "kit": ["pressure", "spill", "heavy_charge", "steam_ring"]},
 	]
 	var pit: Array = [
-		{"id": "the_gaoler", "name": "The Gaoler", "kind": 0, "shape": "square", "tint": Color(0.34, 0.38, 0.44), "shot": Color(0.55, 0.68, 0.82), "drop": "shard", "hp": 1280.0, "dmg": 28.0, "speed": 84.0, "range": 88.0, "height": 90.0, "radius": 17.0, "kit": ["leap", "iron_bolt", "summon"]},
-		{"id": "the_rack", "name": "The Rack", "kind": 2, "shape": "square", "tint": Color(0.28, 0.32, 0.36), "shot": Color(0.5, 0.62, 0.74), "drop": "shard", "hp": 1880.0, "dmg": 34.0, "speed": 48.0, "range": 108.0, "height": 108.0, "radius": 22.0, "kit": ["grate_slam", "gap_ring", "chain_fan", "drip"]},
-		{"id": "pit_warden", "name": "Pit Warden", "kind": 2, "shape": "hex", "tint": Color(0.22, 0.26, 0.32), "shot": Color(0.4, 0.58, 0.78), "drop": "orb", "hp": 2680.0, "dmg": 40.0, "speed": 58.0, "range": 112.0, "height": 112.0, "radius": 22.0, "kit": ["iron_ring", "spill", "heavy_charge", "summon"]},
+		{"id": "the_gaoler", "name": "The Gaoler", "kind": 0, "shape": "square", "tint": Color(0.34, 0.38, 0.44), "shot": Color(0.55, 0.68, 0.82), "drop": "shard", "hp": 1440.0, "dmg": 28.0, "speed": 84.0, "range": 88.0, "height": 90.0, "radius": 17.0, "kit": ["leap", "iron_bolt", "summon"]},
+		{"id": "the_rack", "name": "The Rack", "kind": 2, "shape": "square", "tint": Color(0.28, 0.32, 0.36), "shot": Color(0.5, 0.62, 0.74), "drop": "shard", "hp": 2120.0, "dmg": 34.0, "speed": 48.0, "range": 108.0, "height": 108.0, "radius": 22.0, "kit": ["grate_slam", "gap_ring", "chain_fan", "drip"]},
+		{"id": "pit_warden", "name": "Pit Warden", "kind": 2, "shape": "hex", "tint": Color(0.22, 0.26, 0.32), "shot": Color(0.4, 0.58, 0.78), "drop": "orb", "hp": 3020.0, "dmg": 40.0, "speed": 58.0, "range": 112.0, "height": 112.0, "radius": 22.0, "kit": ["iron_ring", "spill", "heavy_charge", "summon"]},
 	]
 	var book: Array = crypt
 	if wid == "tombs":
@@ -123,7 +128,7 @@ func _profile(wid: String, tier: int) -> Dictionary:
 			"tint": Color(0.62, 0.08, 0.1),
 			"shot": Color(0.95, 0.18, 0.14),
 			"drop": "orb",
-			"hp": 4400.0,
+			"hp": 5100.0,
 			"dmg": 44.0,
 			"speed": 62.0,
 			"range": 130.0,
@@ -403,6 +408,7 @@ func _process(delta: float) -> void:
 
 func _die() -> void:
 	_clear_landing()
+	_clear_heart()
 	Sfx.world("die_boss", global_position, 0.0, 1.0)
 	Sfx.duck(-8.0)
 	Sfx.set_tension(false)
@@ -433,6 +439,9 @@ func _ai(delta: float) -> void:
 		wants_separate = false
 		warning = false
 		_hide_telegraph()
+		return
+	if boss_id == "dungeon_heart":
+		_heart_ai(delta)
 		return
 	var p = _player()
 	if p == null or p.dead:
@@ -835,3 +844,305 @@ func _spill_kind(phase2: bool) -> String:
 		var mix: Array[String] = ["bone", "geyser", "steam", "drip"]
 		return mix[randi() % mix.size()]
 	return "ribs" if phase2 else "bone"
+
+
+func _heart_ai(delta: float) -> void:
+	var p = _player()
+	wants_separate = false
+	velocity = Vector2.ZERO
+	if p == null or p.dead:
+		warning = false
+		_hide_telegraph()
+		return
+	var ratio := health / maxf(max_health, 1.0)
+	var next_phase := 1
+	if ratio <= 0.35:
+		next_phase = 3
+	elif ratio <= 0.70:
+		next_phase = 2
+	if next_phase != heart_phase:
+		heart_phase = next_phase
+		_heart_phase_in()
+	if heart_hold > 0.0:
+		heart_hold -= delta
+		warning = true
+		if heart_hold <= 0.0:
+			_heart_stop_blast()
+			state_time = 0.46
+		return
+	warning = false
+	_hide_telegraph()
+	state_time -= delta
+	if state_time > 0.0:
+		return
+	_heart_act(p)
+
+
+func _heart_phase_in() -> void:
+	if heart_phase == 2:
+		_heart_toast("The Heart agitates.")
+		Sfx.world("roar", global_position, -2.0, 0.7)
+		_heart_corrupt(3, 8.0)
+	elif heart_phase == 3:
+		_heart_toast("The final beat.")
+		Sfx.world("roar", global_position, 0.0, 0.55)
+		_heart_dark()
+		_heart_corrupt(5, 14.0)
+		_heart_veins(6)
+
+
+func _heart_act(p: Node) -> void:
+	var book: Array[String] = ["bolt", "beat", "tendril", "bolt", "beat", "blink"]
+	if heart_phase == 2:
+		book = ["beat", "tendrils", "hunt", "sweep", "corrupt", "beat"]
+	elif heart_phase == 3:
+		book = ["beat", "tendrils", "hunt", "sweep", "beat", "still"]
+	var move := book[heart_step % book.size()]
+	heart_step += 1
+	match move:
+		"bolt":
+			_heart_bolts(p, 3)
+		"beat":
+			_heart_beats()
+		"tendril":
+			_heart_tendrils(2 if randf() < 0.45 else 1)
+		"tendrils":
+			_heart_tendrils(4 if heart_phase >= 3 else 3)
+		"hunt":
+			_heart_hunt(4 if heart_phase >= 3 else 3)
+		"sweep":
+			_heart_sweep(p)
+		"corrupt":
+			_heart_corrupt(3 if heart_phase >= 3 else 2, 7.5)
+		"blink":
+			_heart_blink(p)
+		"still":
+			_heart_stillness()
+		_:
+			_heart_bolts(p, 3)
+	if move != "still":
+		state_time = _heart_gap()
+
+
+func _heart_gap() -> float:
+	if heart_phase <= 1:
+		return 0.72
+	if heart_phase == 2:
+		return 0.42
+	return 0.28
+
+
+func _heart_bolts(p: Node, count: int) -> void:
+	var to: Vector2 = p.global_position - global_position
+	var dir := to.normalized() if to.length() > 4.0 else Vector2.DOWN
+	var spd := 230.0
+	if heart_phase == 2:
+		spd = 300.0
+	elif heart_phase >= 3:
+		spd = 360.0
+	Sfx.world("magic", global_position, -2.0, 0.86)
+	var n := maxi(1, count)
+	var parent := get_parent()
+	for i in n:
+		var t := 0.5 if n <= 1 else float(i) / float(n - 1)
+		var ang := dir.angle() + lerpf(-0.32, 0.32, t)
+		var shot_dir := Vector2.from_angle(ang)
+		var shot := Projectile.spawn(parent, global_position + shot_dir * 30.0, shot_dir, damage * 0.62, false, spd, 6.5, Color(0.95, 0.16, 0.12), "orb", 1.55, 1, "magic")
+		if shot:
+			shot.hit_kind = "magic"
+
+
+func _heart_beats() -> void:
+	var pitch := 0.74
+	var spd := 210.0
+	var band := 34.0
+	var dmg := damage * 0.82
+	var second := 0.0
+	if heart_phase == 2:
+		pitch = 0.9
+		spd = 280.0
+		band = 36.0
+		dmg = damage * 0.92
+		second = 0.45
+	elif heart_phase >= 3:
+		pitch = 1.08
+		spd = 360.0
+		band = 40.0
+		dmg = damage * 1.02
+		second = 0.3
+	Sfx.world("heartbeat", global_position, -3.0, pitch)
+	Vfx.pulse(get_tree().current_scene, global_position, Color(0.95, 0.12, 0.1), 0.3)
+	_heart_wave(dmg, spd, band, 0.0)
+	if second > 0.0:
+		_heart_wave(dmg * 0.9, spd + 24.0, band, second)
+
+
+func _heart_wave(dmg: float, spd: float, band: float, wait: float) -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var fx := HeartFx.new()
+	fx.boot_wave(dmg, spd, band, wait)
+	parent.add_child(fx)
+	fx.global_position = global_position
+
+
+func _heart_tendrils(count: int) -> void:
+	var p = _player()
+	var parent := get_parent()
+	if p == null or parent == null:
+		return
+	var chase := 0.68
+	var hunt := 170.0
+	if heart_phase == 2:
+		chase = 0.5
+		hunt = 230.0
+	elif heart_phase >= 3:
+		chase = 0.38
+		hunt = 280.0
+	Sfx.world("hiss", global_position, -4.0, 0.8)
+	var n := maxi(1, count)
+	for i in n:
+		var ang := TAU * float(i) / float(n) + randf_range(-0.25, 0.25)
+		var fx := HeartFx.new()
+		fx.boot_tendril(damage * 0.78, chase, hunt)
+		parent.add_child(fx)
+		fx.global_position = p.global_position + Vector2.from_angle(ang) * randf_range(78.0, 150.0)
+
+
+func _heart_hunt(count: int) -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	Sfx.world("magic", global_position, -1.0, 0.68)
+	var spd := 155.0 if heart_phase < 3 else 205.0
+	var n := maxi(1, count)
+	for i in n:
+		var ang := TAU * float(i) / float(n)
+		var fx := HeartFx.new()
+		fx.boot_orb(damage * 0.68, spd)
+		parent.add_child(fx)
+		fx.global_position = global_position + Vector2.from_angle(ang) * 40.0
+
+
+func _heart_sweep(p: Node) -> void:
+	var room := _heart_room()
+	var parent := get_parent()
+	if room == null or parent == null or p == null:
+		return
+	var local: Vector2 = p.global_position - room.global_position
+	var gap := clampf(local.y, 110.0, room.size.y - 110.0)
+	var fast := 270.0 if heart_phase < 3 else 380.0
+	var fx := HeartFx.new()
+	fx.boot_sweep(damage * 0.92, randf() < 0.5, gap, room.size.x, room.size.y, fast)
+	parent.add_child(fx)
+	fx.global_position = room.global_position
+	Sfx.world("gust", global_position, -6.0, 0.72)
+
+
+func _heart_corrupt(count: int, seconds: float) -> void:
+	_heart_patch("corrupt", count, seconds, damage * 0.32)
+
+
+func _heart_veins(count: int) -> void:
+	_heart_patch("blood", count, 16.0, damage * 0.28)
+
+
+func _heart_patch(kind: String, count: int, seconds: float, amount: float) -> void:
+	var room := _heart_room()
+	var parent := get_parent()
+	if room == null or parent == null:
+		return
+	for _i in count:
+		var spot := room.global_position + Vector2(
+			randf_range(100.0, room.size.x - 100.0),
+			randf_range(100.0, room.size.y - 100.0)
+		)
+		var hazard := FloorHazard.new()
+		hazard.setup(kind, amount, seconds)
+		parent.add_child(hazard)
+		hazard.global_position = spot
+
+
+func _heart_dark() -> void:
+	if heart_veil != null and is_instance_valid(heart_veil):
+		return
+	var room := _heart_room()
+	if room == null:
+		return
+	var veil := Polygon2D.new()
+	veil.color = Color(0.1, 0.0, 0.02, 0.46)
+	veil.z_index = 0
+	var inset := 28.0
+	veil.polygon = PackedVector2Array([
+		Vector2(inset, inset),
+		Vector2(room.size.x - inset, inset),
+		Vector2(room.size.x - inset, room.size.y - inset),
+		Vector2(inset, room.size.y - inset),
+	])
+	room.add_child(veil)
+	heart_veil = veil
+
+
+func _heart_stillness() -> void:
+	_heart_toast("It stops.")
+	Sfx.world("heartbeat", global_position, -8.0, 0.48)
+	heart_hold = 1.15
+	warning = true
+
+
+func _heart_stop_blast() -> void:
+	Sfx.world("slam", global_position, 1.0, 0.6)
+	Vfx.pulse(get_tree().current_scene, global_position, Color(1.0, 0.08, 0.06), 0.72)
+	_heart_wave(damage * 2.15, 420.0, 50.0, 0.05)
+	warning = false
+
+
+func _heart_blink(p: Node) -> void:
+	var room := _heart_room()
+	var from := global_position
+	var landed := false
+	if p != null:
+		for _try in 8:
+			var at: Vector2 = p.global_position + Vector2.from_angle(randf() * TAU) * randf_range(170.0, 260.0)
+			if room != null:
+				var local: Vector2 = at - room.global_position
+				if local.x < 110.0 or local.y < 110.0 or local.x > room.size.x - 110.0 or local.y > room.size.y - 110.0:
+					continue
+			global_position = at
+			landed = true
+			break
+	if not landed and room != null:
+		global_position = room.global_position + room.size * 0.5
+	Vfx.pulse(get_tree().current_scene, from, Color(0.55, 0.04, 0.06), 0.28)
+	Vfx.pulse(get_tree().current_scene, global_position, Color(0.95, 0.14, 0.1), 0.34)
+	Sfx.world("ghost", global_position, -4.0, 0.7)
+
+
+func _heart_room() -> Room:
+	var host := get_tree().get_first_node_in_group("dungeon")
+	if host == null:
+		return null
+	var book: Variant = host.get("room_by")
+	if book is Dictionary and (book as Dictionary).has(Vector2i.ZERO):
+		var room: Variant = (book as Dictionary)[Vector2i.ZERO]
+		if room is Room:
+			return room
+	return null
+
+
+func _heart_toast(text: String) -> void:
+	var hud := get_tree().get_first_node_in_group("hud")
+	if hud != null and hud.has_method("toast"):
+		hud.call("toast", text)
+
+
+func _clear_heart() -> void:
+	var tree := get_tree()
+	if tree != null:
+		for node in tree.get_nodes_in_group("heart_fx"):
+			if is_instance_valid(node):
+				node.queue_free()
+	if heart_veil != null and is_instance_valid(heart_veil):
+		heart_veil.queue_free()
+		heart_veil = null

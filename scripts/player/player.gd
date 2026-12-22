@@ -15,8 +15,10 @@ const BASE_SPIRIT := 100.0
 const BASE_STAMINA := 100.0
 const BASE_SPEED := 210.0
 const UPGRADE_CAP := 5
-const HP_PRICE := 28
-const SPIRIT_PRICE := 24
+const HP_PRICE := 36
+const SPIRIT_PRICE := 30
+const HP_CLIMB := 22
+const SPIRIT_CLIMB := 18
 
 var health := BASE_HP
 var max_health := BASE_HP
@@ -170,7 +172,7 @@ func _physics_process(delta: float) -> void:
 		_watch_training()
 		return
 	var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	var sprint: bool = Input.is_action_pressed("sprint") and input.length() > 0.1 and stamina > 4.0
+	var sprint: bool = Input.is_action_pressed("sprint") and oath != "lead" and input.length() > 0.1 and stamina > 4.0
 	sprinting = sprint
 	velocity = input * BASE_SPEED * speed_mult * (1.55 if sprint else 1.0)
 	if sprint:
@@ -187,7 +189,7 @@ func _physics_process(delta: float) -> void:
 			var tick := floorf(regen_bank)
 			regen_bank -= tick
 			heal(tick)
-	if Input.is_action_just_pressed("dodge") and oath != "still" and dodge_cd <= 0.0 and input.length() > 0.1 and stamina >= 12.0:
+	if Input.is_action_just_pressed("dodge") and dodge_cd <= 0.0 and input.length() > 0.1 and stamina >= 12.0:
 		stamina = maxf(0.0, stamina - 12.0)
 		stamina_delay = 0.45
 		stamina_changed.emit(stamina, max_stamina)
@@ -732,7 +734,7 @@ func set_oath(id: String) -> void:
 
 
 func oath_rate() -> float:
-	if oath == "still":
+	if oath == "lead":
 		return 1.5
 	if oath == "well":
 		return 1.4
@@ -750,15 +752,15 @@ func weapon_level(w) -> int:
 func upgrade_cost(level: int) -> int:
 	match level:
 		1:
-			return 10
+			return 16
 		2:
-			return 18
+			return 34
 		3:
-			return 28
+			return 62
 		4:
-			return 42
+			return 110
 		_:
-			return 56
+			return 180
 
 
 func try_upgrade(slot: int) -> bool:
@@ -911,10 +913,21 @@ func _sale_row(kind: String, index: int, item: Dictionary, level: int, last_weap
 	}
 
 
+func health_price() -> int:
+	var bought := int(round(bonus_hp / 25.0))
+	return HP_PRICE + maxi(0, bought) * HP_CLIMB
+
+
+func spirit_price() -> int:
+	var bought := int(round(bonus_spirit / 20.0))
+	return SPIRIT_PRICE + maxi(0, bought) * SPIRIT_CLIMB
+
+
 func buy_max_health() -> bool:
-	if diamonds < HP_PRICE:
+	var cost := health_price()
+	if diamonds < cost:
 		return false
-	diamonds -= HP_PRICE
+	diamonds -= cost
 	bonus_hp += 25.0
 	diamonds_changed.emit(diamonds)
 	_recompute()
@@ -922,9 +935,10 @@ func buy_max_health() -> bool:
 
 
 func buy_max_spirit() -> bool:
-	if diamonds < SPIRIT_PRICE:
+	var cost := spirit_price()
+	if diamonds < cost:
 		return false
-	diamonds -= SPIRIT_PRICE
+	diamonds -= cost
 	bonus_spirit += 20.0
 	diamonds_changed.emit(diamonds)
 	_recompute()
@@ -1389,6 +1403,8 @@ func import_kit(data: Dictionary) -> void:
 	bonus_hp = float(data.get("bonus_hp", 0.0))
 	bonus_spirit = float(data.get("bonus_spirit", 0.0))
 	oath = str(data.get("oath", ""))
+	if oath == "still":
+		oath = "lead"
 	current_weapon_slot = clampi(int(data.get("slot", 0)), 0, 2)
 	active_talisman = clampi(int(data.get("talisman", 0)), 0, 1)
 	selected_item = str(data.get("item", "stimpack"))

@@ -1428,7 +1428,9 @@ func finish_finale() -> void:
 
 func _after_heart() -> void:
 	_finish_travel()
-	if hud:
+	if hud and hud.has_method("show_ending"):
+		hud.show_ending()
+	elif hud:
 		hud.toast("The heart stills.")
 
 

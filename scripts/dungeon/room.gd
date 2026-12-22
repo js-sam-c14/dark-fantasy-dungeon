@@ -2146,12 +2146,13 @@ func _guild_sign(host: Node, at: Vector2) -> void:
 	var sign := Label.new()
 	sign.text = "GUILD HALL"
 	sign.position = at + Vector2(8, 0)
-	sign.add_theme_font_size_override("font_size", 13)
-	sign.add_theme_color_override("font_color", Color(0.62, 0.5, 0.3))
+	sign.add_theme_font_size_override("font_size", 16)
+	sign.add_theme_color_override("font_color", Color(0.96, 0.84, 0.42))
 	sign.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	sign.add_theme_constant_override("outline_size", 4)
 	sign.z_index = 6
 	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.add_child(sign)
 	_seal(bucket, at + Vector2(62, 22))
+	bucket.z_index = 20
 

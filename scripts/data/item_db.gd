@@ -218,21 +218,21 @@ static func _roll_rarity(depth: int, luck: int, world_index: int = 0) -> String:
 
 
 static func buy_price(rarity: String, world_index: int) -> int:
-	var base := 12
+	var base := 16
 	match rarity:
 		"uncommon":
-			base = 20
+			base = 32
 		"rare":
-			base = 34
+			base = 58
 		"epic":
-			base = 54
+			base = 96
 		"legendary":
-			base = 86
+			base = 160
 		"relic":
-			base = 132
+			base = 250
 		"common", _:
 			pass
-	return base + world_index * 8
+	return base + world_index * 14
 
 
 static func sell_price(item: Dictionary, level: int) -> int:
@@ -241,7 +241,7 @@ static func sell_price(item: Dictionary, level: int) -> int:
 	var base := int(round(float(buy_price(rarity, world_i)) * 0.58))
 	var lv := clampi(level, 1, 5)
 	var spent := 0
-	var steps: Array[int] = [10, 18, 28, 42]
+	var steps: Array[int] = [16, 34, 62, 110]
 	for i in lv - 1:
 		spent += steps[mini(i, steps.size() - 1)]
 	return maxi(4, base + int(round(float(spent) * 0.6)))

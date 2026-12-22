@@ -38,10 +38,10 @@ func _ready() -> void:
 	blocker.collision_layer = 1
 	blocker.collision_mask = 0
 	var shape := RectangleShape2D.new()
-	shape.size = Vector2(70, 36)
+	shape.size = Vector2(32, 46)
 	var col := CollisionShape2D.new()
 	col.shape = shape
-	col.position = Vector2(0, -8)
+	col.position = Vector2(0, -36)
 	blocker.add_child(col)
 	add_child(blocker)
 
