@@ -1,14 +1,58 @@
 extends RefCounted
 class_name Campaign
 
-const PATH := "user://campaign.cfg"
+const SLOT_COUNT := 3
+const INDEX_PATH := "user://saves.cfg"
+const LEGACY_PATH := "user://campaign.cfg"
+static var active := 0
+static var booted := false
+
+
+static func boot() -> void:
+	if booted:
+		return
+	booted = true
+	var cfg := ConfigFile.new()
+	if cfg.load(INDEX_PATH) == OK:
+		active = clampi(int(cfg.get_value("meta", "active", 0)), 0, SLOT_COUNT - 1)
+		return
+	active = 0
+	var legacy := ProjectSettings.globalize_path(LEGACY_PATH)
+	var first := ProjectSettings.globalize_path(slot_path(0))
+	if FileAccess.file_exists(LEGACY_PATH) and not FileAccess.file_exists(slot_path(0)):
+		DirAccess.copy_absolute(legacy, first)
+	_write_index()
+
+
+static func slot_path(slot: int) -> String:
+	return "user://campaign_%d.cfg" % clampi(slot, 0, SLOT_COUNT - 1)
+
+
+static func current_path() -> String:
+	boot()
+	return slot_path(active)
+
+
+static func set_active(slot: int) -> void:
+	boot()
+	active = clampi(slot, 0, SLOT_COUNT - 1)
+	_write_index()
+
+
+static func _write_index() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(INDEX_PATH)
+	cfg.set_value("meta", "active", active)
+	cfg.save(INDEX_PATH)
 
 
 static func save_run(dungeon, player: Player) -> void:
 	if dungeon == null:
 		return
+	boot()
 	var cfg := ConfigFile.new()
-	cfg.load(PATH)
+	var path := current_path()
+	cfg.load(path)
 	var world_n: int = int(dungeon.world_index)
 	var unlocked_n: int = int(dungeon.unlocked)
 	var depth_n: int = int(dungeon.depth)
@@ -43,22 +87,63 @@ static func save_run(dungeon, player: Player) -> void:
 	cfg.set_value("run", "cleared", flags)
 	if player:
 		cfg.set_value("run", "kit", JSON.stringify(player.export_kit()))
-	cfg.save(PATH)
+	cfg.save(path)
 
 
 static func save_kit(player: Player) -> void:
 	if player == null:
 		return
+	boot()
 	var cfg := ConfigFile.new()
-	if cfg.load(PATH) != OK:
+	var path := current_path()
+	if cfg.load(path) != OK:
 		return
 	cfg.set_value("run", "kit", JSON.stringify(player.export_kit()))
-	cfg.save(PATH)
+	cfg.save(path)
 
 
 static func load_run() -> Dictionary:
+	boot()
+	return _read_path(current_path())
+
+
+static func peek(slot: int) -> Dictionary:
+	boot()
+	var loaded := _read_path(slot_path(slot))
+	if not bool(loaded.get("ok", false)):
+		return {"empty": true, "text": "Empty\nA new campaign"}
+	var names: Array[String] = ["Crypt", "Tombs", "Basements", "Pit"]
+	var world_i: int = clampi(int(loaded.get("world", 0)), 0, 3)
+	var depth_n: int = int(loaded.get("depth", 0))
+	var kit: Dictionary = loaded.get("kit", {})
+	var gems: int = int(kit.get("diamonds", 0))
+	var place := names[world_i]
+	var line := "%s · hall" % place
+	if bool(loaded.get("finale_done", false)):
+		line = "%s · Heart stilled" % place
+	elif depth_n > 0:
+		line = "%s · next level %d" % [place, depth_n + 1]
+	return {"empty": false, "text": "%s\n%d diamonds" % [line, gems]}
+
+
+static func wipe() -> void:
+	boot()
+	_remove(current_path())
+
+
+static func wipe_slot(slot: int) -> void:
+	boot()
+	_remove(slot_path(slot))
+
+
+static func _remove(path: String) -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+static func _read_path(path: String) -> Dictionary:
 	var cfg := ConfigFile.new()
-	if cfg.load(PATH) != OK:
+	if cfg.load(path) != OK:
 		return {}
 	var cleared: Array[bool] = [false, false, false, false]
 	var raw: Variant = cfg.get_value("run", "cleared", PackedByteArray())
@@ -77,11 +162,6 @@ static func load_run() -> Dictionary:
 		"cleared": cleared,
 		"kit": _kit_from(str(cfg.get_value("run", "kit", ""))),
 	}
-
-
-static func wipe() -> void:
-	if FileAccess.file_exists(PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 
 
 static func _kit_from(raw: String) -> Dictionary:

@@ -107,6 +107,12 @@ var sell_list: VBoxContainer
 var sell_gems: Label
 var settings_root: Panel
 var ending_root: Control
+var saves_root: Panel
+var save_labels: Array = []
+var save_play: Array = []
+var save_erase: Array = []
+var erase_arm := -1
+var title_save: Label
 var vol_sliders: Dictionary = {}
 
 const STATS := ["sweep", "range", "strength", "speed"]
@@ -227,6 +233,7 @@ func _build() -> void:
 	_build_confirm()
 	_build_settings()
 	_build_ending()
+	_build_saves()
 	_build_veil()
 
 
@@ -502,7 +509,7 @@ func _menu_panel(wide: float, tall: float) -> Panel:
 
 
 func _build_pause() -> void:
-	pause_root = _menu_panel(360, 520)
+	pause_root = _menu_panel(360, 560)
 	var title := _center_title(pause_root, "Paused", 22, 16)
 	title.size = Vector2(360, 32)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -515,12 +522,13 @@ func _build_pause() -> void:
 	body.add_theme_color_override("font_color", Color(0.7, 0.66, 0.58))
 	pause_root.add_child(body)
 	_menu_button(pause_root, "Resume", Vector2(90, 88), _resume)
-	_menu_button(pause_root, "Worlds", Vector2(90, 132), _open_worlds_from_here)
-	_menu_button(pause_root, "Guide", Vector2(90, 176), _open_guide)
-	_menu_button(pause_root, "Controls", Vector2(90, 220), _open_controls)
-	_menu_button(pause_root, "Settings", Vector2(90, 264), _open_settings)
-	_menu_button(pause_root, "Reset world", Vector2(90, 308), _reset_world)
-	_menu_button(pause_root, "Quit", Vector2(90, 352), _quit_game)
+	_menu_button(pause_root, "Saves", Vector2(90, 132), _open_saves)
+	_menu_button(pause_root, "Worlds", Vector2(90, 176), _open_worlds_from_here)
+	_menu_button(pause_root, "Guide", Vector2(90, 220), _open_guide)
+	_menu_button(pause_root, "Controls", Vector2(90, 264), _open_controls)
+	_menu_button(pause_root, "Settings", Vector2(90, 308), _open_settings)
+	_menu_button(pause_root, "Reset world", Vector2(90, 352), _reset_world)
+	_menu_button(pause_root, "Quit", Vector2(90, 396), _quit_game)
 	_trim(pause_root)
 
 
@@ -641,6 +649,16 @@ func _build_title() -> void:
 	bio.add_theme_font_size_override("font_size", 15)
 	bio.add_theme_color_override("font_color", Color(0.82, 0.78, 0.7))
 	title_root.add_child(bio)
+	title_save = Label.new()
+	title_save.set_anchors_preset(Control.PRESET_CENTER)
+	title_save.offset_left = -280
+	title_save.offset_top = -58
+	title_save.offset_right = 280
+	title_save.offset_bottom = -28
+	title_save.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_save.add_theme_font_size_override("font_size", 14)
+	title_save.add_theme_color_override("font_color", Color(0.9, 0.78, 0.48))
+	title_root.add_child(title_save)
 	var begin := Button.new()
 	begin.text = "Descend"
 	begin.set_anchors_preset(Control.PRESET_CENTER)
@@ -691,6 +709,16 @@ func _build_title() -> void:
 	guide_btn.pressed.connect(_open_guide)
 	_style_button(guide_btn)
 	title_root.add_child(guide_btn)
+	var saves_btn := Button.new()
+	saves_btn.text = "Saves"
+	saves_btn.set_anchors_preset(Control.PRESET_CENTER)
+	saves_btn.offset_left = -92
+	saves_btn.offset_top = 272
+	saves_btn.offset_right = 92
+	saves_btn.offset_bottom = 312
+	saves_btn.pressed.connect(_open_saves)
+	_style_button(saves_btn)
+	title_root.add_child(saves_btn)
 	var settings_btn := Button.new()
 	settings_btn.text = "Settings"
 	settings_btn.set_anchors_preset(Control.PRESET_CENTER)
@@ -1370,6 +1398,8 @@ func _on_escape() -> void:
 			_close_controls()
 		"settings":
 			_close_settings()
+		"saves":
+			_close_saves()
 		"guide":
 			_close_guide()
 		"world":
@@ -1392,14 +1422,16 @@ func _set_mode(next: String) -> void:
 			Sfx.ui("ui")
 		else:
 			Sfx.ui("ui_open")
-	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root, wares_root, oath_root, world_root, guide_root, confirm_root, sell_root, settings_root, ending_root]
-	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop", "wares", "oath", "world", "guide", "confirm", "sell", "settings", "ending"]
+	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root, wares_root, oath_root, world_root, guide_root, confirm_root, sell_root, settings_root, ending_root, saves_root]
+	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop", "wares", "oath", "world", "guide", "confirm", "sell", "settings", "ending", "saves"]
 	mode = next
 	for i in panels.size():
 		var node: Control = panels[i]
 		if node == null:
 			continue
 		_animate_panel(node, names[i] == next)
+	if next == "title":
+		_refresh_title_save()
 	if next != "inventory":
 		_cancel_drag()
 	get_tree().paused = next != "play"
@@ -2707,7 +2739,7 @@ func _build_confirm() -> void:
 	confirm_root.add_theme_stylebox_override("panel", _box(Color(0.07, 0.03, 0.03, 0.98), Color(0.72, 0.28, 0.22), 2))
 	add_child(confirm_root)
 	var title := Label.new()
-	title.text = "Erase the campaign?"
+	title.text = "Erase this save?"
 	title.position = Vector2(24, 16)
 	title.size = Vector2(452, 32)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2717,10 +2749,10 @@ func _build_confirm() -> void:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	confirm_root.add_child(title)
 	var lines: Array[String] = [
-		"This wipes every world.",
-		"Weapons, armour, diamonds, and oaths go too.",
+		"This wipes this save only.",
+		"The other saves stay.",
+		"Weapons, armour, diamonds, and oaths in it go too.",
 		"You start again in the Crypt.",
-		"This cannot be undone.",
 	]
 	for i in lines.size():
 		var line := Label.new()
@@ -2800,7 +2832,7 @@ func _build_guide() -> void:
 		"Stims return to 2, and vials to 1, only if you have fewer.",
 		"Bosses are on levels 5, 10, and 15.",
 		"Die on 1-5 and you restart at 1. Die on 6-10 and you restart at 6. Die on 11-15 and you restart at 11.",
-		"Erase campaign asks first. It wipes gear, diamonds, oaths, and every world.",
+		"Three saves. Saves, on the title and the pause menu, holds a separate campaign. Erase campaign wipes only the one you are in.",
 	], "worlds")
 	_guide_card(box, "The Floor", [
 		"The line under the level name says what opens the stairs.",
@@ -2816,6 +2848,7 @@ func _build_guide() -> void:
 		"F inventory. T talisman. G drops the held weapon. Esc pauses, or closes the menu you are in.",
 		"Out of spirit, a magic weapon still makes a weak swing.",
 		"Later weapons hit much harder. A maxed crypt sword will not keep up with the Pit.",
+		"The guild keeps its quiet melody. A floor uses a quicker tune. A boss swaps in a heavier, tense piece.",
 	], "fight")
 	_guide_card(box, "Gear", [
 		"Chests lean toward ordinary weapons, and a few magical ones.",
@@ -2823,12 +2856,13 @@ func _build_guide() -> void:
 		"Rarities, in order: grey, green, blue, purple, gold, rose.",
 		"Rose is relic, above legendary. A talisman you already carry will not show up in a chest.",
 		"Selling pays a fair share of the stall price, plus part of what you spent upgrading.",
+		"In a boss fight, diamonds from the other enemies land less often. The boss still pays when it dies.",
 	], "gear")
 	_guide_card(box, "The Heart", [
 		"Clear the Pit and the last door opens.",
-		"One arena. Awakening throws bolts, a shockwave you dash through, tendrils, and a blink.",
-		"Agitation is faster: several tendrils, a blood hunt, sweeping veins with a gap, and corrupted floor.",
-		"The final beat darkens the room. Sometimes it stops, then sends one hard wave. Dash through that too.",
+		"One arena. Awakening throws bolts, one shockwave you dash through, tendrils, and a blink.",
+		"Agitation sends several tendrils, a blood hunt, sweeping veins with a gap, and corrupted floor. The shockwave does not speed up, and only one ring is out.",
+		"The final beat darkens the room. Sometimes it stops, then sends one wave at that same speed. Dash through it.",
 		"Dying there does not reset the Pit. Diamonds are still lost if you die.",
 		"When it dies you can return to the hall, erase the campaign, or quit.",
 	], "heart")
@@ -3094,6 +3128,165 @@ func _ending_reset() -> void:
 	if dungeon:
 		dungeon.new_campaign()
 	show_title()
+
+
+func _build_saves() -> void:
+	saves_root = _menu_panel(520, 500)
+	var title := _center_title(saves_root, "Saves", 22, 16)
+	title.size = Vector2(520, 32)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var note := Label.new()
+	note.text = "Three campaigns. Sound is shared."
+	note.position = Vector2(20, 52)
+	note.size = Vector2(480, 22)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.add_theme_font_size_override("font_size", 13)
+	note.add_theme_color_override("font_color", Color(0.7, 0.66, 0.56))
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	saves_root.add_child(note)
+	for i in 3:
+		var lab := Label.new()
+		lab.position = Vector2(28, 86 + i * 112)
+		lab.size = Vector2(464, 40)
+		lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lab.add_theme_font_size_override("font_size", 14)
+		lab.add_theme_color_override("font_color", Color(0.9, 0.84, 0.72))
+		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		saves_root.add_child(lab)
+		save_labels.append(lab)
+		var play := Button.new()
+		play.position = Vector2(28, 132 + i * 112)
+		play.custom_minimum_size = Vector2(210, 36)
+		play.pressed.connect(_pick_save.bind(i))
+		_style_button(play)
+		saves_root.add_child(play)
+		save_play.append(play)
+		var erase := Button.new()
+		erase.position = Vector2(262, 132 + i * 112)
+		erase.custom_minimum_size = Vector2(210, 36)
+		erase.pressed.connect(_erase_save.bind(i))
+		_style_button(erase)
+		saves_root.add_child(erase)
+		save_erase.append(erase)
+	var back := Button.new()
+	back.text = "Back"
+	back.position = Vector2(170, 436)
+	back.custom_minimum_size = Vector2(180, 36)
+	back.pressed.connect(_close_saves)
+	_style_button(back)
+	saves_root.add_child(back)
+	_trim(saves_root)
+
+
+func _open_saves() -> void:
+	if mode != "saves":
+		return_mode = mode
+	erase_arm = -1
+	_refresh_saves()
+	_set_mode("saves")
+
+
+func _close_saves() -> void:
+	erase_arm = -1
+	var back := return_mode
+	if back == "" or back == "saves":
+		back = "play"
+	_set_mode(back)
+
+
+func _refresh_title_save() -> void:
+	if title_save == null:
+		return
+	var info: Dictionary = Campaign.peek(Campaign.active)
+	title_save.text = "Save %d — %s" % [Campaign.active + 1, str(info.get("text", "Empty")).replace("\n", " · ")]
+
+
+func _refresh_saves() -> void:
+	for i in save_labels.size():
+		var info: Dictionary = Campaign.peek(i)
+		var empty := bool(info.get("empty", true))
+		var here := i == Campaign.active
+		var lab: Label = save_labels[i]
+		lab.text = "Save %d%s\n%s" % [i + 1, "  ·  in use" if here else "", str(info.get("text", "Empty"))]
+		var play: Button = save_play[i]
+		play.text = "Begin" if empty else "Play"
+		var erase: Button = save_erase[i]
+		erase.text = "Erase?" if erase_arm == i else "Erase"
+		erase.disabled = empty
+
+
+func _store_current() -> void:
+	var dungeon := _dungeon()
+	if dungeon == null or player == null:
+		return
+	var info: Dictionary = Campaign.peek(Campaign.active)
+	var dirty := not bool(info.get("empty", true))
+	if player.diamonds > 0 or dungeon.depth > 0 or dungeon.finale_open or dungeon.finale_done:
+		dirty = true
+	for flag in dungeon.cleared:
+		if bool(flag):
+			dirty = true
+	var rewind := false
+	var remembered := int(dungeon.depth)
+	if not dungeon.in_lobby and not bool(dungeon.in_finale):
+		dungeon.depth = maxi(0, remembered - 1)
+		rewind = true
+		dirty = true
+	if dirty:
+		Campaign.save_run(dungeon, player)
+	if rewind:
+		dungeon.depth = remembered
+
+
+func _pick_save(slot: int) -> void:
+	var dungeon := _dungeon()
+	if dungeon == null or player == null:
+		return
+	if slot == Campaign.active and not bool(Campaign.peek(slot).get("empty", true)):
+		erase_arm = -1
+		if return_mode == "title":
+			_set_mode("title")
+		else:
+			_set_mode("play")
+		toast("Save %d" % (slot + 1))
+		return
+	_store_current()
+	Campaign.set_active(slot)
+	var info: Dictionary = Campaign.peek(slot)
+	if bool(info.get("empty", true)):
+		dungeon.new_campaign()
+	else:
+		var save := Campaign.load_run()
+		dungeon.apply_campaign(save)
+		var kit: Variant = save.get("kit", {})
+		if kit is Dictionary and not (kit as Dictionary).is_empty():
+			player.import_kit(kit)
+		else:
+			player.wipe_campaign()
+		dungeon.enter_lobby()
+	erase_arm = -1
+	var back := return_mode
+	if back == "pause" or back == "play" or back == "":
+		_set_mode("play")
+	else:
+		_set_mode("title")
+	toast("Save %d" % (slot + 1))
+
+
+func _erase_save(slot: int) -> void:
+	if erase_arm != slot:
+		erase_arm = slot
+		_refresh_saves()
+		return
+	erase_arm = -1
+	var dungeon := _dungeon()
+	var killing := slot == Campaign.active
+	Campaign.wipe_slot(slot)
+	if killing and dungeon:
+		dungeon.new_campaign()
+	_refresh_saves()
+	_refresh_title_save()
+	toast("Save %d is clear" % (slot + 1))
 
 
 func _quit_game() -> void:

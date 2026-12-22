@@ -953,28 +953,11 @@ func _heart_bolts(p: Node, count: int) -> void:
 
 
 func _heart_beats() -> void:
-	var pitch := 0.74
-	var spd := 210.0
-	var band := 34.0
-	var dmg := damage * 0.82
-	var second := 0.0
-	if heart_phase == 2:
-		pitch = 0.9
-		spd = 280.0
-		band = 36.0
-		dmg = damage * 0.92
-		second = 0.45
-	elif heart_phase >= 3:
-		pitch = 1.08
-		spd = 360.0
-		band = 40.0
-		dmg = damage * 1.02
-		second = 0.3
-	Sfx.world("heartbeat", global_position, -3.0, pitch)
+	if _heart_wave_live():
+		return
+	Sfx.world("heartbeat", global_position, -3.0, 0.74)
 	Vfx.pulse(get_tree().current_scene, global_position, Color(0.95, 0.12, 0.1), 0.3)
-	_heart_wave(dmg, spd, band, 0.0)
-	if second > 0.0:
-		_heart_wave(dmg * 0.9, spd + 24.0, band, second)
+	_heart_wave(damage * 0.82, 210.0, 34.0, 0.0)
 
 
 func _heart_wave(dmg: float, spd: float, band: float, wait: float) -> void:
@@ -1094,8 +1077,28 @@ func _heart_stillness() -> void:
 func _heart_stop_blast() -> void:
 	Sfx.world("slam", global_position, 1.0, 0.6)
 	Vfx.pulse(get_tree().current_scene, global_position, Color(1.0, 0.08, 0.06), 0.72)
-	_heart_wave(damage * 2.15, 420.0, 50.0, 0.05)
+	_clear_heart_waves()
+	_heart_wave(damage * 1.7, 210.0, 34.0, 0.0)
 	warning = false
+
+
+func _heart_wave_live() -> bool:
+	var tree := get_tree()
+	if tree == null:
+		return false
+	for node in tree.get_nodes_in_group("heart_fx"):
+		if is_instance_valid(node) and str(node.get("kind")) == "wave":
+			return true
+	return false
+
+
+func _clear_heart_waves() -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	for node in tree.get_nodes_in_group("heart_fx"):
+		if is_instance_valid(node) and str(node.get("kind")) == "wave":
+			node.queue_free()
 
 
 func _heart_blink(p: Node) -> void:

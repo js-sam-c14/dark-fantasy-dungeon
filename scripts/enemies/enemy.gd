@@ -1024,8 +1024,11 @@ func _die() -> void:
 		p.add_spirit_from_kill(spirit_drop)
 	if p and p.has_method("add_diamonds"):
 		var gems: int = _diamond_drop()
-		p.add_diamonds(gems)
-		Vfx.number(get_tree().current_scene, global_position + Vector2(16, -10), float(gems), Color(0.75, 0.92, 1.0))
+		if not is_boss and _boss_fight() and randf() > 0.34:
+			gems = 0
+		if gems > 0:
+			p.add_diamonds(gems)
+			Vfx.number(get_tree().current_scene, global_position + Vector2(16, -10), float(gems), Color(0.75, 0.92, 1.0))
 	if not is_boss and randf() < 0.16 and get_parent():
 		var cid := "stimpack" if randf() < 0.62 else "spirit_vial"
 		WorldPickup.spawn(get_parent(), global_position + Vector2(randf_range(-8, 8), 6), "consumable", ItemDB.consumable(cid, 1))
@@ -1052,6 +1055,18 @@ func _diamond_drop() -> int:
 	if elite:
 		gems += 3
 	return gems
+
+
+func _boss_fight() -> bool:
+	var host := get_tree().get_first_node_in_group("dungeon")
+	if host == null:
+		return false
+	if bool(host.get("in_finale")):
+		return true
+	if host.has_method("is_boss_floor") and bool(host.call("is_boss_floor")):
+		return true
+	var boss: Variant = host.get("boss_node")
+	return boss != null and is_instance_valid(boss) and bool(boss.get("alive"))
 
 
 func silence() -> void:

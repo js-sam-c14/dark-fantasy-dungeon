@@ -11,7 +11,7 @@ static var mix := {
 	"ui": 1.0,
 }
 
-const LOOPS: Array[String] = ["ambience", "torch", "tension", "music", "heartbeat"]
+const LOOPS: Array[String] = ["ambience", "torch", "tension", "music", "music_delve", "music_boss", "heartbeat"]
 const GAIN := {
 	"step_a": -7.0,
 	"step_b": -7.0,
@@ -59,18 +59,22 @@ var bed: AudioStreamPlayer
 var torch: AudioStreamPlayer
 var tension: AudioStreamPlayer
 var music: AudioStreamPlayer
+var delve: AudioStreamPlayer
+var boss_music: AudioStreamPlayer
 var heartbeat: AudioStreamPlayer
 var bed_db := -17.0
 var music_db := -13.0
 var tension_db := -20.0
 var torch_db := -23.0
-var place := "delve"
+var place := "hall"
 var pitch_base := 1.0
 var pitch_target := 1.0
-var music_target := -13.0
-var bed_target := -17.0
-var tension_target := -60.0
-var torch_target := -23.0
+var music_target := -26.0
+var delve_target := -60.0
+var boss_target := -60.0
+var bed_target := -11.0
+var tension_target := -58.0
+var torch_target := -15.0
 var drip_time := 1.6
 var rumble_time := 7.0
 var whisper_time := 16.0
@@ -133,22 +137,28 @@ static func set_world(id: String) -> void:
 func _retarget() -> void:
 	if place == "hall":
 		music_target = -26.0
+		delve_target = -60.0
+		boss_target = -60.0
 		bed_target = -11.0
 		tension_target = -58.0
 		torch_target = -15.0
 		pitch_target = pitch_base * 0.9
 	elif place == "boss":
-		music_target = -9.0
-		bed_target = -19.0
-		tension_target = -13.0
-		torch_target = -25.0
-		pitch_target = pitch_base * 0.93
+		music_target = -60.0
+		delve_target = -60.0
+		boss_target = -5.5
+		bed_target = -20.0
+		tension_target = -8.0
+		torch_target = -26.0
+		pitch_target = pitch_base * 0.97
 	else:
-		music_target = music_db
-		bed_target = bed_db
+		music_target = -60.0
+		delve_target = -9.0
+		boss_target = -60.0
+		bed_target = -15.0
 		tension_target = -56.0
 		torch_target = torch_db
-		pitch_target = pitch_base
+		pitch_target = pitch_base * 1.08
 
 
 static func duck(amount_db: float) -> void:
@@ -199,7 +209,7 @@ func _bus(bus_name: String, wet: float, room: float, damp: float) -> void:
 
 func _load() -> void:
 	var names: Array[String] = [
-		"ambience", "torch", "tension", "music", "heartbeat",
+		"ambience", "torch", "tension", "music", "music_delve", "music_boss", "heartbeat",
 		"drip_a", "drip_b", "drip_c",
 		"step_a", "step_b", "step_c", "step_heavy",
 		"swing", "swing_heavy", "hit", "spark", "hurt",
@@ -247,15 +257,41 @@ func _beds() -> void:
 	torch = _loop_player("torch", "Ambient", -23.0)
 	tension = _loop_player("tension", "Ambient", -60.0)
 	music = _loop_player("music", "Music", music_db)
+	delve = _loop_player("music_delve", "Music", -60.0)
+	boss_music = _loop_player("music_boss", "Music", -60.0)
 	heartbeat = _loop_player("heartbeat", "Ambient", -22.0)
+	_retarget()
+	_snap_music()
 	if bed:
 		bed.play()
 	if torch:
 		torch.play()
 	if music:
 		music.play()
+	if delve:
+		delve.play()
+	if boss_music:
+		boss_music.play()
 	if tension:
 		tension.play()
+
+
+func _snap_music() -> void:
+	if music:
+		music.volume_db = music_target
+		music.pitch_scale = pitch_target
+	if delve:
+		delve.volume_db = delve_target
+		delve.pitch_scale = pitch_target
+	if boss_music:
+		boss_music.volume_db = boss_target
+		boss_music.pitch_scale = pitch_target
+	if bed:
+		bed.volume_db = bed_target
+	if tension:
+		tension.volume_db = tension_target
+	if torch:
+		torch.volume_db = torch_target
 
 
 func _loop_player(id: String, bus: String, volume_db: float) -> AudioStreamPlayer:
@@ -315,6 +351,8 @@ func _process(delta: float) -> void:
 func _glide(delta: float) -> void:
 	var k := 1.0 - exp(-delta * 1.6)
 	_glide_player(music, music_target, pitch_target, k)
+	_glide_player(delve, delve_target, pitch_target, k)
+	_glide_player(boss_music, boss_target, pitch_target, k)
 	_glide_player(bed, bed_target, pitch_target, k)
 	_glide_player(tension, tension_target, pitch_target * 0.98, k)
 	_glide_player(torch, torch_target, 1.0, k)
