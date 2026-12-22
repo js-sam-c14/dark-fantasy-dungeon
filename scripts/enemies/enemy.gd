@@ -31,6 +31,7 @@ var shot_pierce := 1
 var shape_kind := "square"
 var tint := Color(0.78, 0.74, 0.66)
 var world_seen := ""
+var net_puppet := false
 
 var sprite: Sprite2D
 var telegraph: Line2D
@@ -626,6 +627,10 @@ func _add_shadow() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if net_puppet:
+		flash = maxf(flash - delta, 0.0)
+		_animate(delta)
+		return
 	if not alive:
 		return
 	flash = maxf(flash - delta, 0.0)
@@ -658,7 +663,17 @@ func _ai(delta: float) -> void:
 
 
 func _player():
-	return get_tree().get_first_node_in_group("player")
+	var best = null
+	var best_d := 100000.0
+	var tree := get_tree()
+	if tree == null:
+		return null
+	for node in Player.living_bodies(tree):
+		var d := global_position.distance_to(node.global_position)
+		if d < best_d:
+			best_d = d
+			best = node
+	return best
 
 
 func _melee_ai(delta: float) -> void:
@@ -984,7 +999,7 @@ func _tick_burn() -> void:
 
 
 func take_damage(amount: float, hit_dir: Vector2 = Vector2.ZERO, knock: float = 70.0, crit: bool = false) -> void:
-	if not alive:
+	if net_puppet or not alive:
 		return
 	alert = true
 	alert_left = 6.0

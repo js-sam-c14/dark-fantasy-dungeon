@@ -12,6 +12,14 @@ Open the Controls menu from the title, pause, or death screen.
 - Scroll wheel or 1 / 2 / 3 changes weapon
 - E interact, F inventory, T talisman, G drop, Esc pauses or closes the open menu
 
+## Together
+
+Online, on the title screen and the pause menu. One player hosts and the others join. The host opens port 24567, and up to four people can share the hall and the floors.
+
+On the same network, friends type one of the addresses the host screen lists. Over the internet, the host forwards port 24567 to their machine and friends type that public address. The game does not open a path through a router by itself.
+
+You keep your own gear. You walk the host's hall and the host's floors. The host takes the doors, the stairs, and the chests. Everyone fights. If you fall and the host is still standing, the party pulls you up. If the host falls, the run ends together and the party is back in the hall. Opening a menu while you are online does not freeze everyone else. Leaving, or the host closing the session, puts you back in your own hall. Buying gear as a guest saves your kit, not the host's floor.
+
 ## Run
 
 Each level starts as a small set of rooms and grows as the worlds do. The Crypt is 2x2. The Tombs are wider. The Basements are 3x3. The Pit is 4x3. Past the Crypt the rooms stop repeating the same empty box: tombs hold statues, a sarcophagus, or a short colonnade; basements have crawl-pipes you can walk through and valve blocks; the pit has chain posts, iron lanes, and cages. A map in the corner is a stone floor plan of the level, tinted for the world, with corridors between rooms and small marks for stairs, chests, braziers, levers, gates, and the boss.

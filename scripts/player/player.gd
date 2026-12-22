@@ -81,6 +81,10 @@ var shown_aim := Vector2.DOWN
 var held_len := 22.0
 var traveling := false
 var oath := ""
+var net_role := "solo"
+var net_id := 1
+var net_aim := Vector2.DOWN
+var net_tag: Label
 var _was_training := false
 var weapon_shown := 1.0
 var weapon_shown_target := 1.0
@@ -116,7 +120,10 @@ func _ready() -> void:
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 8.0
 	add_child(camera)
-	camera.make_current()
+	if net_role == "ghost":
+		camera.enabled = false
+	else:
+		camera.make_current()
 	_add_player_light()
 	weapons[0] = ItemDB.weapon_by_id("rusty_sword")
 	health = BASE_HP
@@ -126,6 +133,9 @@ func _ready() -> void:
 	_sync_held()
 	inventory_changed.emit()
 	stamina_changed.emit(stamina, max_stamina)
+	if net_role == "ghost":
+		remove_from_group("player")
+		add_to_group("net_body")
 
 
 func _add_shadow() -> void:
@@ -155,7 +165,21 @@ func _add_player_light() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if net_role == "ghost":
+		attack_cd = maxf(attack_cd - delta, 0.0)
+		invuln = maxf(invuln - delta, 0.0)
+		dodge_left = maxf(dodge_left - delta, 0.0)
+		velocity = Vector2.ZERO
+		if not dead:
+			_animate()
+		return
 	if dead:
+		return
+	if _controls_locked():
+		sprinting = false
+		velocity = Vector2.ZERO
+		_animate()
+		_shake(delta)
 		return
 	attack_cd = maxf(attack_cd - delta, 0.0)
 	dry_notice = maxf(dry_notice - delta, 0.0)
@@ -230,7 +254,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if dead:
+	if dead or _controls_locked():
 		return
 	if event.is_action_pressed("weapon_next"):
 		_cycle_weapon(1)
@@ -242,6 +266,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _attack(heavy: bool) -> void:
 	if attack_cd > 0.0 or dead or (_in_hall() and not _in_training()):
+		return
+	if net_role == "guest":
+		_guest_swing(heavy)
 		return
 	var w := _weapon()
 	if w.is_empty():
@@ -462,7 +489,69 @@ func _wall_blocks(point: Vector2) -> bool:
 	return not space.intersect_ray(query).is_empty()
 
 
+func _guest_swing(heavy: bool) -> void:
+	var w := _weapon()
+	if w.is_empty():
+		return
+	var aim := _aim_dir()
+	attack_cd = 0.36
+	lunge = aim * (8.0 if heavy else 5.0)
+	var reach := float(w.get("range", 80.0))
+	Sfx.world("swing_heavy" if heavy else "swing", global_position, 0.0, 1.0)
+	Vfx.slash(get_tree().current_scene, global_position, aim, reach * 0.85, heavy, Color(0.9, 0.94, 1.0))
+	var coop := get_tree().get_first_node_in_group("coop")
+	if coop and coop.has_method("request_swing"):
+		coop.request_swing(heavy)
+
+
+func force_attack(heavy: bool) -> void:
+	_attack(heavy)
+
+
+func show_net_tag(who: String, col: Color) -> void:
+	if figure:
+		figure.modulate = col
+	if net_tag == null:
+		net_tag = Label.new()
+		net_tag.position = Vector2(-46, -38)
+		net_tag.size = Vector2(92, 16)
+		net_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		net_tag.add_theme_font_size_override("font_size", 11)
+		net_tag.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		net_tag.add_theme_constant_override("outline_size", 3)
+		net_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		net_tag.z_index = 10
+		add_child(net_tag)
+	net_tag.text = who
+	net_tag.add_theme_color_override("font_color", col)
+
+
+static func living_bodies(tree: SceneTree) -> Array:
+	var out: Array = []
+	if tree == null:
+		return out
+	for group_name in ["player", "net_body"]:
+		for node in tree.get_nodes_in_group(group_name):
+			if node == null or not is_instance_valid(node):
+				continue
+			if bool(node.get("dead")):
+				continue
+			out.append(node)
+	return out
+
+
+func _controls_locked() -> bool:
+	if net_role == "ghost":
+		return false
+	var hud := get_tree().get_first_node_in_group("hud")
+	if hud == null:
+		return false
+	return str(hud.get("mode")) != "play"
+
+
 func _aim_dir() -> Vector2:
+	if net_role == "ghost" and net_aim.length() > 0.05:
+		return net_aim.normalized()
 	var d := get_global_mouse_position() - global_position
 	if d.length() < 2.0:
 		return Vector2.DOWN
@@ -500,6 +589,11 @@ func _cycle_weapon(step: int) -> void:
 
 
 func _use_item() -> void:
+	if net_role == "guest":
+		var coop := get_tree().get_first_node_in_group("coop")
+		if coop and coop.has_method("request_drink"):
+			coop.request_drink()
+		return
 	if dead or _in_hall():
 		return
 	var count := int(consumables.get(selected_item, 0))
@@ -965,6 +1059,8 @@ func heal(amount: float) -> void:
 
 
 func take_damage(amount: float, kind: String = "melee") -> void:
+	if net_role == "guest":
+		return
 	if dead or invuln > 0.0:
 		return
 	var resist := 0.0
@@ -1306,9 +1402,13 @@ func _in_hall() -> bool:
 
 func _in_training() -> bool:
 	var node := get_tree().get_first_node_in_group("dungeon")
-	if node == null or not node.has_method("player_in_training"):
+	if node == null:
 		return false
-	return bool(node.player_in_training())
+	if node.has_method("body_in_training"):
+		return bool(node.body_in_training(self))
+	if node.has_method("player_in_training"):
+		return bool(node.player_in_training())
+	return false
 
 
 func _watch_training() -> void:
@@ -1410,6 +1510,10 @@ func import_kit(data: Dictionary) -> void:
 	selected_item = str(data.get("item", "stimpack"))
 	if selected_item != "stimpack" and selected_item != "spirit_vial":
 		selected_item = "stimpack"
+	if data.has("stimpack"):
+		consumables["stimpack"] = maxi(0, int(data.get("stimpack", 0)))
+	if data.has("spirit_vial"):
+		consumables["spirit_vial"] = maxi(0, int(data.get("spirit_vial", 0)))
 	_unpack_into(weapons, data.get("weapons", []))
 	_unpack_into(armor, data.get("armor", []))
 	_unpack_into(talismans, data.get("talismans", []))

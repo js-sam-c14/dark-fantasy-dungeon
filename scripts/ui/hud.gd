@@ -106,6 +106,13 @@ var sell_root: Panel
 var sell_list: VBoxContainer
 var sell_gems: Label
 var settings_root: Panel
+var online_root: Panel
+var online_name: LineEdit
+var online_address: LineEdit
+var online_port: LineEdit
+var online_status: Label
+var online_roster: Label
+var online_label: Label
 var ending_root: Control
 var saves_root: Panel
 var save_labels: Array = []
@@ -178,6 +185,8 @@ func _build() -> void:
 	add_child(gem_mark)
 	gem_label = _label(Vector2(40, 56), 13, Color(0.78, 0.92, 1.0))
 	gem_label.text = "0"
+	online_label = _label(Vector2(22, 78), 12, Color(0.78, 0.86, 0.72))
+	online_label.text = ""
 	depth_label = _anchored_label(Control.PRESET_CENTER_TOP, Vector2(-180, 10), Vector2(180, 32), 15)
 	depth_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	depth_label.add_theme_color_override("font_color", Color(0.72, 0.64, 0.5))
@@ -220,6 +229,7 @@ func _build() -> void:
 	_build_boss()
 	_build_chest()
 	_build_pause()
+	_build_online()
 	_build_death()
 	_build_title()
 	_build_controls()
@@ -527,9 +537,172 @@ func _build_pause() -> void:
 	_menu_button(pause_root, "Guide", Vector2(90, 220), _open_guide)
 	_menu_button(pause_root, "Controls", Vector2(90, 264), _open_controls)
 	_menu_button(pause_root, "Settings", Vector2(90, 308), _open_settings)
-	_menu_button(pause_root, "Reset world", Vector2(90, 352), _reset_world)
-	_menu_button(pause_root, "Quit", Vector2(90, 396), _quit_game)
+	_menu_button(pause_root, "Online", Vector2(90, 352), _open_online)
+	_menu_button(pause_root, "Reset world", Vector2(90, 396), _reset_world)
+	_menu_button(pause_root, "Quit", Vector2(90, 440), _quit_game)
 	_trim(pause_root)
+
+
+func _build_online() -> void:
+	online_root = _menu_panel(560, 560)
+	var title := Label.new()
+	title.text = "ONLINE"
+	title.position = Vector2(0, 16)
+	title.size = Vector2(560, 32)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", Color(0.93, 0.82, 0.55))
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	online_root.add_child(title)
+	var note := Label.new()
+	note.text = "Host opens port 24567. On the same network, friends type an address shown here. Over the internet, forward that port to this machine and they use your public address. Four players. You keep your gear. The host takes doors, stairs, and chests."
+	note.position = Vector2(28, 52)
+	note.size = Vector2(504, 84)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_font_size_override("font_size", 13)
+	note.add_theme_color_override("font_color", Color(0.78, 0.74, 0.66))
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	online_root.add_child(note)
+	online_name = _online_edit("Name", Vector2(28, 146))
+	online_address = _online_edit("Address", Vector2(28, 194))
+	online_port = _online_edit("Port", Vector2(28, 242))
+	online_name.text = "Adventurer"
+	online_address.text = "127.0.0.1"
+	online_address.placeholder_text = "127.0.0.1"
+	online_port.text = "24567"
+	_menu_button(online_root, "Host", Vector2(28, 296), _host_online)
+	_menu_button(online_root, "Join", Vector2(220, 296), _join_online)
+	online_status = Label.new()
+	online_status.position = Vector2(28, 346)
+	online_status.size = Vector2(504, 44)
+	online_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	online_status.add_theme_font_size_override("font_size", 13)
+	online_status.add_theme_color_override("font_color", Color(0.9, 0.82, 0.62))
+	online_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	online_root.add_child(online_status)
+	online_roster = Label.new()
+	online_roster.position = Vector2(28, 394)
+	online_roster.size = Vector2(504, 88)
+	online_roster.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	online_roster.add_theme_font_size_override("font_size", 14)
+	online_roster.add_theme_color_override("font_color", Color(0.82, 0.86, 0.78))
+	online_roster.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	online_root.add_child(online_roster)
+	_menu_button(online_root, "Leave", Vector2(28, 492), _leave_online)
+	_menu_button(online_root, "Back", Vector2(220, 492), _close_online)
+	_trim(online_root)
+
+
+func _online_edit(caption: String, at: Vector2) -> LineEdit:
+	var lab := Label.new()
+	lab.text = caption
+	lab.position = at
+	lab.size = Vector2(88, 36)
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lab.add_theme_font_size_override("font_size", 14)
+	lab.add_theme_color_override("font_color", Color(0.8, 0.74, 0.62))
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	online_root.add_child(lab)
+	var edit := LineEdit.new()
+	edit.position = at + Vector2(96, 0)
+	edit.size = Vector2(400, 36)
+	edit.custom_minimum_size = Vector2(400, 36)
+	edit.add_theme_font_size_override("font_size", 14)
+	edit.add_theme_color_override("font_color", Color(0.94, 0.9, 0.82))
+	edit.add_theme_stylebox_override("normal", _box(Color(0.08, 0.07, 0.09), Color(0.55, 0.44, 0.26), 1))
+	edit.add_theme_stylebox_override("focus", _box(Color(0.1, 0.09, 0.08), Color(0.82, 0.66, 0.32), 1))
+	online_root.add_child(edit)
+	return edit
+
+
+func _open_online() -> void:
+	if mode != "online":
+		return_mode = mode
+	if online_name and online_name.text.strip_edges() == "":
+		online_name.text = "Adventurer"
+	if online_address and online_address.text.strip_edges() == "":
+		online_address.text = "127.0.0.1"
+	if online_port and online_port.text.strip_edges() == "":
+		online_port.text = "24567"
+	refresh_online()
+	_set_mode("online")
+
+
+func _close_online() -> void:
+	var back := return_mode
+	if back == "" or back == "online":
+		back = "play"
+	_set_mode(back)
+
+
+func _host_online() -> void:
+	var coop = _coop()
+	if coop == null:
+		return
+	var listen := online_port.text.strip_edges().to_int()
+	if listen < 1 or listen > 65535:
+		listen = 24567
+		online_port.text = str(listen)
+	var err := str(coop.host_game(listen, online_name.text))
+	refresh_online()
+	if err != "":
+		toast(err)
+		return
+	_set_mode("play")
+
+
+func _join_online() -> void:
+	var coop = _coop()
+	if coop == null:
+		return
+	var listen := online_port.text.strip_edges().to_int()
+	if listen < 1 or listen > 65535:
+		listen = 24567
+	var err := str(coop.join_game(online_address.text, listen, online_name.text))
+	refresh_online()
+	if err != "":
+		toast(err)
+
+
+func _leave_online() -> void:
+	var coop = _coop()
+	if coop and coop.has_method("leave_session"):
+		coop.leave_session()
+	refresh_online()
+
+
+func refresh_online() -> void:
+	var coop = _coop()
+	var text := "Not connected"
+	var roster := "No one else is here."
+	var corner := ""
+	if coop:
+		text = str(coop.get("status_text"))
+		if coop.has_method("roster_lines"):
+			roster = str(coop.roster_lines())
+		if bool(coop.get("hosting")):
+			corner = "Host · port %d" % int(coop.get("port"))
+		elif bool(coop.get("active")):
+			var count := 1
+			var book: Variant = coop.get("names")
+			if book is Dictionary:
+				count = maxi(1, (book as Dictionary).size())
+			corner = "Online · %d" % count
+	if online_status:
+		online_status.text = text
+	if online_roster:
+		online_roster.text = roster
+	if online_label:
+		online_label.text = corner
+
+
+func _coop():
+	return get_tree().get_first_node_in_group("coop")
+
+
+func _coop_live() -> bool:
+	var coop = _coop()
+	return coop != null and bool(coop.get("active"))
 
 
 func _build_death() -> void:
@@ -662,19 +835,29 @@ func _build_title() -> void:
 	var begin := Button.new()
 	begin.text = "Descend"
 	begin.set_anchors_preset(Control.PRESET_CENTER)
-	begin.offset_left = -200
+	begin.offset_left = -306
 	begin.offset_top = 20
-	begin.offset_right = -16
+	begin.offset_right = -110
 	begin.offset_bottom = 64
 	begin.pressed.connect(_begin)
 	_style_button(begin)
 	title_root.add_child(begin)
+	var online := Button.new()
+	online.text = "Online"
+	online.set_anchors_preset(Control.PRESET_CENTER)
+	online.offset_left = -98
+	online.offset_top = 20
+	online.offset_right = 98
+	online.offset_bottom = 64
+	online.pressed.connect(_open_online)
+	_style_button(online)
+	title_root.add_child(online)
 	var controls := Button.new()
 	controls.text = "Controls"
 	controls.set_anchors_preset(Control.PRESET_CENTER)
-	controls.offset_left = 16
+	controls.offset_left = 110
 	controls.offset_top = 20
-	controls.offset_right = 200
+	controls.offset_right = 306
 	controls.offset_bottom = 64
 	controls.pressed.connect(_open_controls)
 	_style_button(controls)
@@ -1400,6 +1583,8 @@ func _on_escape() -> void:
 			_close_settings()
 		"saves":
 			_close_saves()
+		"online":
+			_close_online()
 		"guide":
 			_close_guide()
 		"world":
@@ -1422,8 +1607,8 @@ func _set_mode(next: String) -> void:
 			Sfx.ui("ui")
 		else:
 			Sfx.ui("ui_open")
-	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root, wares_root, oath_root, world_root, guide_root, confirm_root, sell_root, settings_root, ending_root, saves_root]
-	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop", "wares", "oath", "world", "guide", "confirm", "sell", "settings", "ending", "saves"]
+	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root, wares_root, oath_root, world_root, guide_root, confirm_root, sell_root, settings_root, ending_root, saves_root, online_root]
+	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop", "wares", "oath", "world", "guide", "confirm", "sell", "settings", "ending", "saves", "online"]
 	mode = next
 	for i in panels.size():
 		var node: Control = panels[i]
@@ -1432,9 +1617,11 @@ func _set_mode(next: String) -> void:
 		_animate_panel(node, names[i] == next)
 	if next == "title":
 		_refresh_title_save()
+	if next == "online":
+		refresh_online()
 	if next != "inventory":
 		_cancel_drag()
-	get_tree().paused = next != "play"
+	get_tree().paused = next != "play" and not _coop_live()
 
 
 func _animate_panel(node: Control, opening: bool) -> void:
@@ -2825,6 +3012,14 @@ func _build_guide() -> void:
 		"Settings, on the title and the pause menu, sets master, music, background, effects, and interface. Erasing the campaign leaves the mix.",
 		"North: the Worlds map. South door goes down. East door is the training yard.",
 	], "hall")
+	_guide_card(box, "Together", [
+		"Online, on the title screen and the pause menu. Host opens port 24567.",
+		"Friends on your network type an address the host shows. Over the internet, forward that port and they use the public address.",
+		"Up to four. You keep your gear. You walk the host's hall and floors.",
+		"The host takes doors, stairs, and chests. Everyone fights.",
+		"If you fall and the host lives, the party pulls you up. If the host falls, the run fails together.",
+		"A menu does not stop the fight while you are online. Leaving returns you to your own hall.",
+	], "together")
 	_guide_card(box, "Worlds", [
 		"Crypt, Tombs, Basements, Pit. Fifteen levels each. Each world hits harder.",
 		"Gear and oaths carry over. Diamonds do not survive a death.",

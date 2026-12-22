@@ -51,6 +51,7 @@ var death_from_heart := false
 var death_resume := 1
 var wares: Array = []
 var ware_sold: Array[bool] = [false, false, false]
+var net_guest := false
 
 const WORLD_LEN := 15
 const WORLD_IDS: Array[String] = ["crypt", "tombs", "basements", "pit"]
@@ -82,6 +83,10 @@ func setup(p: Player, h: GameHUD) -> void:
 
 
 func generate(which: int) -> void:
+	if net_guest:
+		if hud:
+			hud.toast("The host leads the way.")
+		return
 	in_lobby = false
 	if rooms_root != null and rooms_root.get_child_count() > 0:
 		_wipe()
@@ -105,6 +110,8 @@ func _wipe() -> void:
 	var doomed: Array = []
 	for n in actors.get_children():
 		if n == player:
+			continue
+		if str(n.get("net_role")) == "ghost":
 			continue
 		doomed.append(n)
 	for n in doomed:
@@ -306,6 +313,7 @@ func _build() -> void:
 	if stairs_node and not is_boss_floor():
 		_try_open_stairs(false)
 	_refresh_goal()
+	_net_touch()
 
 
 func _build_finale() -> void:
@@ -358,6 +366,7 @@ func _build_finale() -> void:
 	if player:
 		player._sync_held()
 	_refresh_goal()
+	_net_touch()
 
 
 func _populate(built: Dictionary) -> void:
@@ -657,11 +666,17 @@ func _arrive_lobby() -> void:
 	if player:
 		Sfx.world("level", player.global_position, -6.0, 0.82)
 		Sfx.world("unlock", player.global_position, -8.0, 0.74)
-	accept_saves = true
-	Campaign.save_run(self, player)
+	accept_saves = not net_guest
+	if not net_guest:
+		Campaign.save_run(self, player)
+	_net_touch()
 
 
 func leave_lobby() -> void:
+	if net_guest:
+		if hud:
+			hud.toast("The host leads the way down.")
+		return
 	if traveling:
 		return
 	traveling = true
@@ -715,6 +730,12 @@ func _build_lobby() -> void:
 	player._sync_held()
 	if hud:
 		hud.set_hall(world_title())
+	_hall_actors(hall, yard)
+
+
+func _hall_actors(hall: Room, yard: Room) -> void:
+	if hall == null:
+		return
 	var keeper := Shopkeeper.new()
 	keeper.setup(hud)
 	actors.add_child(keeper)
@@ -738,7 +759,7 @@ func _build_lobby() -> void:
 	var door := HearthDoor.new()
 	door.setup(self)
 	actors.add_child(door)
-	door.global_position = hall.global_position + Vector2(350, hall_size.y - 26.0)
+	door.global_position = hall.global_position + Vector2(350, hall.size.y - 26.0)
 	var spots: Array[Vector2] = [Vector2(150, 310), Vector2(250, 360), Vector2(320, 110)]
 	var colors: Array[Color] = [Color(0.46, 0.48, 0.54), Color(0.52, 0.42, 0.34), Color(0.4, 0.46, 0.4)]
 	for i in 3:
@@ -747,22 +768,34 @@ func _build_lobby() -> void:
 		actors.add_child(guest)
 		guest.global_position = hall.global_position + spots[i]
 	var posts: Array[Vector2] = [Vector2(150, 130), Vector2(150, 250), Vector2(300, 190)]
+	if yard == null:
+		return
 	for spot in posts:
 		var dummy := TrainingDummy.new()
 		actors.add_child(dummy)
 		dummy.global_position = yard.global_position + spot
 
 
+func _net_touch() -> void:
+	var coop := get_tree().get_first_node_in_group("coop")
+	if coop and coop.has_method("on_world_ready"):
+		coop.on_world_ready()
+
+
 func player_in_training() -> bool:
-	if not in_lobby or player == null:
+	return body_in_training(player)
+
+
+func body_in_training(body: Node2D) -> bool:
+	if not in_lobby or body == null:
 		return false
-	var room: Room = room_at(player.global_position)
+	var room: Room = room_at(body.global_position)
 	if room != null and room.room_type == "training":
 		return true
 	var hall: Room = room_by.get(Vector2i.ZERO, null)
 	if hall == null or hall.room_type != "lobby":
 		return false
-	var local: Vector2 = player.global_position - hall.global_position
+	var local: Vector2 = body.global_position - hall.global_position
 	return local.x > hall.size.x - hall.wall_t - 6.0 and local.y > 170.0 and local.y < 292.0
 
 
@@ -1470,6 +1503,9 @@ func _after_death() -> void:
 			hud.show_heart_death()
 		else:
 			hud.show_world_death(world_title(), death_resume)
+	var coop := get_tree().get_first_node_in_group("coop")
+	if coop and coop.has_method("announce_failure"):
+		coop.announce_failure(death_from_heart, world_title(), death_resume)
 
 
 func reset_progress() -> void:
@@ -1502,6 +1538,10 @@ func new_campaign() -> void:
 
 
 func begin_world(index: int) -> bool:
+	if net_guest:
+		if hud:
+			hud.toast("The host leads the way.")
+		return false
 	if not in_lobby:
 		return false
 	if index < 0 or index >= WORLD_IDS.size() or world_locked(index):
@@ -1520,6 +1560,10 @@ func begin_world(index: int) -> bool:
 
 
 func begin_finale() -> bool:
+	if net_guest:
+		if hud:
+			hud.toast("The host leads the way.")
+		return false
 	if not in_lobby or traveling:
 		return false
 	if not finale_open and not debug_worlds:
@@ -1566,7 +1610,12 @@ func ware_cost(reward: Dictionary) -> int:
 
 
 func _save_kit() -> void:
-	if not accept_saves or player == null:
+	if player == null:
+		return
+	if net_guest:
+		Campaign.save_kit(player)
+		return
+	if not accept_saves:
 		return
 	Campaign.save_kit(player)
 

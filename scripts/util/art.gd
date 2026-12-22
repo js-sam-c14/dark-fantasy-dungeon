@@ -406,6 +406,12 @@ static func guide_plate(kind: String) -> Texture2D:
 				_fill_poly(img, PackedVector2Array([
 					Vector2(22 + i * 24, 28), Vector2(38 + i * 24, 52), Vector2(22 + i * 24, 76), Vector2(6 + i * 24, 52)
 				]), cols[i])
+		"together":
+			_fill_circle(img, 46, 58, 11, Color(0.9, 0.82, 0.62))
+			_fill_circle(img, 84, 44, 11, Color(0.45, 0.7, 1.0))
+			_fill_circle(img, 120, 60, 11, Color(0.45, 0.85, 0.55))
+			_fill_rect(img, 54, 54, 20, 3, ink)
+			_fill_rect(img, 92, 50, 18, 3, ink)
 		"heart":
 			_fill_circle(img, 70, 52, 22, Color(0.55, 0.08, 0.1))
 			_fill_circle(img, 98, 52, 22, Color(0.55, 0.08, 0.1))

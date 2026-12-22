@@ -11,7 +11,7 @@ var delay := 0.0
 var chase := 0.65
 var locked := false
 var struck := false
-var dashed := false
+var hit_ids := {}
 var gap_y := 0.0
 var span := 1100.0
 var tall := 700.0
@@ -113,10 +113,18 @@ func _process(delta: float) -> void:
 
 
 func _player() -> Node:
-	var tree := get_tree()
-	if tree == null:
-		return null
-	return tree.get_first_node_in_group("player")
+	var best: Node = null
+	var best_d := 100000.0
+	for node in _bodies():
+		var d := global_position.distance_to(node.global_position)
+		if d < best_d:
+			best_d = d
+			best = node
+	return best
+
+
+func _bodies() -> Array:
+	return Player.living_bodies(get_tree())
 
 
 func _hurt(p: Node, amount: float) -> bool:
@@ -124,12 +132,14 @@ func _hurt(p: Node, amount: float) -> bool:
 		return false
 	if bool(p.get("dead")):
 		return false
-	if float(p.get("invuln")) > 0.0:
-		dashed = true
+	var id := p.get_instance_id()
+	if hit_ids.has(id):
 		return false
-	if dashed or struck:
+	if float(p.get("invuln")) > 0.0:
+		hit_ids[id] = true
 		return false
 	p.call("take_damage", amount, "magic")
+	hit_ids[id] = true
 	struck = true
 	return true
 
@@ -144,12 +154,10 @@ func _wave(_delta: float) -> void:
 	if radius > 760.0:
 		queue_free()
 		return
-	var p := _player()
-	if p == null:
-		return
-	var dist := global_position.distance_to(p.global_position)
-	if absf(dist - radius) <= thick * 0.5:
-		_hurt(p, damage)
+	for p in _bodies():
+		var dist := global_position.distance_to(p.global_position)
+		if absf(dist - radius) <= thick * 0.5:
+			_hurt(p, damage)
 
 
 func _tendril(delta: float) -> void:
@@ -222,15 +230,13 @@ func _sweep(_delta: float) -> void:
 		hole.color = body.color if body else Color(0.78, 0.06, 0.08, 0.8)
 	if age < telegraph:
 		return
-	var p := _player()
-	if p == null:
-		return
-	var at: Vector2 = p.global_position - global_position
-	if absf(at.x - x) > 28.0:
-		return
-	if absf(at.y - gap_y) <= open:
-		return
-	_hurt(p, damage)
+	for p in _bodies():
+		var at: Vector2 = p.global_position - global_position
+		if absf(at.x - x) > 28.0:
+			continue
+		if absf(at.y - gap_y) <= open:
+			continue
+		_hurt(p, damage)
 
 
 func _orb(delta: float) -> void:

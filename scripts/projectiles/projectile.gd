@@ -43,6 +43,7 @@ func _ready() -> void:
 	var col := CollisionShape2D.new()
 	col.shape = shape
 	add_child(col)
+	add_to_group("net_shot")
 	_build_visual()
 	rotation = direction.angle()
 	body_entered.connect(_on_body_entered)
@@ -153,7 +154,7 @@ func _on_body_entered(body: Node) -> void:
 			_pop()
 		else:
 			Vfx.burst(get_tree().current_scene, global_position, tint)
-	elif (not from_player) and body.is_in_group("player") and body.has_method("take_damage"):
+	elif (not from_player) and (body.is_in_group("player") or body.is_in_group("net_body")) and body.has_method("take_damage"):
 		body.take_damage(damage, hit_kind)
 		_pop()
 

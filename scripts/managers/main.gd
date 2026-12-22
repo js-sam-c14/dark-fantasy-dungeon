@@ -9,6 +9,9 @@ func _ready() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	var audio := Sfx.new()
 	add_child(audio)
+	var coop := preload("res://scripts/net/coop.gd").new()
+	coop.name = "Coop"
+	add_child(coop)
 	randomize()
 	player.add_to_group("player")
 	hud.add_to_group("hud")

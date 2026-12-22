@@ -12,6 +12,7 @@ var body: Polygon2D
 var warn: Polygon2D
 var hit_cd := 0.0
 var life := -1.0
+var visual_only := false
 
 
 func setup(hazard_kind: String, amount: float, seconds: float = -1.0) -> void:
@@ -22,6 +23,7 @@ func setup(hazard_kind: String, amount: float, seconds: float = -1.0) -> void:
 
 func _ready() -> void:
 	z_index = 1
+	add_to_group("net_hazard")
 	_paint()
 
 
@@ -118,12 +120,9 @@ func _process(delta: float) -> void:
 			queue_free()
 			return
 	hit_cd = maxf(0.0, hit_cd - delta)
-	var player: Node = get_tree().get_first_node_in_group("player")
-	if player == null or not player.has_method("take_damage"):
+	var bodies: Array = Player.living_bodies(get_tree())
+	if bodies.is_empty():
 		return
-	if bool(player.get("dead")):
-		return
-	var dist := global_position.distance_to(player.global_position)
 	if _is_mine():
 		if not armed:
 			if phase >= 0.65:
@@ -138,8 +137,12 @@ func _process(delta: float) -> void:
 			var c2 := warn.color
 			c2.a = pulse
 			warn.color = c2
-		if dist <= radius:
-			_explode(player)
+		if visual_only:
+			return
+		for victim in bodies:
+			if global_position.distance_to(victim.global_position) <= radius:
+				_explode(victim)
+				return
 		return
 	var cycle := fmod(phase, 2.35)
 	var rising := cycle > 1.55
@@ -149,10 +152,14 @@ func _process(delta: float) -> void:
 		var c3 := warn.color
 		c3.a = 0.34 if cycle > 1.2 else 0.0
 		warn.color = c3
-	if rising and dist <= radius and hit_cd <= 0.0:
-		player.call("take_damage", damage, hit_kind)
-		hit_cd = 0.7
-		Sfx.world("tick", global_position, 0.0, 0.9)
+	if visual_only or not rising or hit_cd > 0.0:
+		return
+	for victim in bodies:
+		if global_position.distance_to(victim.global_position) <= radius:
+			victim.call("take_damage", damage, hit_kind)
+			hit_cd = 0.7
+			Sfx.world("tick", global_position, 0.0, 0.9)
+			return
 
 
 func _explode(player: Node) -> void:
