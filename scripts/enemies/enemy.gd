@@ -64,6 +64,7 @@ func _load_stats() -> void:
 	display_name = row["name"]
 	shape_kind = str(row["shape"])
 	tint = row["tint"] as Color
+	_apply_world()
 	var hp_m := 1.0 + float(floor_index - 1) * 0.12
 	var dmg_m := 1.0 + float(floor_index - 1) * 0.07
 	if elite:
@@ -87,7 +88,41 @@ func _load_stats() -> void:
 	shot_speed = float(row["shot"])
 	shot_radius = float(row["shot_r"])
 	shot_color = row["shot_c"] as Color
+	_tint_world_shot()
 	_apply_variant()
+
+
+func _apply_world() -> void:
+	var node := get_tree().get_first_node_in_group("dungeon")
+	if node == null:
+		return
+	var wid := str(node.get("world"))
+	var layer := int(node.get("world_layer"))
+	if wid == "tombs":
+		tint = tint.lerp(Color(0.86, 0.66, 0.32), 0.48)
+		display_name = "Tomb " + display_name
+	elif wid == "basements":
+		tint = tint.lerp(Color(0.32, 0.5, 0.38), 0.46)
+		display_name = "Rusted " + display_name
+	elif wid == "choir":
+		tint = tint.lerp(Color(0.62, 0.48, 0.86), 0.46)
+		display_name = "Pale " + display_name
+	if layer > 0:
+		display_name = "Deep " + display_name
+		tint = tint.darkened(0.12)
+
+
+func _tint_world_shot() -> void:
+	var node := get_tree().get_first_node_in_group("dungeon")
+	if node == null:
+		return
+	var wid := str(node.get("world"))
+	if wid == "tombs":
+		shot_color = shot_color.lerp(Color(1.0, 0.74, 0.32), 0.45)
+	elif wid == "basements":
+		shot_color = shot_color.lerp(Color(0.45, 0.95, 0.55), 0.4)
+	elif wid == "choir":
+		shot_color = shot_color.lerp(Color(0.75, 0.5, 1.05), 0.42)
 
 
 func _apply_variant() -> void:
@@ -248,7 +283,7 @@ func _melee_ai(delta: float) -> void:
 			_hide_telegraph()
 			warning = false
 			if dist <= attack_range + 8.0 and not p.dead and not _wall_between(p.global_position):
-				p.take_damage(damage, "melee")
+				p.take_damage(damage * randf_range(0.92, 1.08), "melee")
 				Vfx.slash(get_tree().current_scene, global_position, dir, attack_range, false)
 			_swing_sound(false)
 			attack_wait = attack_cooldown
@@ -293,7 +328,7 @@ func _ranged_ai(delta: float) -> void:
 			warning = false
 			_hide_telegraph()
 			if can_shoot and not p.dead:
-				var shot := Projectile.spawn(get_parent(), global_position + dir * 16.0, dir, damage, false, shot_speed, shot_radius, shot_color)
+				var shot := Projectile.spawn(get_parent(), global_position + dir * 16.0, dir, damage * randf_range(0.92, 1.08), false, shot_speed, shot_radius, shot_color)
 				if archetype == "mage" or archetype == "wraith" or archetype == "hexer":
 					shot.hit_kind = "magic"
 				else:

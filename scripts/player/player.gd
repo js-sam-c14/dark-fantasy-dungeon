@@ -71,6 +71,10 @@ var held_len := 22.0
 var traveling := false
 var oath := ""
 var _was_training := false
+var weapon_shown := 1.0
+var weapon_shown_target := 1.0
+var held_scale := Vector2.ONE
+var weapon_glow_on := false
 
 
 func _ready() -> void:
@@ -152,6 +156,7 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		_animate()
 		_shake(delta)
+		_tick_draw(delta)
 		_watch_training()
 		return
 	var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
@@ -200,6 +205,7 @@ func _physics_process(delta: float) -> void:
 	_steps(delta)
 	move_and_slide()
 	_update_prompt()
+	_tick_draw(delta)
 	_animate()
 	_shake(delta)
 	_watch_training()
@@ -233,7 +239,7 @@ func _attack(heavy: bool) -> void:
 		spirit_changed.emit(spirit, max_spirit)
 	var spd := maxf(0.35, float(w.get("speed", 1.0)))
 	attack_cd = (0.66 if heavy else 0.38) / spd
-	var dmg := float(w.get("damage", 10.0)) * damage_mult
+	var dmg := float(w.get("damage", 10.0)) * damage_mult * randf_range(0.92, 1.08)
 	var magic: bool = str(w.get("attack", "melee")) == "magic"
 	if magic:
 		dmg *= 1.12
@@ -824,13 +830,19 @@ func _sync_held() -> void:
 	if held == null:
 		return
 	if _in_hall() and not _in_training():
+		if weapon_shown_target <= 0.0 and weapon_shown > 0.02:
+			return
 		held.visible = false
+		weapon_shown = 0.0
+		weapon_shown_target = 0.0
+		weapon_glow_on = false
 		if weapon_glow:
 			weapon_glow.visible = false
 		return
 	var w := _weapon()
 	if w.is_empty():
 		held.visible = false
+		weapon_glow_on = false
 		if weapon_glow:
 			weapon_glow.visible = false
 		return
@@ -856,8 +868,23 @@ func _sync_held() -> void:
 	elif ItemDB.is_magic(w):
 		tint = tint.lerp(Color(0.62, 0.5, 1.0), 0.35)
 	Art.apply_weapon(held, key, 32.0, tint)
+	held_scale = held.scale
 	held_len = 15.0
 	_sync_glow(w)
+	if weapon_shown_target <= weapon_shown + 0.01 and not _in_training():
+		weapon_shown = 1.0
+		weapon_shown_target = 1.0
+
+
+func _tick_draw(delta: float) -> void:
+	if absf(weapon_shown - weapon_shown_target) > 0.001:
+		weapon_shown = move_toward(weapon_shown, weapon_shown_target, delta / 0.2)
+	else:
+		weapon_shown = weapon_shown_target
+	if weapon_shown <= 0.02 and weapon_shown_target <= 0.0 and held:
+		held.visible = false
+		if weapon_glow:
+			weapon_glow.visible = false
 
 
 func _sync_glow(w: Dictionary) -> void:
@@ -866,7 +893,8 @@ func _sync_glow(w: Dictionary) -> void:
 		weapon_glow.z_index = 1
 		held.add_child(weapon_glow)
 	var glow := ItemDB.is_magic(w) or str(w.get("style", "")) == "void" or str(w.get("style", "")) == "hook"
-	weapon_glow.visible = glow
+	weapon_glow_on = glow
+	weapon_glow.visible = glow and weapon_shown > 0.55
 	if not glow:
 		return
 	var col := Color(0.62, 0.48, 1.25)
@@ -1004,10 +1032,20 @@ func _animate() -> void:
 	if held and held.visible:
 		var side := Vector2(-shown_aim.y, shown_aim.x)
 		var grip := side * 9.0 + shown_aim * 3.0
-		held.position = grip + shown_aim * held_len
-		held.rotation = shown_aim.angle() + PI * 0.5
+		var drawn_pos := grip + shown_aim * held_len
+		var tucked := Vector2(-3.0, 5.0)
+		held.position = tucked.lerp(drawn_pos, weapon_shown)
+		var drawn_rot := shown_aim.angle() + PI * 0.5
+		held.rotation = lerpf(drawn_rot + 1.25, drawn_rot, weapon_shown)
 		held.flip_h = false
 		held.flip_v = false
+		var shown_scale: float = lerpf(0.18, 1.0, weapon_shown)
+		held.scale = held_scale * shown_scale
+		var ink := held.modulate
+		ink.a = clampf(weapon_shown, 0.0, 1.0)
+		held.modulate = ink
+		if weapon_glow:
+			weapon_glow.visible = weapon_glow_on and weapon_shown > 0.55
 	if hit_flash > 0.0:
 		figure.modulate = Color(2.2, 2.2, 2.2, 1)
 	elif invuln > 0.0:
@@ -1075,7 +1113,19 @@ func _watch_training() -> void:
 	if now == _was_training:
 		return
 	_was_training = now
-	_sync_held()
+	if held == null:
+		return
+	if now:
+		weapon_shown = 0.0
+		weapon_shown_target = 1.0
+		_sync_held()
+		Sfx.world("swing", global_position, -4.0, 1.48)
+		Sfx.world("unlock", global_position, -1.0, 1.2)
+	else:
+		weapon_shown_target = 0.0
+		held.visible = true
+		Sfx.world("swing", global_position, -6.0, 0.56)
+		Sfx.world("tick", global_position, 1.0, 0.72)
 
 
 func snap_camera() -> void:

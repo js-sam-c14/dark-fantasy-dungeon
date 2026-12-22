@@ -57,6 +57,7 @@ var drip_time := 1.6
 var rumble_time := 7.0
 var whisper_time := 16.0
 var gust_next := true
+var world_id := "crypt"
 
 
 func _ready() -> void:
@@ -91,6 +92,23 @@ static func set_tension(on: bool) -> void:
 			current.tension.play()
 	elif current.tension.playing:
 		current.tension.stop()
+
+
+static func set_world(id: String) -> void:
+	if current == null:
+		return
+	var pitch := 1.0
+	if id == "tombs":
+		pitch = 0.9
+	elif id == "basements":
+		pitch = 1.07
+	elif id == "choir":
+		pitch = 0.8
+	if current.music:
+		current.music.pitch_scale = pitch
+	if current.bed:
+		current.bed.pitch_scale = pitch
+	current.world_id = id
 
 
 static func duck(amount_db: float) -> void:
@@ -212,7 +230,14 @@ func _process(delta: float) -> void:
 		return
 	_heartbeat(host)
 	if drip_time <= 0.0:
-		drip_time = randf_range(2.4, 6.8)
+		var wait := randf_range(2.4, 6.8)
+		if world_id == "tombs":
+			wait *= 2.2
+		elif world_id == "basements":
+			wait *= 0.45
+		elif world_id == "choir":
+			wait *= 1.35
+		drip_time = wait
 		var which: int = randi() % 3
 		var id := "drip_a"
 		if which == 1:

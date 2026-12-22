@@ -468,7 +468,7 @@ func _build_pause() -> void:
 	title.size = Vector2(360, 32)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var body := Label.new()
-	body.text = "The crypt holds."
+	body.text = "The dark holds."
 	body.position = Vector2(0, 56)
 	body.size = Vector2(360, 24)
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -578,7 +578,7 @@ func _build_title() -> void:
 	title.add_theme_constant_override("outline_size", 6)
 	title_root.add_child(title)
 	var bio := Label.new()
-	bio.text = "Shapes move in the dark under a dead chapel. Take a weapon, wear a helm and a plate, and spend spirit on magic. Every fifth level a warden falls, and a bright hearth opens."
+	bio.text = "Shapes move in the dark under a dead chapel. The Crypt gives way to the Tombs, the Basements, and the Choir. Every fifth level a boss falls, and the hearth opens."
 	bio.set_anchors_preset(Control.PRESET_CENTER)
 	bio.offset_left = -280
 	bio.offset_top = -150
@@ -679,7 +679,7 @@ func _build_controls() -> void:
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	controls_root.add_child(rule)
 	var quote := Label.new()
-	quote.text = "Learn the crypt. Then put the page down."
+	quote.text = "Learn the dark. Then put the page down."
 	quote.position = Vector2(0, 62)
 	quote.size = Vector2(740, 22)
 	quote.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1389,10 +1389,13 @@ func _on_hurt() -> void:
 
 func _on_died() -> void:
 	var reached := 1
+	var place := "Crypt"
 	var dungeon := get_tree().get_first_node_in_group("dungeon")
 	if dungeon:
 		reached = dungeon.depth
-	death_floor.text = "Level %d\nA crypt with no map. Death ends the run.\nThe crypt resets. Every foe is waiting again." % reached
+		if dungeon.has_method("world_title") and not bool(dungeon.get("in_lobby")):
+			place = str(dungeon.world_title())
+	death_floor.text = "Level %d\nThe %s keeps no map. Death ends the run.\nThe hall is lit again. Every foe is waiting." % [reached, place]
 	_set_mode("dead")
 
 
@@ -1611,8 +1614,11 @@ func _tick(panel: Control, preset: int, ox: float, oy: float, w: float, h: float
 	panel.add_child(mark)
 
 
-func set_depth(value: int, _mood_name: String = "") -> void:
-	depth_label.text = "LEVEL %d" % value
+func set_depth(value: int, world_name: String = "") -> void:
+	if world_name == "":
+		depth_label.text = "LEVEL %d" % value
+	else:
+		depth_label.text = "%s  %d" % [world_name.to_upper(), value]
 
 
 func set_hall() -> void:
@@ -1750,9 +1756,9 @@ func _build_shop() -> void:
 	shop_root = Panel.new()
 	shop_root.set_anchors_preset(Control.PRESET_CENTER)
 	shop_root.offset_left = -300
-	shop_root.offset_top = -280
+	shop_root.offset_top = -310
 	shop_root.offset_right = 300
-	shop_root.offset_bottom = 280
+	shop_root.offset_bottom = 310
 	shop_root.visible = false
 	shop_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	shop_root.add_theme_stylebox_override("panel", _box(Color(0.06, 0.045, 0.035, 0.98), Color(0.82, 0.66, 0.32), 2))
@@ -1774,9 +1780,18 @@ func _build_shop() -> void:
 	shop_gems.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
 	shop_gems.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shop_root.add_child(shop_gems)
+	var weapon_head := Label.new()
+	weapon_head.text = "Weapons"
+	weapon_head.position = Vector2(32, 70)
+	weapon_head.size = Vector2(220, 16)
+	weapon_head.custom_minimum_size = Vector2(220, 16)
+	weapon_head.add_theme_font_size_override("font_size", 12)
+	weapon_head.add_theme_color_override("font_color", Color(0.78, 0.66, 0.42))
+	weapon_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shop_root.add_child(weapon_head)
 	for i in 3:
 		var button := Button.new()
-		button.position = Vector2(28, 78 + i * 54)
+		button.position = Vector2(28, 92 + i * 52)
 		button.size = Vector2(544, 46)
 		button.custom_minimum_size = Vector2(544, 46)
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1785,9 +1800,18 @@ func _build_shop() -> void:
 		_style_button(button)
 		shop_root.add_child(button)
 		shop_weapon_buttons.append(button)
+	var armor_head := Label.new()
+	armor_head.text = "Armour"
+	armor_head.position = Vector2(32, 252)
+	armor_head.size = Vector2(220, 16)
+	armor_head.custom_minimum_size = Vector2(220, 16)
+	armor_head.add_theme_font_size_override("font_size", 12)
+	armor_head.add_theme_color_override("font_color", Color(0.78, 0.66, 0.42))
+	armor_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shop_root.add_child(armor_head)
 	for i in 2:
 		var armor_button := Button.new()
-		armor_button.position = Vector2(28, 252 + i * 54)
+		armor_button.position = Vector2(28, 274 + i * 52)
 		armor_button.size = Vector2(544, 46)
 		armor_button.custom_minimum_size = Vector2(544, 46)
 		armor_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1797,24 +1821,24 @@ func _build_shop() -> void:
 		shop_root.add_child(armor_button)
 		shop_armor_buttons.append(armor_button)
 	shop_hp_button = Button.new()
-	shop_hp_button.position = Vector2(28, 372)
-	shop_hp_button.size = Vector2(264, 58)
-	shop_hp_button.custom_minimum_size = Vector2(264, 58)
+	shop_hp_button.position = Vector2(28, 388)
+	shop_hp_button.size = Vector2(264, 52)
+	shop_hp_button.custom_minimum_size = Vector2(264, 52)
 	shop_hp_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	shop_hp_button.pressed.connect(_buy_health)
 	_style_button(shop_hp_button)
 	shop_root.add_child(shop_hp_button)
 	shop_sp_button = Button.new()
-	shop_sp_button.position = Vector2(308, 372)
-	shop_sp_button.size = Vector2(264, 58)
-	shop_sp_button.custom_minimum_size = Vector2(264, 58)
+	shop_sp_button.position = Vector2(308, 388)
+	shop_sp_button.size = Vector2(264, 52)
+	shop_sp_button.custom_minimum_size = Vector2(264, 52)
 	shop_sp_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	shop_sp_button.pressed.connect(_buy_spirit)
 	_style_button(shop_sp_button)
 	shop_root.add_child(shop_sp_button)
 	var close := Button.new()
 	close.text = "Close"
-	close.position = Vector2(210, 446)
+	close.position = Vector2(210, 454)
 	close.size = Vector2(180, 36)
 	close.custom_minimum_size = Vector2(180, 36)
 	close.pressed.connect(_close_shop)

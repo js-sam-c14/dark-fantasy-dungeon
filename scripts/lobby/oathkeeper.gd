@@ -2,16 +2,26 @@ extends Node2D
 class_name Oathkeeper
 
 var hud: GameHUD
+var face_up := false
 
 
-func setup(h: GameHUD) -> void:
+func setup(h: GameHUD, upward: bool = false) -> void:
 	hud = h
+	face_up = upward
 
 
 func _ready() -> void:
 	add_to_group("interactable")
 	z_index = 0
 	y_sort_enabled = false
+	if face_up:
+		_build_up()
+	else:
+		_build_down()
+	_flatten_draw(self)
+
+
+func _build_down() -> void:
 	var stone := Polygon2D.new()
 	stone.polygon = PackedVector2Array([
 		Vector2(-36, -34), Vector2(36, -34), Vector2(32, -6), Vector2(-32, -6)
@@ -84,6 +94,74 @@ func _ready() -> void:
 	blocker.add_child(col)
 	add_child(blocker)
 	_pin_feet(Vector2(0, 6))
+
+
+func _build_up() -> void:
+	var lip := Polygon2D.new()
+	lip.polygon = PackedVector2Array([
+		Vector2(-40, -4), Vector2(40, -4), Vector2(36, 10), Vector2(-36, 10)
+	])
+	lip.color = Color(0.14, 0.12, 0.14)
+	add_child(lip)
+	var stone := Polygon2D.new()
+	stone.polygon = PackedVector2Array([
+		Vector2(-34, 6), Vector2(34, 6), Vector2(30, 38), Vector2(-30, 38)
+	])
+	stone.color = Color(0.22, 0.2, 0.24)
+	add_child(stone)
+	var book := Polygon2D.new()
+	book.polygon = PackedVector2Array([
+		Vector2(-14, 10), Vector2(14, 10), Vector2(12, 24), Vector2(-12, 24)
+	])
+	book.color = Color(0.28, 0.1, 0.1)
+	add_child(book)
+	var page := Polygon2D.new()
+	page.polygon = PackedVector2Array([
+		Vector2(-10, 12), Vector2(10, 12), Vector2(8, 22), Vector2(-8, 22)
+	])
+	page.color = Color(0.48, 0.4, 0.26)
+	add_child(page)
+	var figure := Node2D.new()
+	figure.position = Vector2(0, 54)
+	add_child(figure)
+	var body := Sprite2D.new()
+	body.texture = Art.shape_texture("player", Color.WHITE)
+	body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	body.centered = true
+	body.scale = Vector2(0.58, 0.58)
+	body.modulate = Color(0.28, 0.26, 0.32)
+	figure.add_child(body)
+	var hood := Polygon2D.new()
+	hood.polygon = _circle(8.0)
+	hood.color = Color(0.12, 0.1, 0.14)
+	hood.position = Vector2(0, -8)
+	figure.add_child(hood)
+	var sign := Label.new()
+	sign.text = "OATH"
+	sign.position = Vector2(-18, 22)
+	sign.add_theme_font_size_override("font_size", 12)
+	sign.add_theme_color_override("font_color", Color(0.86, 0.7, 0.46))
+	sign.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	sign.add_theme_constant_override("outline_size", 3)
+	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(sign)
+	var lamp := PointLight2D.new()
+	Art.configure_light(lamp, Color(0.72, 0.55, 0.9), 0.4, 0.7)
+	lamp.position = Vector2(0, 16)
+	lamp.set_meta("base_energy", 0.4)
+	lamp.set_meta("phase", 1.7)
+	lamp.add_to_group("torches")
+	add_child(lamp)
+	var blocker := StaticBody2D.new()
+	blocker.collision_layer = 1
+	blocker.collision_mask = 0
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(72, 64)
+	var col := CollisionShape2D.new()
+	col.shape = shape
+	col.position = Vector2(0, 30)
+	blocker.add_child(col)
+	add_child(blocker)
 
 
 func _pin_feet(foot: Vector2) -> void:

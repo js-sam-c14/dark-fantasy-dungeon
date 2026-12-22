@@ -24,6 +24,9 @@ var room_by: Dictionary = {}
 var links: Dictionary = {}
 var in_lobby := false
 var traveling := false
+var world := "crypt"
+var world_layer := 0
+var chest_rooms: Array[Vector2i] = []
 
 
 func setup(p: Player, h: GameHUD) -> void:
@@ -145,8 +148,12 @@ func _process(_delta: float) -> void:
 
 
 func _build() -> void:
+	world = _world_key()
+	world_layer = _world_depth()
+	chest_rooms.clear()
 	_roll_mood()
 	_apply_mood()
+	Sfx.set_world(world)
 	var cols := 2
 	var rows := 2
 	links = {}
@@ -200,6 +207,7 @@ func _build() -> void:
 		room.room_type = str(types[c])
 		room.size = Vector2(ROOM_W, ROOM_H)
 		room.cell = c
+		room.world_id = world
 		room.tint = _mood_tint(_tint(room.room_type))
 		room.doors = {}
 		for dir in DIRS.keys():
@@ -211,17 +219,22 @@ func _build() -> void:
 		room.build()
 		_lift_sorted(room)
 		room_by[c] = room
-	_paint_sigils()
 	var start_room: Room = room_by[Vector2i.ZERO]
 	player.global_position = start_room.center()
 	player.snap_camera()
 	_mark_spawn(start_room)
-	if depth > 1:
+	if is_boss_floor():
+		player.heal(player.max_health)
+	elif depth > 1:
 		player.heal(10.0)
 	_populate(room_by)
-	hud.set_depth(depth, mood)
+	_ensure_chest()
+	_paint_sigils()
+	hud.set_depth(depth, world_title())
 	hud.reveal_boss(false)
 	Sfx.set_tension(is_boss_floor())
+	if depth % 5 == 1 and hud:
+		hud.toast(_world_line())
 	if player:
 		player._sync_held()
 	if depth > 1:
@@ -299,6 +312,17 @@ func _random_enemy() -> String:
 		pool.append("lurker")
 	if depth >= 22:
 		pool.append("colossus")
+	if depth >= 6 and world == "tombs":
+		pool.append("crawler")
+		pool.append("wraith")
+	if depth >= 8 and world == "basements":
+		pool.append("brute")
+		pool.append("knight")
+	if depth >= 6 and world == "choir":
+		pool.append("mage")
+		pool.append("wraith")
+	if depth >= 15 and world == "choir":
+		pool.append("hexer")
 	var pick: int = randi() % pool.size()
 	return pool[pick]
 
@@ -345,7 +369,9 @@ func _spawn_boss(room: Room) -> void:
 
 func _spawn_stairs(room: Room, boss_floor: bool) -> void:
 	var stairs := Stairway.new()
-	stairs.locked_reason = "Sealed — kill the warden" if boss_floor else "Sealed — clear the level"
+	stairs.locked_reason = "Sealed — clear the level"
+	if boss_floor and boss_node != null:
+		stairs.locked_reason = "Sealed — kill the " + boss_node.display_name
 	stairs.setup(self)
 	actors.add_child(stairs)
 	stairs.global_position = room.center() + Vector2(0, 70)
@@ -358,11 +384,30 @@ func _mark_spawn(room: Room) -> void:
 	mark.z_index = 1
 	room.add_child(mark)
 	mark.global_position = room.center()
-	mark.add_child(_circle_line(22.0, Color(0.86, 0.68, 0.32, 0.95), 2.0))
-	mark.add_child(_circle_line(9.0, Color(0.95, 0.84, 0.5, 0.75), 1.4))
+	var ring := Color(0.86, 0.68, 0.32, 0.95)
+	var core := Color(0.95, 0.84, 0.5, 0.75)
+	var gem := Color(0.96, 0.84, 0.48, 0.92)
+	var glow := Color(1.0, 0.82, 0.46)
+	if world == "tombs":
+		ring = Color(0.9, 0.7, 0.32, 0.95)
+		core = Color(0.95, 0.78, 0.4, 0.75)
+		gem = Color(0.95, 0.72, 0.28, 0.92)
+		glow = Color(1.0, 0.72, 0.32)
+	elif world == "basements":
+		ring = Color(0.42, 0.72, 0.5, 0.95)
+		core = Color(0.55, 0.86, 0.62, 0.75)
+		gem = Color(0.45, 0.8, 0.55, 0.92)
+		glow = Color(0.45, 0.9, 0.55)
+	elif world == "choir":
+		ring = Color(0.7, 0.56, 0.95, 0.95)
+		core = Color(0.82, 0.7, 1.0, 0.75)
+		gem = Color(0.74, 0.6, 0.98, 0.92)
+		glow = Color(0.7, 0.5, 1.0)
+	mark.add_child(_circle_line(22.0, ring, 2.0))
+	mark.add_child(_circle_line(9.0, core, 1.4))
 	var diamond := Line2D.new()
 	diamond.width = 1.6
-	diamond.default_color = Color(0.96, 0.84, 0.48, 0.92)
+	diamond.default_color = gem
 	diamond.closed = true
 	diamond.joint_mode = Line2D.LINE_JOINT_ROUND
 	diamond.points = PackedVector2Array([
@@ -370,7 +415,7 @@ func _mark_spawn(room: Room) -> void:
 	])
 	mark.add_child(diamond)
 	var light := PointLight2D.new()
-	Art.configure_light(light, Color(1.0, 0.82, 0.46), 0.48, 0.7)
+	Art.configure_light(light, glow, 0.48, 0.7)
 	light.set_meta("base_energy", 0.48)
 	light.set_meta("phase", 0.6)
 	light.add_to_group("torches")
@@ -402,7 +447,18 @@ func _chest(room: Room, luck: int) -> TreasureChest:
 	chest.setup(depth, bonus)
 	actors.add_child(chest)
 	chest.global_position = room.random_point(90.0)
+	chest_rooms.append(room.cell)
 	return chest
+
+
+func _ensure_chest() -> void:
+	if not chest_rooms.is_empty():
+		return
+	var start_room: Room = room_by.get(Vector2i.ZERO, null)
+	if start_room == null:
+		return
+	var chest := _chest(start_room, 0)
+	chest.global_position = start_room.center() + Vector2(-78, 28)
 
 
 func _on_boss_died() -> void:
@@ -445,6 +501,9 @@ func enter_lobby() -> void:
 
 func _arrive_lobby() -> void:
 	in_lobby = true
+	world = "crypt"
+	world_layer = 0
+	Sfx.set_world("crypt")
 	Sfx.set_tension(false)
 	_wipe()
 	_apply_mood()
@@ -513,11 +572,11 @@ func _build_lobby() -> void:
 	var keeper := Shopkeeper.new()
 	keeper.setup(hud)
 	actors.add_child(keeper)
-	keeper.global_position = hall.global_position + Vector2(500, 148)
+	keeper.global_position = hall.global_position + Vector2(578, 140)
 	var oath := Oathkeeper.new()
-	oath.setup(hud)
+	oath.setup(hud, true)
 	actors.add_child(oath)
-	oath.global_position = hall.global_position + Vector2(600, 392)
+	oath.global_position = hall.global_position + Vector2(624, 358)
 	var door := HearthDoor.new()
 	door.setup(self)
 	actors.add_child(door)
@@ -566,16 +625,19 @@ func _paint_sigils() -> void:
 			if not room_by.has(nb):
 				continue
 			var other: Room = room_by[nb]
+			var has_chest := chest_rooms.has(nb)
 			var kind := ""
-			if other.room_type == "elite":
-				kind = "elite"
-			elif other.room_type == "treasure":
-				kind = "chest"
-			elif other.room_type == "exit" or other.room_type == "boss":
+			if other.room_type == "exit" or other.room_type == "boss":
 				kind = "stairs"
+			elif other.room_type == "elite":
+				kind = "elite"
+			elif has_chest or other.room_type == "treasure":
+				kind = "chest"
+			elif other.room_type == "combat":
+				kind = "foes"
 			if kind == "":
 				continue
-			var local: Vector2 = room.door_inside(dir_name) - room.global_position
+			var local: Vector2 = room.doorway_center(dir_name) - room.global_position
 			room.add_sigil(local, kind)
 
 
@@ -737,6 +799,44 @@ func _dir_name(a: Vector2i, b: Vector2i) -> String:
 	return "e"
 
 
+func _world_key() -> String:
+	var band: int = int((depth - 1) / 5) % 4
+	if band == 1:
+		return "tombs"
+	if band == 2:
+		return "basements"
+	if band == 3:
+		return "choir"
+	return "crypt"
+
+
+func _world_depth() -> int:
+	return int((depth - 1) / 20)
+
+
+func world_title() -> String:
+	if world == "tombs":
+		return "Tombs"
+	if world == "basements":
+		return "Basements"
+	if world == "choir":
+		return "Choir"
+	return "Crypt"
+
+
+func _world_line() -> String:
+	var line := "The Crypt. Brick, bone, and torchlight."
+	if world == "tombs":
+		line = "The Tombs. Sand swallows the dead."
+	elif world == "basements":
+		line = "The Basements. Pipes tick under the stone."
+	elif world == "choir":
+		line = "The Choir. Pale stone and violet glass."
+	if world_layer > 0:
+		line += " Deeper than before."
+	return line
+
+
 func _roll_mood() -> void:
 	var options: Array[String] = ["dark", "cursed", "rich"]
 	var pick: int = (depth - 1) % 3
@@ -746,12 +846,21 @@ func _roll_mood() -> void:
 func _apply_mood() -> void:
 	if ambient == null:
 		return
+	var col := Color(0.16, 0.145, 0.2)
+	if world == "tombs":
+		col = Color(0.24, 0.16, 0.1)
+	elif world == "basements":
+		col = Color(0.1, 0.15, 0.13)
+	elif world == "choir":
+		col = Color(0.14, 0.11, 0.18)
 	if mood == "cursed":
-		ambient.color = Color(0.15, 0.125, 0.17)
+		col = col.lerp(Color(0.18, 0.08, 0.2), 0.28)
 	elif mood == "rich":
-		ambient.color = Color(0.18, 0.155, 0.13)
-	else:
-		ambient.color = Color(0.16, 0.145, 0.2)
+		col = col.lerp(Color(0.26, 0.18, 0.08), 0.22)
+	if world_layer > 0:
+		var sink := clampf(float(world_layer) * 0.16, 0.0, 0.4)
+		col = col.lerp(Color(0.05, 0.04, 0.06), sink)
+	ambient.color = col
 
 
 func _mood_tint(base: Color) -> Color:

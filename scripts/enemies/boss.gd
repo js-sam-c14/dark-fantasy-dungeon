@@ -22,45 +22,62 @@ func _load_stats() -> void:
 	is_boss = true
 	is_ranged = false
 	var rank := maxi(1, int(floor_index / 5.0))
-	boss_kind = (rank - 1) % 3
+	var wid := "crypt"
+	var node := get_tree().get_first_node_in_group("dungeon")
+	if node != null:
+		wid = str(node.get("world"))
 	var hp_m := 1.0 + float(rank - 1) * 0.22
 	var dmg_m := 1.0 + float(rank - 1) * 0.1
 	var mood_m := _mood_scale()
 	hp_m *= mood_m
 	dmg_m *= mood_m
-	if boss_kind == 1:
-		display_name = "Lantern Saint"
+	boss_kind = 0
+	display_name = "Grave Warden"
+	shape_kind = "hex"
+	tint = Color(0.72, 0.16, 0.14)
+	max_health = 260.0 * hp_m
+	damage = 17.0 * dmg_m
+	speed = 76.0
+	attack_range = 86.0
+	sprite_height = 92.0
+	body_radius = 18.0
+	shot_color = Color(1.3, 0.32, 0.2)
+	if wid == "tombs":
+		boss_kind = 1
+		display_name = "Dust Pharaoh"
 		shape_kind = "circle"
-		tint = Color(0.93, 0.84, 0.52)
-		max_health = 240.0 * hp_m
-		damage = 15.0 * dmg_m
-		speed = 68.0
-		attack_range = 108.0
-		sprite_height = 88.0
+		tint = Color(0.9, 0.7, 0.32)
+		max_health = 250.0 * hp_m
+		damage = 16.0 * dmg_m
+		speed = 70.0
+		attack_range = 104.0
+		sprite_height = 90.0
 		body_radius = 17.0
-		shot_color = Color(1.2, 0.95, 0.5)
-	elif boss_kind == 2:
-		display_name = "Bone Colossus"
+		shot_color = Color(1.1, 0.78, 0.28)
+	elif wid == "basements":
+		boss_kind = 2
+		display_name = "Boiler King"
 		shape_kind = "star"
-		tint = Color(0.74, 0.66, 0.52)
-		max_health = 360.0 * hp_m
-		damage = 23.0 * dmg_m
-		speed = 50.0
-		attack_range = 98.0
-		sprite_height = 110.0
+		tint = Color(0.42, 0.5, 0.38)
+		max_health = 340.0 * hp_m
+		damage = 21.0 * dmg_m
+		speed = 48.0
+		attack_range = 96.0
+		sprite_height = 108.0
 		body_radius = 22.0
-		shot_color = Color(0.95, 0.78, 0.48)
-	else:
-		display_name = "Grave Warden"
-		shape_kind = "hex"
-		tint = Color(0.72, 0.16, 0.14)
-		max_health = 260.0 * hp_m
-		damage = 17.0 * dmg_m
-		speed = 76.0
-		attack_range = 86.0
+		shot_color = Color(0.45, 0.9, 0.5)
+	elif wid == "choir":
+		boss_kind = 1
+		display_name = "Pale Cantor"
+		shape_kind = "circle"
+		tint = Color(0.7, 0.56, 0.95)
+		max_health = 280.0 * hp_m
+		damage = 16.0 * dmg_m
+		speed = 64.0
+		attack_range = 108.0
 		sprite_height = 92.0
-		body_radius = 18.0
-		shot_color = Color(1.3, 0.32, 0.2)
+		body_radius = 17.0
+		shot_color = Color(0.78, 0.55, 1.15)
 	health = max_health
 	attack_cooldown = 0.95
 	spirit_drop = 34.0
@@ -116,12 +133,23 @@ func _build_warden() -> void:
 
 
 func _build_saint() -> void:
-	halo = _ring(28, body_radius + 16.0, 1.8, Color(0.98, 0.9, 0.55, 0.9))
+	var gold := Color(0.98, 0.9, 0.55, 0.9)
+	var orb := Color(1.15, 0.92, 0.5)
+	var light := Color(1.15, 0.9, 0.45)
+	if display_name == "Pale Cantor":
+		gold = Color(0.74, 0.58, 1.0, 0.9)
+		orb = Color(0.7, 0.5, 1.05)
+		light = Color(0.68, 0.48, 1.1)
+	elif display_name == "Dust Pharaoh":
+		gold = Color(0.95, 0.68, 0.28, 0.92)
+		orb = Color(1.05, 0.62, 0.22)
+		light = Color(1.1, 0.62, 0.2)
+	halo = _ring(28, body_radius + 16.0, 1.8, gold)
 	add_child(halo)
-	inner_ring = _ring(20, body_radius + 6.0, 1.2, Color(1.0, 0.82, 0.4, 0.8))
+	inner_ring = _ring(20, body_radius + 6.0, 1.2, gold.darkened(0.08))
 	add_child(inner_ring)
 	crown = Polygon2D.new()
-	crown.color = Color(1.0, 0.9, 0.55)
+	crown.color = gold
 	crown.z_index = 0
 	crown.polygon = PackedVector2Array([
 		Vector2(-10, -2), Vector2(-6, -14), Vector2(0, -4), Vector2(6, -14), Vector2(10, -2)
@@ -131,23 +159,28 @@ func _build_saint() -> void:
 	spinner = Node2D.new()
 	add_child(spinner)
 	for i in 4:
-		var orb := Polygon2D.new()
-		orb.color = Color(1.15, 0.92, 0.5)
-		orb.polygon = PackedVector2Array([
+		var bit := Polygon2D.new()
+		bit.color = orb
+		bit.polygon = PackedVector2Array([
 			Vector2(-3, -3), Vector2(3, -3), Vector2(3, 3), Vector2(-3, 3)
 		])
 		var ang: float = TAU * float(i) / 4.0
-		orb.position = Vector2.from_angle(ang) * (body_radius + 18.0)
-		spinner.add_child(orb)
-	_boss_light(Color(1.15, 0.9, 0.45), 0.95, 1.7)
+		bit.position = Vector2.from_angle(ang) * (body_radius + 18.0)
+		spinner.add_child(bit)
+	_boss_light(light, 0.95, 1.7)
 
 
 func _build_colossus() -> void:
-	halo = _ring(8, body_radius + 14.0, 3.0, Color(0.72, 0.62, 0.42, 0.85))
+	var bone := Color(0.86, 0.78, 0.58)
+	var light := Color(0.75, 0.28, 0.14)
+	if display_name == "Boiler King":
+		bone = Color(0.55, 0.62, 0.48)
+		light = Color(0.4, 0.9, 0.45)
+	halo = _ring(8, body_radius + 14.0, 3.0, Color(bone.r, bone.g, bone.b, 0.85))
 	add_child(halo)
 	for i in 6:
 		var spike := Polygon2D.new()
-		spike.color = Color(0.86, 0.78, 0.58)
+		spike.color = bone
 		spike.polygon = PackedVector2Array([
 			Vector2(-5, 0), Vector2(0, -22), Vector2(5, 0)
 		])
@@ -156,7 +189,7 @@ func _build_colossus() -> void:
 		spike.rotation = ang + PI * 0.5
 		spike.z_index = 0
 		add_child(spike)
-	_boss_light(Color(0.75, 0.28, 0.14), 0.7, 1.8)
+	_boss_light(light, 0.7, 1.8)
 
 
 func _ring(count: int, radius: float, width: float, color: Color) -> Line2D:
@@ -383,7 +416,7 @@ func _resolve_colossus(dir: Vector2, phase2: bool) -> void:
 		for i in count:
 			var ang: float = TAU * float(i) / float(count)
 			var shot_dir := Vector2.from_angle(ang)
-			var shot := Projectile.spawn(get_parent(), global_position + shot_dir * 26.0, shot_dir, damage * 0.7, false, 260.0, 6.5, Color(0.95, 0.7, 0.4), "shard", 1.3, 1, "magic")
+			var shot := Projectile.spawn(get_parent(), global_position + shot_dir * 26.0, shot_dir, damage * 0.7 * randf_range(0.92, 1.08), false, 260.0, 6.5, shot_color, "shard", 1.3, 1, "magic")
 			shot.hit_kind = "magic"
 		Vfx.pulse(get_tree().current_scene, global_position, Color(0.85, 0.55, 0.28), 0.55)
 		phase_state = "recover"
@@ -407,5 +440,5 @@ func _hurt_player(amount: float) -> void:
 	var p = _player()
 	if p == null or p.dead or _wall_between(p.global_position):
 		return
-	p.take_damage(amount, "melee")
+	p.take_damage(amount * randf_range(0.92, 1.08), "melee")
 	hit_cd = 0.55

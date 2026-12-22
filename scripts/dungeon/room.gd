@@ -6,6 +6,7 @@ var size := Vector2(560, 380)
 var doors: Dictionary = {}
 var tint := Color.WHITE
 var cell := Vector2i.ZERO
+var world_id := "crypt"
 var wall_t := 26.0
 var wall_body: StaticBody2D
 
@@ -32,25 +33,32 @@ func add_sigil(local_pos: Vector2, kind: String) -> void:
 	mark.z_index = 1
 	mark.add_to_group("door_sigils")
 	add_child(mark)
-	var ink := Color(0.86, 0.28, 0.22)
+	var ink := Color(0.42, 0.3, 0.28, 0.34)
 	var word := "ELITE"
 	if kind == "chest":
-		ink = Color(0.9, 0.74, 0.34)
+		ink = Color(0.5, 0.42, 0.26, 0.32)
 		word = "CHEST"
 		_sigil_chest(mark, ink)
 	elif kind == "stairs":
-		ink = Color(0.78, 0.84, 0.96)
+		ink = Color(0.46, 0.48, 0.52, 0.32)
 		word = "STAIRS"
 		_sigil_stairs(mark, ink)
+	elif kind == "foes":
+		ink = Color(0.4, 0.38, 0.36, 0.3)
+		word = "FOES"
+		_sigil_foes(mark, ink)
 	else:
 		_sigil_elite(mark, ink)
 	var label := Label.new()
 	label.text = word
-	label.position = Vector2(-24, 10)
-	label.add_theme_font_size_override("font_size", 11)
+	label.position = Vector2(-30, -7)
+	label.size = Vector2(60, 14)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 9)
 	label.add_theme_color_override("font_color", ink)
-	label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	label.add_theme_constant_override("outline_size", 4)
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.25))
+	label.add_theme_constant_override("outline_size", 2)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.z_index = 2
 	mark.add_child(label)
@@ -59,45 +67,48 @@ func add_sigil(local_pos: Vector2, kind: String) -> void:
 func _sigil_elite(mark: Node2D, ink: Color) -> void:
 	var gem := Polygon2D.new()
 	gem.polygon = PackedVector2Array([
-		Vector2(0, -10), Vector2(8, 0), Vector2(0, 10), Vector2(-8, 0)
+		Vector2(0, -6), Vector2(5, 0), Vector2(0, 6), Vector2(-5, 0)
 	])
 	gem.color = ink
 	mark.add_child(gem)
-	var core := Polygon2D.new()
-	core.polygon = PackedVector2Array([
-		Vector2(0, -4), Vector2(3, 0), Vector2(0, 4), Vector2(-3, 0)
-	])
-	core.color = Color(0.2, 0.04, 0.04)
-	core.z_index = 1
-	mark.add_child(core)
 
 
 func _sigil_chest(mark: Node2D, ink: Color) -> void:
 	var box := Polygon2D.new()
 	box.polygon = PackedVector2Array([
-		Vector2(-9, -4), Vector2(9, -4), Vector2(9, 7), Vector2(-9, 7)
+		Vector2(-6, -2), Vector2(6, -2), Vector2(6, 4), Vector2(-6, 4)
 	])
 	box.color = ink
 	mark.add_child(box)
-	var lid := Polygon2D.new()
-	lid.polygon = PackedVector2Array([
-		Vector2(-10, -8), Vector2(10, -8), Vector2(8, -3), Vector2(-8, -3)
-	])
-	lid.color = ink.darkened(0.2)
-	lid.z_index = 1
-	mark.add_child(lid)
 
 
 func _sigil_stairs(mark: Node2D, ink: Color) -> void:
 	for i in 3:
 		var step := Polygon2D.new()
-		var w := 16.0 - float(i) * 4.0
+		var w := 10.0 - float(i) * 2.0
 		step.polygon = PackedVector2Array([
-			Vector2(-w * 0.5, 0), Vector2(w * 0.5, 0), Vector2(w * 0.5, 3), Vector2(-w * 0.5, 3)
+			Vector2(-w * 0.5, 0), Vector2(w * 0.5, 0), Vector2(w * 0.5, 1.5), Vector2(-w * 0.5, 1.5)
 		])
-		step.position = Vector2(0, -8 + float(i) * 5)
+		step.position = Vector2(0, -5 + float(i) * 3)
 		step.color = ink
 		mark.add_child(step)
+
+
+func _sigil_foes(mark: Node2D, ink: Color) -> void:
+	var a := Polygon2D.new()
+	a.polygon = PackedVector2Array([
+		Vector2(-6, -1), Vector2(5, -1), Vector2(5, 1), Vector2(-6, 1)
+	])
+	a.color = ink
+	a.rotation = -0.5
+	mark.add_child(a)
+	var b := Polygon2D.new()
+	b.polygon = PackedVector2Array([
+		Vector2(-5, -1), Vector2(6, -1), Vector2(6, 1), Vector2(-5, 1)
+	])
+	b.color = ink
+	b.rotation = 0.5
+	mark.add_child(b)
 
 
 func random_point(margin: float) -> Vector2:
@@ -122,25 +133,40 @@ func door_inside(dir: String) -> Vector2:
 	return global_position + anchor
 
 
+func doorway_center(dir: String) -> Vector2:
+	var mid := _door_anchor(dir)
+	var half := wall_t * 0.5
+	match dir:
+		"n":
+			mid.y += half
+		"s":
+			mid.y -= half
+		"w":
+			mid.x += half
+		_:
+			mid.x -= half
+	return global_position + mid
+
+
 func _paint_floor() -> void:
-	var base := Color(0.07, 0.065, 0.08)
-	var alt := Color(0.1, 0.092, 0.11)
+	var base := _floor_base()
+	var alt := _floor_alt()
 	match room_type:
-		"start":
-			base = Color(0.09, 0.08, 0.07)
-			alt = Color(0.12, 0.1, 0.08)
 		"boss":
-			base = Color(0.09, 0.05, 0.05)
-			alt = Color(0.12, 0.06, 0.06)
+			base = base.lerp(_world_accent(), 0.34)
+			alt = alt.lerp(_world_accent(), 0.22)
 		"treasure":
-			base = Color(0.09, 0.08, 0.05)
-			alt = Color(0.12, 0.1, 0.06)
-		"exit":
-			base = Color(0.07, 0.075, 0.09)
-			alt = Color(0.09, 0.1, 0.12)
+			base = base.lerp(Color(0.22, 0.16, 0.08), 0.22)
+			alt = alt.lerp(Color(0.26, 0.18, 0.09), 0.18)
 		"elite":
-			base = Color(0.09, 0.06, 0.06)
-			alt = Color(0.12, 0.07, 0.07)
+			base = base.lerp(Color(0.18, 0.07, 0.06), 0.28)
+			alt = alt.lerp(Color(0.2, 0.08, 0.07), 0.2)
+		"exit":
+			base = base.lerp(Color(0.08, 0.1, 0.14), 0.22)
+			alt = alt.lerp(Color(0.1, 0.12, 0.16), 0.16)
+		"start":
+			base = base.lightened(0.04)
+			alt = alt.lightened(0.04)
 	_rect(Rect2(Vector2.ZERO, size), base, 0)
 	var step := 48.0
 	var y := 0.0
@@ -200,7 +226,7 @@ func _wall(rect: Rect2) -> void:
 	col.shape = shape
 	col.position = rect.position + rect.size * 0.5
 	wall_body.add_child(col)
-	_rect(rect, Color(0.24, 0.22, 0.26), 2)
+	_rect(rect, _wall_color(), 2)
 	_bricks(rect)
 	var occ := LightOccluder2D.new()
 	var poly := OccluderPolygon2D.new()
@@ -216,8 +242,8 @@ func _wall(rect: Rect2) -> void:
 
 
 func _bricks(rect: Rect2) -> void:
-	var brick := Color(0.4, 0.36, 0.38)
-	var alt := Color(0.33, 0.3, 0.34)
+	var brick := _brick_color()
+	var alt := _brick_alt()
 	var span := 18.0
 	var thick := 8.0
 	if rect.size.x > rect.size.y:
@@ -326,15 +352,36 @@ func _decor() -> void:
 		_pillar(Vector2(size.x * 0.26, size.y * 0.64))
 		if size.x > 400.0:
 			_pillar(Vector2(size.x * 0.74, size.y * 0.36))
-	_banner(clutter)
-	_urn(clutter)
-	_cracks(clutter)
-	if room_type == "boss" or room_type == "elite":
-		_bones(clutter)
-	if room_type == "treasure":
+	if world_id == "tombs":
+		_sand_dune(clutter)
+		_sun_etch(clutter)
+		_linen(clutter)
+		_urn(clutter)
+		if room_type == "boss" or room_type == "elite":
+			_bones(clutter)
+	elif world_id == "basements":
+		_pipe_run(clutter)
+		_valve(clutter)
+		_puddle(clutter)
+		_cracks(clutter)
+	elif world_id == "choir":
+		_pew(clutter)
+		_glass_shards(clutter)
+		_choir_flames(clutter)
+		if room_type == "boss" or room_type == "elite":
+			_bones(clutter)
+	else:
+		_banner(clutter)
+		_urn(clutter)
+		_cracks(clutter)
+		if room_type == "boss" or room_type == "elite":
+			_bones(clutter)
+		if room_type == "treasure":
+			_coin_glints(clutter)
+		if room_type == "start":
+			_candle_cluster(clutter, Vector2(size.x * 0.72, size.y * 0.7))
+	if world_id == "tombs" and room_type == "treasure":
 		_coin_glints(clutter)
-	if room_type == "start":
-		_candle_cluster(clutter, Vector2(size.x * 0.72, size.y * 0.7))
 	for _i in count:
 		var p := Vector2(randf_range(70, size.x - 70), randf_range(70, size.y - 70))
 		if p.distance_to(size * 0.5) < 80.0:
@@ -347,21 +394,36 @@ func _decor() -> void:
 func _rubble(host: Node2D, p: Vector2) -> void:
 	var bit := Polygon2D.new()
 	var roll := randf()
+	var pale := Color(0.55, 0.52, 0.46, 0.85)
+	var stone := Color(0.22, 0.2, 0.2, 0.92)
+	var shard := Color(0.62, 0.58, 0.5, 0.75)
+	if world_id == "tombs":
+		pale = Color(0.72, 0.56, 0.32, 0.85)
+		stone = Color(0.42, 0.3, 0.16, 0.9)
+		shard = Color(0.84, 0.7, 0.42, 0.75)
+	elif world_id == "basements":
+		pale = Color(0.36, 0.46, 0.4, 0.85)
+		stone = Color(0.18, 0.24, 0.22, 0.92)
+		shard = Color(0.48, 0.58, 0.5, 0.7)
+	elif world_id == "choir":
+		pale = Color(0.48, 0.42, 0.58, 0.85)
+		stone = Color(0.22, 0.18, 0.28, 0.92)
+		shard = Color(0.7, 0.62, 0.82, 0.75)
 	if roll < 0.34:
 		bit.polygon = PackedVector2Array([
 			Vector2(-8, -2), Vector2(9, -2), Vector2(8, 2), Vector2(-7, 3)
 		])
-		bit.color = Color(0.55, 0.52, 0.46, 0.85)
+		bit.color = pale
 	elif roll < 0.67:
 		bit.polygon = PackedVector2Array([
 			Vector2(-5, -5), Vector2(6, -3), Vector2(4, 5), Vector2(-6, 3)
 		])
-		bit.color = Color(0.22, 0.2, 0.2, 0.92)
+		bit.color = stone
 	else:
 		bit.polygon = PackedVector2Array([
 			Vector2(-3, -8), Vector2(2, -7), Vector2(3, 6), Vector2(-2, 5)
 		])
-		bit.color = Color(0.62, 0.58, 0.5, 0.75)
+		bit.color = shard
 	bit.position = p
 	bit.rotation = randf_range(0, TAU)
 	bit.z_index = 2
@@ -474,6 +536,220 @@ func _candle_cluster(host: Node2D, p: Vector2) -> void:
 		_disc(host, stick.position + Vector2(0, -h - 2.0), 2.2, Color(1.0, 0.78, 0.38), 4)
 
 
+func _floor_base() -> Color:
+	if world_id == "tombs":
+		return Color(0.2, 0.14, 0.08)
+	if world_id == "basements":
+		return Color(0.07, 0.09, 0.08)
+	if world_id == "choir":
+		return Color(0.1, 0.09, 0.13)
+	return Color(0.07, 0.065, 0.08)
+
+
+func _floor_alt() -> Color:
+	if world_id == "tombs":
+		return Color(0.26, 0.18, 0.1)
+	if world_id == "basements":
+		return Color(0.1, 0.13, 0.11)
+	if world_id == "choir":
+		return Color(0.14, 0.12, 0.17)
+	return Color(0.1, 0.092, 0.11)
+
+
+func _wall_color() -> Color:
+	if world_id == "tombs":
+		return Color(0.42, 0.3, 0.16)
+	if world_id == "basements":
+		return Color(0.2, 0.26, 0.24)
+	if world_id == "choir":
+		return Color(0.3, 0.26, 0.36)
+	return Color(0.24, 0.22, 0.26)
+
+
+func _brick_color() -> Color:
+	if world_id == "tombs":
+		return Color(0.62, 0.46, 0.26)
+	if world_id == "basements":
+		return Color(0.34, 0.42, 0.38)
+	if world_id == "choir":
+		return Color(0.48, 0.42, 0.58)
+	return Color(0.4, 0.36, 0.38)
+
+
+func _brick_alt() -> Color:
+	if world_id == "tombs":
+		return Color(0.5, 0.36, 0.18)
+	if world_id == "basements":
+		return Color(0.24, 0.32, 0.3)
+	if world_id == "choir":
+		return Color(0.36, 0.32, 0.46)
+	return Color(0.33, 0.3, 0.34)
+
+
+func _torch_color() -> Color:
+	if world_id == "tombs":
+		return Color(1.05, 0.72, 0.32)
+	if world_id == "basements":
+		return Color(0.55, 0.95, 0.62)
+	if world_id == "choir":
+		return Color(0.72, 0.55, 1.05)
+	return Color(1.0, 0.62, 0.28)
+
+
+func _world_accent() -> Color:
+	if world_id == "tombs":
+		return Color(0.45, 0.24, 0.08)
+	if world_id == "basements":
+		return Color(0.12, 0.28, 0.16)
+	if world_id == "choir":
+		return Color(0.28, 0.12, 0.32)
+	return Color(0.28, 0.08, 0.08)
+
+
+func _sand_dune(host: Node2D) -> void:
+	var dune := Polygon2D.new()
+	dune.polygon = PackedVector2Array([
+		Vector2(48, size.y * 0.72),
+		Vector2(size.x * 0.55, size.y * 0.66),
+		Vector2(size.x - 70, size.y * 0.74),
+		Vector2(size.x * 0.62, size.y * 0.8),
+		Vector2(90, size.y * 0.78)
+	])
+	dune.color = Color(0.34, 0.24, 0.12, 0.55)
+	dune.z_index = 1
+	host.add_child(dune)
+
+
+func _sun_etch(host: Node2D) -> void:
+	var at := Vector2(size.x * 0.32, size.y * 0.42)
+	if _near_door(at):
+		at = Vector2(size.x * 0.68, size.y * 0.58)
+	_disc(host, at, 16.0, Color(0.55, 0.4, 0.18, 0.28), 1)
+	_disc(host, at, 6.0, Color(0.72, 0.52, 0.22, 0.35), 1)
+
+
+func _linen(host: Node2D) -> void:
+	var bucket := _bucket(host)
+	host = bucket
+	var p := Vector2(size.x * 0.5, 40.0)
+	if _near_door(p):
+		p = Vector2(size.x * 0.22, size.y - 42.0)
+		if _near_door(p):
+			bucket.queue_free()
+			return
+	var cloth := Polygon2D.new()
+	cloth.polygon = PackedVector2Array([
+		Vector2(-12, 0), Vector2(12, 0), Vector2(8, 28), Vector2(0, 22), Vector2(-9, 30)
+	])
+	cloth.color = Color(0.72, 0.62, 0.42, 0.88)
+	cloth.position = p
+	cloth.z_index = 3
+	host.add_child(cloth)
+	_seal(bucket, p + Vector2(0, 30))
+
+
+func _pipe_run(host: Node2D) -> void:
+	var y := 42.0
+	if _near_door(Vector2(size.x * 0.5, y)):
+		y = size.y - 46.0
+	var bar := Polygon2D.new()
+	bar.polygon = PackedVector2Array([
+		Vector2(40, y), Vector2(size.x - 40, y), Vector2(size.x - 40, y + 7), Vector2(40, y + 7)
+	])
+	bar.color = Color(0.32, 0.4, 0.38, 0.95)
+	bar.z_index = 3
+	host.add_child(bar)
+	var span := (size.x - 120.0) / 2.0
+	for i in 3:
+		_disc(host, Vector2(70.0 + float(i) * span, y + 3.5), 5.5, Color(0.18, 0.24, 0.22), 4)
+
+
+func _valve(host: Node2D) -> void:
+	var p := Vector2(size.x - 72.0, size.y * 0.58)
+	if _near_door(p):
+		p = Vector2(72.0, size.y * 0.42)
+	_disc(host, p, 12.0, Color(0.26, 0.32, 0.3), 3)
+	_disc(host, p, 4.0, Color(0.45, 0.78, 0.5), 4)
+	var arm := Polygon2D.new()
+	arm.polygon = PackedVector2Array([
+		Vector2(-2, -16), Vector2(2, -16), Vector2(2, 16), Vector2(-2, 16)
+	])
+	arm.color = Color(0.55, 0.58, 0.52)
+	arm.position = p
+	arm.rotation = 0.6
+	arm.z_index = 5
+	host.add_child(arm)
+
+
+func _puddle(host: Node2D) -> void:
+	var p := Vector2(size.x * 0.4, size.y * 0.62)
+	if _near_door(p):
+		return
+	var wet := Polygon2D.new()
+	wet.polygon = PackedVector2Array([
+		Vector2(-22, -6), Vector2(18, -8), Vector2(26, 4), Vector2(4, 10), Vector2(-20, 6)
+	])
+	wet.color = Color(0.15, 0.28, 0.22, 0.45)
+	wet.position = p
+	wet.z_index = 1
+	host.add_child(wet)
+
+
+func _pew(host: Node2D) -> void:
+	var p := Vector2(size.x * 0.28, size.y * 0.62)
+	if _near_door(p):
+		p = Vector2(size.x * 0.62, size.y * 0.34)
+	var bench := Polygon2D.new()
+	bench.polygon = PackedVector2Array([
+		Vector2(0, 0), Vector2(120, 0), Vector2(120, 12), Vector2(0, 12)
+	])
+	bench.color = Color(0.28, 0.24, 0.34)
+	bench.position = p
+	bench.z_index = 3
+	host.add_child(bench)
+	var back := Polygon2D.new()
+	back.polygon = PackedVector2Array([
+		Vector2(0, -10), Vector2(120, -10), Vector2(120, 0), Vector2(0, 0)
+	])
+	back.color = Color(0.2, 0.16, 0.26)
+	back.position = p
+	back.z_index = 3
+	host.add_child(back)
+
+
+func _glass_shards(host: Node2D) -> void:
+	var origin := Vector2(size.x * 0.7, size.y * 0.55)
+	if _near_door(origin):
+		origin = Vector2(size.x * 0.3, size.y * 0.4)
+	for i in 4:
+		var shard := Polygon2D.new()
+		shard.polygon = PackedVector2Array([
+			Vector2(0, -6), Vector2(3, 0), Vector2(0, 5), Vector2(-3, 1)
+		])
+		shard.color = Color(0.62, 0.45, 0.9, 0.75)
+		shard.position = origin + Vector2(float(i) * 9.0 - 12.0, float(i % 2) * 6.0)
+		shard.rotation = float(i) * 0.7
+		shard.z_index = 2
+		host.add_child(shard)
+
+
+func _choir_flames(host: Node2D) -> void:
+	var p := Vector2(size.x * 0.5, size.y * 0.3)
+	if _near_door(p):
+		return
+	for i in 3:
+		var stick := Polygon2D.new()
+		var h := 8.0 + float(i) * 3.0
+		stick.polygon = PackedVector2Array([
+			Vector2(-1.5, 0), Vector2(1.5, 0), Vector2(1.5, -h), Vector2(-1.5, -h)
+		])
+		stick.color = Color(0.82, 0.78, 0.7)
+		stick.position = p + Vector2(float(i) * 8.0 - 8.0, 0)
+		stick.z_index = 3
+		host.add_child(stick)
+		_disc(host, stick.position + Vector2(0, -h - 2.0), 2.2, Color(0.75, 0.5, 1.0), 4)
+
+
 func _near_door(p: Vector2) -> bool:
 	for dir in doors.keys():
 		if p.distance_to(_door_anchor(dir)) < 64.0:
@@ -541,22 +817,21 @@ func _torches() -> void:
 	]
 	pts.shuffle()
 	var n := 2
-	var col := Color(1.0, 0.62, 0.28)
+	var col := _torch_color()
 	var energy := 1.05
 	match room_type:
 		"start":
 			n = 3
-			col = Color(1.0, 0.74, 0.4)
+			energy = 1.12
 		"boss":
 			n = 4
-			col = Color(1.0, 0.38, 0.22)
+			col = col.lerp(_world_accent(), 0.45)
 			energy = 1.2
 		"treasure":
 			n = 2
-			col = Color(1.0, 0.78, 0.42)
+			energy = 1.05
 		"exit":
 			n = 2
-			col = Color(0.7, 0.78, 1.0)
 			energy = 0.85
 	for i in n:
 		if _near_door(pts[i]):
@@ -667,7 +942,7 @@ func _dress_home() -> void:
 	_guild_banner(home, Vector2(220, 28), Color(0.34, 0.1, 0.1))
 	_guild_banner(home, Vector2(300, 28), Color(0.28, 0.22, 0.12))
 	_guild_banner(home, Vector2(380, 28), Color(0.14, 0.16, 0.26))
-	_notice(home, Vector2(450, 34))
+	_notice(home, Vector2(168, 78))
 	_weapon_rack(home, Vector2(40, 118))
 	_weapon_rack(home, Vector2(40, 220))
 	_guild_table(home, Vector2(196, 156))
@@ -679,9 +954,9 @@ func _dress_home() -> void:
 	_guild_sign(home, Vector2(236, 58))
 	_yard_mark(home, Vector2(size.x - 118, size.y * 0.5 - 28))
 	_torch(Vector2(70, 70), Color(1.0, 0.52, 0.2), 0.72)
-	_torch(Vector2(size.x - 70, 78), Color(1.0, 0.52, 0.2), 0.72)
+	_torch(Vector2(400, 96), Color(1.0, 0.52, 0.2), 0.72)
 	_torch(Vector2(70, size.y - 70), Color(1.0, 0.48, 0.18), 0.55)
-	_torch(Vector2(size.x - 78, size.y - 78), Color(1.0, 0.48, 0.18), 0.55)
+	_torch(Vector2(480, 310), Color(1.0, 0.48, 0.18), 0.55)
 
 
 func _dress_training() -> void:
