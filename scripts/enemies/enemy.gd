@@ -159,23 +159,25 @@ func _world_shot() -> void:
 			shot_style = "cinder"
 			shot_speed *= 0.85
 			shot_color = Color(0.55, 0.95, 0.4)
-	elif world_seen == "choir":
+	elif world_seen == "pit":
 		if archetype == "archer":
 			shot_style = "shard"
-			shot_speed *= 1.12
-			shot_pierce = 2
-			shot_color = Color(0.78, 0.62, 1.05)
+			shot_speed *= 1.22
+			shot_radius *= 0.7
+			shot_life = 0.8
+			shot_color = Color(0.68, 0.74, 0.82)
 		elif archetype == "mage":
-			shot_style = "star"
-			shot_life = 1.3
-			shot_color = Color(0.72, 0.52, 1.05)
+			shot_style = "orb"
+			shot_speed *= 0.62
+			shot_radius *= 1.8
+			shot_life = 1.45
+			shot_color = Color(0.22, 0.36, 0.5)
 		elif archetype == "wraith":
-			shot_style = "shard"
-			shot_pierce = 2
-			shot_color = Color(0.85, 0.75, 1.1)
+			shot_style = "frost"
+			shot_color = Color(0.55, 0.72, 0.9)
 		elif archetype == "hexer":
 			shot_style = "hex"
-			shot_color = Color(0.62, 0.32, 1.05)
+			shot_color = Color(0.5, 0.28, 0.2)
 	else:
 		if archetype == "archer":
 			shot_style = "bone"
@@ -211,10 +213,12 @@ func _apply_world() -> void:
 			shape_kind = "square"
 		elif archetype == "imp" or archetype == "lurker":
 			shape_kind = "shard"
-	elif wid == "choir":
-		tint = tint.lerp(Color(0.62, 0.48, 0.9), 0.52)
-		if archetype == "skeleton" or archetype == "mage" or archetype == "hexer":
-			shape_kind = "diamond"
+	elif wid == "pit":
+		tint = tint.lerp(Color(0.42, 0.5, 0.58), 0.5)
+		if archetype == "skeleton" or archetype == "knight" or archetype == "brute":
+			shape_kind = "square"
+		elif archetype == "crawler" or archetype == "imp":
+			shape_kind = "triangle"
 		elif archetype == "wraith":
 			shape_kind = "crescent"
 	else:
@@ -232,10 +236,13 @@ func _flavor_stats() -> void:
 		if archetype == "brute" or archetype == "knight" or archetype == "sentinel":
 			max_health *= 1.12
 			health = max_health
-	elif world_seen == "choir":
-		if is_ranged:
-			damage *= 1.08
-			attack_range *= 1.04
+	elif world_seen == "pit":
+		if archetype == "knight" or archetype == "brute" or archetype == "sentinel":
+			speed *= 0.92
+			max_health *= 1.16
+			health = max_health
+		elif archetype == "crawler" or archetype == "lurker":
+			speed *= 1.1
 
 
 func _world_creature(wid: String, id: String) -> String:
@@ -299,36 +306,36 @@ func _world_creature(wid: String, id: String) -> String:
 				return "Furnace"
 			_:
 				return "Pipe Slave"
-	if wid == "choir":
+	if wid == "pit":
 		match id:
 			"archer":
-				return "Glass Archer"
+				return "Grate Bowman"
 			"crawler":
-				return "Pew Crawler"
+				return "Pit Leech"
 			"demon":
-				return "Hymn Fiend"
+				return "Gaoler"
 			"mage":
-				return "Cantor"
+				return "Drip Witch"
 			"brute":
-				return "Bell Brute"
+				return "Iron Brute"
 			"wraith":
-				return "Glass Wraith"
+				return "Damp Wraith"
 			"knight":
-				return "Choir Knight"
+				return "Cell Knight"
 			"imp":
-				return "Note Imp"
+				return "Gutter Imp"
 			"sentinel":
-				return "Pillar Saint"
+				return "The Gate"
 			"hexer":
-				return "Violet Hexer"
+				return "Iron Hexer"
 			"revenant":
-				return "Pale Revenant"
+				return "Pit Revenant"
 			"lurker":
-				return "Vestry Lurker"
+				return "Grate Lurker"
 			"colossus":
-				return "Organ"
+				return "Oubliette"
 			_:
-				return "Chorister"
+				return "Chain Slave"
 	match id:
 		"archer":
 			return "Crypt Archer"
@@ -369,8 +376,8 @@ func _tint_world_shot() -> void:
 		shot_color = shot_color.lerp(Color(1.0, 0.74, 0.32), 0.45)
 	elif wid == "basements":
 		shot_color = shot_color.lerp(Color(0.45, 0.95, 0.55), 0.4)
-	elif wid == "choir":
-		shot_color = shot_color.lerp(Color(0.75, 0.5, 1.05), 0.42)
+	elif wid == "pit":
+		shot_color = shot_color.lerp(Color(0.45, 0.62, 0.8), 0.4)
 
 
 func _apply_variant() -> void:
@@ -479,8 +486,8 @@ func _dress_world() -> void:
 			_snout(dress)
 	elif world_seen == "basements":
 		_pipes(dress)
-	elif world_seen == "choir":
-		_veil(dress)
+	elif world_seen == "pit":
+		_chains(dress)
 	else:
 		_ribs(dress)
 
@@ -566,25 +573,23 @@ func _pipes(host: Node2D) -> void:
 		host.add_child(rivet)
 
 
-func _veil(host: Node2D) -> void:
-	var veil := Polygon2D.new()
-	veil.polygon = PackedVector2Array([
-		Vector2(-9, -12), Vector2(9, -12), Vector2(5, 8), Vector2(0, 13), Vector2(-5, 8)
+func _chains(host: Node2D) -> void:
+	var iron := Color(0.62, 0.66, 0.7, 0.95)
+	for i in 3:
+		var link := Polygon2D.new()
+		var y := -9.0 + float(i) * 7.0
+		link.polygon = PackedVector2Array([
+			Vector2(-3.4, y - 2.1), Vector2(3.4, y - 2.1), Vector2(3.4, y + 2.1), Vector2(-3.4, y + 2.1)
+		])
+		link.color = iron
+		host.add_child(link)
+	var cuff := Polygon2D.new()
+	var reach := body_radius * 0.85
+	cuff.polygon = PackedVector2Array([
+		Vector2(-reach, 4), Vector2(-reach + 6.0, 4), Vector2(-reach + 6.0, 8), Vector2(-reach, 8)
 	])
-	veil.color = Color(0.78, 0.74, 0.92, 0.5)
-	host.add_child(veil)
-	var halo := Polygon2D.new()
-	halo.polygon = PackedVector2Array([
-		Vector2(-8, -16), Vector2(8, -16), Vector2(7, -13.5), Vector2(-7, -13.5)
-	])
-	halo.color = Color(0.72, 0.55, 1.0, 0.85)
-	host.add_child(halo)
-	var shard := Polygon2D.new()
-	shard.polygon = PackedVector2Array([
-		Vector2(6, -2), Vector2(11, 2), Vector2(7, 6), Vector2(4, 1)
-	])
-	shard.color = Color(0.7, 0.55, 0.95, 0.8)
-	host.add_child(shard)
+	cuff.color = Color(0.35, 0.38, 0.42)
+	host.add_child(cuff)
 
 
 func _ribs(host: Node2D) -> void:

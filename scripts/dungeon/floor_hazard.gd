@@ -36,11 +36,19 @@ func _paint() -> void:
 			ink = Color(0.35, 0.62, 0.4, 0.95)
 			hot = Color(0.4, 0.9, 0.45, 0.0)
 			hit_kind = "magic"
+		"snare":
+			ink = Color(0.48, 0.52, 0.56, 0.95)
+			hot = Color(0.4, 0.58, 0.75, 0.0)
 		"glass":
 			ink = Color(0.62, 0.5, 0.9, 0.9)
 			hot = Color(0.75, 0.55, 1.0, 0.0)
 			hit_kind = "magic"
 			radius = 26.0
+		"drip":
+			ink = Color(0.4, 0.55, 0.7, 0.85)
+			hot = Color(0.45, 0.65, 0.85, 0.0)
+			hit_kind = "magic"
+			radius = 34.0
 		"ribs":
 			ink = Color(0.78, 0.72, 0.6, 0.85)
 			radius = 34.0
@@ -73,6 +81,8 @@ func _paint() -> void:
 		])
 	elif kind == "geyser":
 		body.polygon = PackedVector2Array([Vector2(-8, 4), Vector2(0, -10), Vector2(8, 4)])
+	elif kind == "drip":
+		body.polygon = PackedVector2Array([Vector2(-2, -8), Vector2(2, -8), Vector2(1, 6), Vector2(-1, 6)])
 	elif kind == "steam":
 		body.polygon = _ngon(8, 10.0)
 	else:
@@ -81,7 +91,7 @@ func _paint() -> void:
 
 
 func _is_mine() -> bool:
-	return kind == "bone" or kind == "scarab" or kind == "valve" or kind == "glass"
+	return kind == "bone" or kind == "scarab" or kind == "valve" or kind == "glass" or kind == "snare"
 
 
 func _process(delta: float) -> void:

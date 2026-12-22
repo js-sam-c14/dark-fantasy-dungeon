@@ -102,8 +102,8 @@ static func set_world(id: String) -> void:
 		pitch = 0.9
 	elif id == "basements":
 		pitch = 1.07
-	elif id == "choir":
-		pitch = 0.8
+	elif id == "pit":
+		pitch = 0.84
 	if current.music:
 		current.music.pitch_scale = pitch
 	if current.bed:
@@ -235,8 +235,8 @@ func _process(delta: float) -> void:
 			wait *= 2.2
 		elif world_id == "basements":
 			wait *= 0.45
-		elif world_id == "choir":
-			wait *= 1.35
+		elif world_id == "pit":
+			wait *= 0.7
 		drip_time = wait
 		var which: int = randi() % 3
 		var id := "drip_a"

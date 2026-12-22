@@ -4,10 +4,14 @@ class_name WorldFx
 var world_id := "crypt"
 var specks: Array[Polygon2D] = []
 var gust := 2.4
+var field := Rect2(0, 0, 1120, 760)
+var wind := Vector2(8, 26)
 
 
-func setup(id: String) -> void:
+func setup(id: String, area: Rect2) -> void:
 	world_id = id
+	field = area
+	position = area.position
 	for node in specks:
 		if is_instance_valid(node):
 			node.queue_free()
@@ -15,20 +19,24 @@ func setup(id: String) -> void:
 	for child in get_children():
 		child.queue_free()
 	var haze := Color(0, 0, 0, 0)
-	var count := 22
+	var count := 28
+	wind = Vector2(10, 22)
 	if world_id == "tombs":
-		haze = Color(0.78, 0.58, 0.28, 0.07)
-		count = 46
+		haze = Color(0.78, 0.58, 0.28, 0.05)
+		count = 70
+		wind = Vector2(150, 16)
 	elif world_id == "basements":
-		haze = Color(0.35, 0.7, 0.5, 0.045)
-		count = 20
-	elif world_id == "choir":
-		haze = Color(0.55, 0.4, 0.85, 0.05)
-		count = 24
+		haze = Color(0.35, 0.7, 0.5, 0.035)
+		count = 34
+		wind = Vector2(12, -36)
+	elif world_id == "pit":
+		haze = Color(0.16, 0.22, 0.3, 0.045)
+		count = 42
+		wind = Vector2(6, 78)
 	if haze.a > 0.0:
 		var veil := Polygon2D.new()
 		veil.polygon = PackedVector2Array([
-			Vector2(-520, -340), Vector2(520, -340), Vector2(520, 340), Vector2(-520, 340)
+			Vector2(0, 0), Vector2(area.size.x, 0), Vector2(area.size.x, area.size.y), Vector2(0, area.size.y)
 		])
 		veil.color = haze
 		veil.z_index = 0
@@ -37,8 +45,8 @@ func setup(id: String) -> void:
 		var bit := Polygon2D.new()
 		bit.polygon = _shape()
 		bit.color = _ink()
-		bit.position = Vector2(randf_range(-440, 440), randf_range(-280, 280))
-		bit.rotation = randf_range(-0.4, 0.4) if world_id == "tombs" else randf() * TAU
+		bit.position = Vector2(randf_range(0.0, area.size.x), randf_range(0.0, area.size.y))
+		bit.rotation = randf() * TAU
 		bit.z_index = 1
 		add_child(bit)
 		specks.append(bit)
@@ -54,9 +62,9 @@ func _shape() -> PackedVector2Array:
 		return PackedVector2Array([
 			Vector2(-1.4, -5), Vector2(1.4, -5), Vector2(1.1, 6), Vector2(-1.1, 6)
 		])
-	if world_id == "choir":
+	if world_id == "pit":
 		return PackedVector2Array([
-			Vector2(0, -5), Vector2(2.2, 0), Vector2(0, 5), Vector2(-2.2, 0)
+			Vector2(-1.1, -3.2), Vector2(1.1, -3.2), Vector2(0.7, 3.4), Vector2(-0.7, 3.4)
 		])
 	return PackedVector2Array([
 		Vector2(-2.2, -2), Vector2(2.4, -1.2), Vector2(1.2, 2.2), Vector2(-1.6, 1.8)
@@ -68,48 +76,42 @@ func _ink() -> Color:
 		return Color(0.9, 0.72, 0.38, randf_range(0.22, 0.5))
 	if world_id == "basements":
 		return Color(0.62, 0.9, 0.7, randf_range(0.16, 0.36))
-	if world_id == "choir":
-		return Color(0.78, 0.62, 1.0, randf_range(0.2, 0.46))
+	if world_id == "pit":
+		return Color(0.55, 0.68, 0.82, randf_range(0.18, 0.42))
 	return Color(0.62, 0.56, 0.5, randf_range(0.12, 0.28))
 
 
 func _process(delta: float) -> void:
-	var host := get_tree().get_first_node_in_group("player") as Node2D
-	if host == null:
+	var wide := field.size.x
+	var tall := field.size.y
+	if wide < 8.0 or tall < 8.0:
 		return
-	global_position = host.global_position
-	var wind := Vector2(8, 26)
-	if world_id == "tombs":
-		wind = Vector2(168, 18)
-	elif world_id == "basements":
-		wind = Vector2(16, -42)
-	elif world_id == "choir":
-		wind = Vector2(6, -24)
 	for bit in specks:
 		if not is_instance_valid(bit):
 			continue
 		bit.position += wind * delta
-		if world_id == "choir":
-			bit.rotation += delta * 0.35
-		elif world_id == "tombs":
+		if world_id == "tombs":
 			bit.rotation = 0.12
+		elif world_id == "pit":
+			bit.rotation = 0.0
 		var p := bit.position
-		if p.x > 470.0:
-			p.x = -470.0
-		elif p.x < -470.0:
-			p.x = 470.0
-		if p.y > 310.0:
-			p.y = -310.0
-		elif p.y < -310.0:
-			p.y = 310.0
+		while p.x > wide:
+			p.x -= wide
+		while p.x < 0.0:
+			p.x += wide
+		while p.y > tall:
+			p.y -= tall
+		while p.y < 0.0:
+			p.y += tall
 		bit.position = p
 	gust -= delta
 	if gust > 0.0:
 		return
 	gust = randf_range(4.0, 8.0)
+	var at := field.get_center()
 	if world_id == "tombs":
-		Sfx.world("gust", host.global_position, -6.0, randf_range(0.72, 0.92))
+		Sfx.world("gust", at, -6.0, randf_range(0.72, 0.92))
 	elif world_id == "basements":
-		Sfx.world("hiss", host.global_position, -10.0, randf_range(0.7, 0.88))
-	elif world_id == "choir":
-		Sfx.world("ghost", host.global_position, -14.0, randf_range(1.05, 1.25))
+		Sfx.world("hiss", at, -10.0, randf_range(0.7, 0.88))
+	elif world_id == "pit":
+		Sfx.world("drip_a", at, -8.0, randf_range(0.8, 1.05))

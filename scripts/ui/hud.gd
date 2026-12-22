@@ -2139,12 +2139,12 @@ func open_worlds(announce: bool) -> void:
 
 func _refresh_worlds() -> void:
 	var dungeon := _dungeon()
-	var names: Array[String] = ["Crypt", "Tombs", "Basements", "Choir"]
+	var names: Array[String] = ["Crypt", "Tombs", "Basements", "Pit"]
 	var blurbs: Array[String] = [
 		"Brick, bone, and torchlight.",
 		"Sand, linen, and buried kings.",
 		"Pipes, steam, and green iron.",
-		"Pale stone and violet glass.",
+		"Wet stone, chains, and iron grates.",
 	]
 	if world_hint:
 		if dungeon and dungeon.debug_worlds:

@@ -39,7 +39,7 @@ var needs_lever := false
 var lever_open := false
 
 const WORLD_LEN := 15
-const WORLD_IDS: Array[String] = ["crypt", "tombs", "basements", "choir"]
+const WORLD_IDS: Array[String] = ["crypt", "tombs", "basements", "pit"]
 
 
 func setup(p: Player, h: GameHUD) -> void:
@@ -340,11 +340,11 @@ func _random_enemy() -> String:
 	elif world == "basements":
 		pool.append("brute")
 		pool.append("knight")
-	elif world == "choir":
-		pool.append("mage")
-		pool.append("wraith")
-		if rank >= 15:
-			pool.append("hexer")
+	elif world == "pit":
+		pool.append("knight")
+		pool.append("lurker")
+		if rank >= 12:
+			pool.append("brute")
 	var pick: int = randi() % pool.size()
 	return pool[pick]
 
@@ -420,11 +420,11 @@ func _mark_spawn(room: Room) -> void:
 		core = Color(0.55, 0.86, 0.62, 0.75)
 		gem = Color(0.45, 0.8, 0.55, 0.92)
 		glow = Color(0.45, 0.9, 0.55)
-	elif world == "choir":
-		ring = Color(0.7, 0.56, 0.95, 0.95)
-		core = Color(0.82, 0.7, 1.0, 0.75)
-		gem = Color(0.74, 0.6, 0.98, 0.92)
-		glow = Color(0.7, 0.5, 1.0)
+	elif world == "pit":
+		ring = Color(0.45, 0.58, 0.72, 0.95)
+		core = Color(0.62, 0.74, 0.86, 0.75)
+		gem = Color(0.55, 0.68, 0.8, 0.92)
+		glow = Color(0.5, 0.7, 0.95)
 	mark.add_child(_circle_line(22.0, ring, 2.0))
 	mark.add_child(_circle_line(9.0, core, 1.4))
 	var diamond := Line2D.new()
@@ -717,9 +717,9 @@ func _crypt_skirt(room_size: Vector2) -> void:
 	elif world == "basements":
 		base_col = Color(0.035, 0.055, 0.045)
 		alt_col = Color(0.05, 0.08, 0.06)
-	elif world == "choir":
-		base_col = Color(0.05, 0.04, 0.08)
-		alt_col = Color(0.08, 0.06, 0.11)
+	elif world == "pit":
+		base_col = Color(0.03, 0.04, 0.05)
+		alt_col = Color(0.05, 0.06, 0.08)
 	base.color = base_col
 	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	skirt.add_child(base)
@@ -788,9 +788,9 @@ func _place_contraptions() -> void:
 	elif world == "basements":
 		mine_kind = "valve"
 		trap_kind = "steam"
-	elif world == "choir":
-		mine_kind = "glass"
-		trap_kind = "shard"
+	elif world == "pit":
+		mine_kind = "snare"
+		trap_kind = "drip"
 	var mine_n: int = 1 + world_index
 	for i in mine_n:
 		var mine_room: Room = rooms[i % rooms.size()] as Room
@@ -1126,8 +1126,8 @@ func _hall_ambient() -> Color:
 		col = Color(0.28, 0.18, 0.1)
 	elif world == "basements":
 		col = Color(0.1, 0.16, 0.13)
-	elif world == "choir":
-		col = Color(0.16, 0.12, 0.22)
+	elif world == "pit":
+		col = Color(0.08, 0.1, 0.13)
 	return col.lerp(Color(0.05, 0.045, 0.06), 0.42)
 
 
@@ -1135,9 +1135,15 @@ func _sync_fx() -> void:
 	if fx == null:
 		fx = WorldFx.new()
 		fx.name = "WorldFx"
-		fx.z_index = 8
+		fx.z_index = 3
 		add_child(fx)
-	fx.setup(world)
+	fx.setup(world, _fx_field())
+
+
+func _fx_field() -> Rect2:
+	if in_lobby:
+		return Rect2(-30, -30, 1240, 520)
+	return Rect2(-30, -30, ROOM_W * 2.0 + 60.0, ROOM_H * 2.0 + 60.0)
 
 
 func world_title() -> String:
@@ -1145,8 +1151,8 @@ func world_title() -> String:
 		return "Tombs"
 	if world == "basements":
 		return "Basements"
-	if world == "choir":
-		return "Choir"
+	if world == "pit":
+		return "Pit"
 	return "Crypt"
 
 
@@ -1156,8 +1162,8 @@ func _world_line() -> String:
 		line = "The Tombs. Sand swallows the dead."
 	elif world == "basements":
 		line = "The Basements. Pipes tick under the stone."
-	elif world == "choir":
-		line = "The Choir. Pale stone and violet glass."
+	elif world == "pit":
+		line = "The Pit. Wet stone, iron, and what was locked below."
 	if world_layer > 0:
 		line += " Deeper than before."
 	return line
@@ -1177,8 +1183,8 @@ func _apply_mood() -> void:
 		col = Color(0.24, 0.16, 0.1)
 	elif world == "basements":
 		col = Color(0.1, 0.15, 0.13)
-	elif world == "choir":
-		col = Color(0.14, 0.11, 0.18)
+	elif world == "pit":
+		col = Color(0.07, 0.09, 0.12)
 	if mood == "cursed":
 		col = col.lerp(Color(0.18, 0.08, 0.2), 0.28)
 	elif mood == "rich":

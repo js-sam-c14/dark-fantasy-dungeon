@@ -86,18 +86,18 @@ func _profile(wid: String, tier: int) -> Dictionary:
 		{"id": "pipe_warden", "name": "Pipe Warden", "kind": 2, "shape": "square", "tint": Color(0.38, 0.48, 0.4), "shot": Color(0.55, 0.85, 0.5), "drop": "cinder", "hp": 980.0, "dmg": 26.0, "speed": 52.0, "range": 100.0, "height": 102.0, "radius": 20.0, "kit": ["rivet_line", "steam_ring", "slam_wide"]},
 		{"id": "boiler_king", "name": "Boiler King", "kind": 2, "shape": "star", "tint": Color(0.42, 0.5, 0.32), "shot": Color(0.45, 0.95, 0.4), "drop": "cinder", "hp": 1380.0, "dmg": 32.0, "speed": 46.0, "range": 108.0, "height": 112.0, "radius": 23.0, "kit": ["pressure", "heavy_charge", "steam_ring", "slam_wide"]},
 	]
-	var choir: Array = [
-		{"id": "glass_acolyte", "name": "Glass Acolyte", "kind": 1, "shape": "diamond", "tint": Color(0.62, 0.5, 0.9), "shot": Color(0.75, 0.58, 1.05), "drop": "star", "hp": 860.0, "dmg": 22.0, "speed": 86.0, "range": 130.0, "height": 82.0, "radius": 15.0, "kit": ["glass_fan", "glass_line", "note_bolt"]},
-		{"id": "hymn_saint", "name": "Hymn Saint", "kind": 1, "shape": "circle", "tint": Color(0.7, 0.58, 0.98), "shot": Color(0.72, 0.5, 1.08), "drop": "star", "hp": 1240.0, "dmg": 26.0, "speed": 60.0, "range": 118.0, "height": 94.0, "radius": 17.0, "kit": ["hymn_ring", "note_bolt", "slam_short", "glass_line"]},
-		{"id": "pale_cantor", "name": "Pale Cantor", "kind": 1, "shape": "circle", "tint": Color(0.78, 0.66, 1.0), "shot": Color(0.8, 0.55, 1.12), "drop": "star", "hp": 1760.0, "dmg": 34.0, "speed": 66.0, "range": 124.0, "height": 100.0, "radius": 18.0, "kit": ["hymn_ring", "glass_fan", "note_bolt", "drop_charge"]},
+	var pit: Array = [
+		{"id": "the_gaoler", "name": "The Gaoler", "kind": 0, "shape": "square", "tint": Color(0.34, 0.38, 0.44), "shot": Color(0.55, 0.68, 0.82), "drop": "shard", "hp": 980.0, "dmg": 24.0, "speed": 84.0, "range": 88.0, "height": 90.0, "radius": 17.0, "kit": ["charge", "iron_bolt", "chain_fan"]},
+		{"id": "the_rack", "name": "The Rack", "kind": 2, "shape": "square", "tint": Color(0.28, 0.32, 0.36), "shot": Color(0.5, 0.62, 0.74), "drop": "shard", "hp": 1420.0, "dmg": 30.0, "speed": 48.0, "range": 108.0, "height": 108.0, "radius": 22.0, "kit": ["grate_slam", "chain_fan", "iron_ring", "drip"]},
+		{"id": "pit_warden", "name": "Pit Warden", "kind": 2, "shape": "hex", "tint": Color(0.22, 0.26, 0.32), "shot": Color(0.4, 0.58, 0.78), "drop": "orb", "hp": 1980.0, "dmg": 36.0, "speed": 58.0, "range": 112.0, "height": 112.0, "radius": 22.0, "kit": ["iron_ring", "drip", "heavy_charge", "grate_slam"]},
 	]
 	var book: Array = crypt
 	if wid == "tombs":
 		book = tombs
 	elif wid == "basements":
 		book = works
-	elif wid == "choir":
-		book = choir
+	elif wid == "pit":
+		book = pit
 	return book[clampi(tier, 0, 2)] as Dictionary
 
 
@@ -145,15 +145,15 @@ func _boss_sigil() -> void:
 	elif boss_id == "boiler_king":
 		mark.color = Color(0.85, 0.45, 0.18)
 		mark.polygon = PackedVector2Array([Vector2(0, -12), Vector2(8, 0), Vector2(0, 8), Vector2(-8, 0)])
-	elif boss_id == "glass_acolyte":
-		mark.color = Color(0.8, 0.7, 1.0, 0.9)
-		mark.polygon = PackedVector2Array([Vector2(0, -12), Vector2(5, 0), Vector2(0, 12), Vector2(-5, 0)])
-	elif boss_id == "hymn_saint":
-		mark.color = Color(0.9, 0.82, 1.0)
-		mark.polygon = PackedVector2Array([Vector2(-2, -14), Vector2(2, -14), Vector2(2, 8), Vector2(-2, 8)])
-	elif boss_id == "pale_cantor":
-		mark.color = Color(0.85, 0.7, 1.05)
-		mark.polygon = PackedVector2Array([Vector2(-8, -8), Vector2(0, -14), Vector2(8, -8), Vector2(0, 6)])
+	elif boss_id == "the_gaoler":
+		mark.color = Color(0.72, 0.76, 0.8)
+		mark.polygon = PackedVector2Array([Vector2(-2, -14), Vector2(2, -14), Vector2(2, 6), Vector2(8, 6), Vector2(8, 9), Vector2(-2, 9)])
+	elif boss_id == "the_rack":
+		mark.color = Color(0.55, 0.58, 0.62)
+		mark.polygon = PackedVector2Array([Vector2(-16, -2), Vector2(16, -2), Vector2(16, 2), Vector2(-16, 2)])
+	elif boss_id == "pit_warden":
+		mark.color = Color(0.45, 0.62, 0.82)
+		mark.polygon = PackedVector2Array([Vector2(-10, 4), Vector2(0, -14), Vector2(10, 4), Vector2(0, 0)])
 	else:
 		mark.color = Color(0.95, 0.3, 0.16)
 		mark.polygon = PackedVector2Array([Vector2(0, -10), Vector2(8, 6), Vector2(-8, 6)])
@@ -179,14 +179,14 @@ func _world_marks() -> void:
 		pipe.color = Color(0.45, 0.58, 0.48)
 		pipe.z_index = 2
 		add_child(pipe)
-	elif world_id == "choir":
-		var shard := Polygon2D.new()
-		shard.polygon = PackedVector2Array([
-			Vector2(10, -8), Vector2(18, 0), Vector2(10, 8), Vector2(6, 0)
+	elif world_id == "pit":
+		var chain := Polygon2D.new()
+		chain.polygon = PackedVector2Array([
+			Vector2(-18, 2), Vector2(18, 2), Vector2(18, 5), Vector2(-18, 5)
 		])
-		shard.color = Color(0.72, 0.55, 1.0, 0.85)
-		shard.z_index = 2
-		add_child(shard)
+		chain.color = Color(0.5, 0.55, 0.6)
+		chain.z_index = 2
+		add_child(chain)
 
 
 func _build_warden() -> void:
@@ -230,10 +230,10 @@ func _build_saint() -> void:
 	var gold := Color(0.98, 0.9, 0.55, 0.9)
 	var orb := Color(1.15, 0.92, 0.5)
 	var light := Color(1.15, 0.9, 0.45)
-	if world_id == "choir":
-		gold = Color(0.74, 0.58, 1.0, 0.9)
-		orb = Color(0.7, 0.5, 1.05)
-		light = Color(0.68, 0.48, 1.1)
+	if world_id == "pit":
+		gold = Color(0.55, 0.64, 0.74, 0.92)
+		orb = Color(0.45, 0.62, 0.82)
+		light = Color(0.4, 0.6, 0.9)
 	elif world_id == "tombs":
 		gold = Color(0.95, 0.68, 0.28, 0.92)
 		orb = Color(1.05, 0.62, 0.22)
@@ -413,7 +413,7 @@ func _next_move() -> String:
 func _windup_for(move: String) -> float:
 	if move.ends_with("charge"):
 		return 0.48
-	if move == "pressure" or move == "slam_wide" or move == "sand_ring" or move == "hymn_ring":
+	if move == "pressure" or move == "slam_wide" or move == "sand_ring" or move == "iron_ring" or move == "grate_slam":
 		return 0.7
 	return 0.42
 
@@ -421,7 +421,7 @@ func _windup_for(move: String) -> float:
 func _tele_for(move: String) -> float:
 	if move.ends_with("charge"):
 		return 150.0
-	if move == "slam_wide" or move == "pressure":
+	if move == "slam_wide" or move == "pressure" or move == "grate_slam":
 		return 130.0
 	return 78.0
 
@@ -461,6 +461,16 @@ func _play_move(move: String, dir: Vector2, phase2: bool) -> void:
 			_slam(108.0, 1.1, Color(0.55, 0.95, 0.45))
 		"glass_fan":
 			_fan(dir, 5 if phase2 else 3, 0.55, 0.55, 390.0, 3.8, Color(0.78, 0.62, 1.05), "shard", 0.85, 2)
+		"drip":
+			_one_shot(dir, 0.82, 160.0, 13.0, Color(0.28, 0.42, 0.58), "orb", 1.55, 1)
+		"chain_fan":
+			_fan(dir, 5 if phase2 else 3, 0.5, 0.64, 320.0, 4.4, Color(0.68, 0.72, 0.78), "bone", 0.95, 1)
+		"iron_bolt":
+			_one_shot(dir, 0.7, 500.0, 3.2, Color(0.72, 0.78, 0.84), "shard", 0.7, 1)
+		"iron_ring":
+			_nova(8 if phase2 else 6, 0.5, 170.0, 5.5, Color(0.5, 0.64, 0.8), "shard", 1.2, 1)
+		"grate_slam":
+			_slam(136.0, 1.4, Color(0.45, 0.58, 0.72))
 		"glass_line":
 			_fan(dir, 4, 0.04, 0.6, 560.0, 3.0, Color(0.86, 0.74, 1.08), "shard", 0.62, 3)
 		"hymn_ring":

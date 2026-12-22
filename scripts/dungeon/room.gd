@@ -364,12 +364,11 @@ func _decor() -> void:
 		_valve(clutter)
 		_puddle(clutter)
 		_cracks(clutter)
-	elif world_id == "choir":
-		_pew(clutter)
-		_glass_shards(clutter)
-		_choir_flames(clutter)
-		if room_type == "boss" or room_type == "elite":
-			_bones(clutter)
+	elif world_id == "pit":
+		_grate(clutter)
+		_hang_chain(clutter)
+		_cage(clutter)
+		_black_puddle(clutter)
 	else:
 		_banner(clutter)
 		_urn(clutter)
@@ -405,10 +404,10 @@ func _rubble(host: Node2D, p: Vector2) -> void:
 		pale = Color(0.36, 0.46, 0.4, 0.85)
 		stone = Color(0.18, 0.24, 0.22, 0.92)
 		shard = Color(0.48, 0.58, 0.5, 0.7)
-	elif world_id == "choir":
-		pale = Color(0.48, 0.42, 0.58, 0.85)
-		stone = Color(0.22, 0.18, 0.28, 0.92)
-		shard = Color(0.7, 0.62, 0.82, 0.75)
+	elif world_id == "pit":
+		pale = Color(0.4, 0.44, 0.5, 0.85)
+		stone = Color(0.14, 0.16, 0.18, 0.92)
+		shard = Color(0.5, 0.58, 0.66, 0.7)
 	if roll < 0.34:
 		bit.polygon = PackedVector2Array([
 			Vector2(-8, -2), Vector2(9, -2), Vector2(8, 2), Vector2(-7, 3)
@@ -541,8 +540,8 @@ func _floor_base() -> Color:
 		return Color(0.2, 0.14, 0.08)
 	if world_id == "basements":
 		return Color(0.07, 0.09, 0.08)
-	if world_id == "choir":
-		return Color(0.1, 0.09, 0.13)
+	if world_id == "pit":
+		return Color(0.055, 0.06, 0.075)
 	return Color(0.07, 0.065, 0.08)
 
 
@@ -551,8 +550,8 @@ func _floor_alt() -> Color:
 		return Color(0.26, 0.18, 0.1)
 	if world_id == "basements":
 		return Color(0.1, 0.13, 0.11)
-	if world_id == "choir":
-		return Color(0.14, 0.12, 0.17)
+	if world_id == "pit":
+		return Color(0.08, 0.09, 0.11)
 	return Color(0.1, 0.092, 0.11)
 
 
@@ -561,8 +560,8 @@ func _wall_color() -> Color:
 		return Color(0.42, 0.3, 0.16)
 	if world_id == "basements":
 		return Color(0.2, 0.26, 0.24)
-	if world_id == "choir":
-		return Color(0.3, 0.26, 0.36)
+	if world_id == "pit":
+		return Color(0.16, 0.18, 0.22)
 	return Color(0.24, 0.22, 0.26)
 
 
@@ -571,8 +570,8 @@ func _brick_color() -> Color:
 		return Color(0.62, 0.46, 0.26)
 	if world_id == "basements":
 		return Color(0.34, 0.42, 0.38)
-	if world_id == "choir":
-		return Color(0.48, 0.42, 0.58)
+	if world_id == "pit":
+		return Color(0.28, 0.32, 0.36)
 	return Color(0.4, 0.36, 0.38)
 
 
@@ -581,8 +580,8 @@ func _brick_alt() -> Color:
 		return Color(0.5, 0.36, 0.18)
 	if world_id == "basements":
 		return Color(0.24, 0.32, 0.3)
-	if world_id == "choir":
-		return Color(0.36, 0.32, 0.46)
+	if world_id == "pit":
+		return Color(0.18, 0.2, 0.24)
 	return Color(0.33, 0.3, 0.34)
 
 
@@ -591,8 +590,8 @@ func _torch_color() -> Color:
 		return Color(1.05, 0.72, 0.32)
 	if world_id == "basements":
 		return Color(0.55, 0.95, 0.62)
-	if world_id == "choir":
-		return Color(0.72, 0.55, 1.05)
+	if world_id == "pit":
+		return Color(0.55, 0.7, 0.95)
 	return Color(1.0, 0.62, 0.28)
 
 
@@ -601,8 +600,8 @@ func _world_accent() -> Color:
 		return Color(0.45, 0.24, 0.08)
 	if world_id == "basements":
 		return Color(0.12, 0.28, 0.16)
-	if world_id == "choir":
-		return Color(0.28, 0.12, 0.32)
+	if world_id == "pit":
+		return Color(0.22, 0.12, 0.08)
 	return Color(0.28, 0.08, 0.08)
 
 
@@ -690,6 +689,88 @@ func _puddle(host: Node2D) -> void:
 		Vector2(-22, -6), Vector2(18, -8), Vector2(26, 4), Vector2(4, 10), Vector2(-20, 6)
 	])
 	wet.color = Color(0.15, 0.28, 0.22, 0.45)
+	wet.position = p
+	wet.z_index = 1
+	host.add_child(wet)
+
+
+func _grate(host: Node2D) -> void:
+	var p := Vector2(size.x * 0.32, size.y * 0.62)
+	if _near_door(p):
+		p = Vector2(size.x * 0.68, size.y * 0.38)
+	var grate := Polygon2D.new()
+	grate.polygon = PackedVector2Array([
+		Vector2(-28, -16), Vector2(28, -16), Vector2(28, 16), Vector2(-28, 16)
+	])
+	grate.color = Color(0.1, 0.12, 0.14, 0.85)
+	grate.position = p
+	grate.z_index = 1
+	host.add_child(grate)
+	for i in 4:
+		var bar := Polygon2D.new()
+		var x := -18.0 + float(i) * 12.0
+		bar.polygon = PackedVector2Array([
+			Vector2(x, -14), Vector2(x + 2.0, -14), Vector2(x + 2.0, 14), Vector2(x, 14)
+		])
+		bar.color = Color(0.42, 0.46, 0.5, 0.9)
+		bar.position = p
+		bar.z_index = 2
+		host.add_child(bar)
+
+
+func _hang_chain(host: Node2D) -> void:
+	var p := Vector2(size.x * 0.5, 36.0)
+	if _near_door(p):
+		p = Vector2(size.x * 0.22, 48.0)
+		if _near_door(p):
+			return
+	for i in 4:
+		var link := Polygon2D.new()
+		var y := float(i) * 8.0
+		link.polygon = PackedVector2Array([
+			Vector2(-3, y), Vector2(3, y), Vector2(3, y + 5), Vector2(-3, y + 5)
+		])
+		link.color = Color(0.5, 0.54, 0.58, 0.95)
+		link.position = p
+		link.z_index = 3
+		host.add_child(link)
+
+
+func _cage(host: Node2D) -> void:
+	var p := Vector2(size.x - 78.0, size.y * 0.55)
+	if _near_door(p):
+		p = Vector2(78.0, size.y * 0.4)
+		if _near_door(p):
+			return
+	var box := Polygon2D.new()
+	box.polygon = PackedVector2Array([
+		Vector2(-16, -22), Vector2(16, -22), Vector2(16, 18), Vector2(-16, 18)
+	])
+	box.color = Color(0.12, 0.13, 0.15, 0.55)
+	box.position = p
+	box.z_index = 2
+	host.add_child(box)
+	for i in 3:
+		var bar := Polygon2D.new()
+		var x := -10.0 + float(i) * 10.0
+		bar.polygon = PackedVector2Array([
+			Vector2(x, -20), Vector2(x + 2.0, -20), Vector2(x + 2.0, 16), Vector2(x, 16)
+		])
+		bar.color = Color(0.38, 0.42, 0.46)
+		bar.position = p
+		bar.z_index = 3
+		host.add_child(bar)
+
+
+func _black_puddle(host: Node2D) -> void:
+	var p := Vector2(size.x * 0.42, size.y * 0.7)
+	if _near_door(p):
+		return
+	var wet := Polygon2D.new()
+	wet.polygon = PackedVector2Array([
+		Vector2(-20, -5), Vector2(16, -7), Vector2(24, 3), Vector2(2, 9), Vector2(-18, 5)
+	])
+	wet.color = Color(0.08, 0.12, 0.16, 0.55)
 	wet.position = p
 	wet.z_index = 1
 	host.add_child(wet)
