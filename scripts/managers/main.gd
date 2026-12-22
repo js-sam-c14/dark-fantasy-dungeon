@@ -15,6 +15,14 @@ func _ready() -> void:
 	dungeon.add_to_group("dungeon")
 	hud.setup(player)
 	dungeon.setup(player, hud)
-	dungeon.depth = 0
+	var save := Campaign.load_run()
+	if bool(save.get("ok", false)):
+		dungeon.apply_campaign(save)
+		var kit: Variant = save.get("kit", {})
+		if kit is Dictionary and not (kit as Dictionary).is_empty():
+			player.import_kit(kit)
+	else:
+		dungeon.depth = 0
+		dungeon.sync_world()
 	dungeon.enter_lobby()
 	hud.show_title()

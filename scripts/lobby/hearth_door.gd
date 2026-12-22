@@ -88,14 +88,25 @@ func can_interact() -> bool:
 
 
 func prompt_text() -> String:
-	var floor_n: int = 1
+	var floor_n: int = 0
 	if dungeon != null:
 		floor_n = int(dungeon.depth)
+	if dungeon != null and dungeon.get("run_open") == false:
+		return "Open the world map"
+	var name := "crypt"
+	if dungeon != null and dungeon.has_method("world_title"):
+		name = str(dungeon.world_title()).to_lower()
 	if floor_n < 1:
-		return "Enter the crypt"
+		return "Enter the " + name
 	return "Leave the hall"
 
 
 func interact(_player) -> void:
-	if dungeon:
-		dungeon.leave_lobby()
+	if dungeon == null:
+		return
+	if dungeon.get("run_open") == false:
+		var node := get_tree().get_first_node_in_group("hud")
+		if node and node.has_method("open_worlds"):
+			node.open_worlds(true)
+		return
+	dungeon.leave_lobby()

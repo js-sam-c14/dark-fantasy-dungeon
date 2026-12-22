@@ -91,6 +91,10 @@ var shop_hp_button: Button
 var shop_sp_button: Button
 var oath_root: Panel
 var oath_buttons: Array = []
+var world_root: Panel
+var world_buttons: Array[Button] = []
+var world_hint: Label
+var world_announce := false
 
 const STATS := ["sweep", "range", "strength", "speed"]
 const STAT_NAMES := ["Sweep", "Range", "Strength", "Speed"]
@@ -188,6 +192,7 @@ func _build() -> void:
 	_build_inventory()
 	_build_shop()
 	_build_oath()
+	_build_worlds()
 	_build_veil()
 
 
@@ -463,22 +468,23 @@ func _menu_panel(wide: float, tall: float) -> Panel:
 
 
 func _build_pause() -> void:
-	pause_root = _menu_panel(360, 332)
+	pause_root = _menu_panel(360, 420)
 	var title := _center_title(pause_root, "Paused", 22, 16)
 	title.size = Vector2(360, 32)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var body := Label.new()
 	body.text = "The dark holds."
-	body.position = Vector2(0, 56)
+	body.position = Vector2(0, 52)
 	body.size = Vector2(360, 24)
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_theme_font_size_override("font_size", 13)
 	body.add_theme_color_override("font_color", Color(0.7, 0.66, 0.58))
 	pause_root.add_child(body)
-	_menu_button(pause_root, "Resume", Vector2(90, 96), _resume)
-	_menu_button(pause_root, "Controls", Vector2(90, 146), _open_controls)
-	_menu_button(pause_root, "New run", Vector2(90, 196), _restart)
-	_menu_button(pause_root, "Quit", Vector2(90, 246), _quit_game)
+	_menu_button(pause_root, "Resume", Vector2(90, 88), _resume)
+	_menu_button(pause_root, "Worlds", Vector2(90, 132), _open_worlds_from_here)
+	_menu_button(pause_root, "Controls", Vector2(90, 176), _open_controls)
+	_menu_button(pause_root, "Reset world", Vector2(90, 220), _reset_world)
+	_menu_button(pause_root, "Quit", Vector2(90, 264), _quit_game)
 	_trim(pause_root)
 
 
@@ -516,23 +522,23 @@ func _build_death() -> void:
 	death_root.add_child(death_rule)
 	death_floor = Label.new()
 	death_floor.set_anchors_preset(Control.PRESET_CENTER)
-	death_floor.offset_left = -260
-	death_floor.offset_top = -100
-	death_floor.offset_right = 260
-	death_floor.offset_bottom = -40
+	death_floor.offset_left = -280
+	death_floor.offset_top = -122
+	death_floor.offset_right = 280
+	death_floor.offset_bottom = -8
 	death_floor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	death_floor.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	death_floor.add_theme_font_size_override("font_size", 16)
 	death_floor.add_theme_color_override("font_color", Color(0.9, 0.82, 0.76))
 	death_root.add_child(death_floor)
 	var again := Button.new()
-	again.text = "New run"
+	again.text = "Back to hall"
 	again.set_anchors_preset(Control.PRESET_CENTER)
 	again.offset_left = -90
 	again.offset_top = 10
 	again.offset_right = 90
 	again.offset_bottom = 50
-	again.pressed.connect(_restart)
+	again.pressed.connect(_resume)
 	_style_button(again)
 	death_root.add_child(again)
 	var controls := Button.new()
@@ -578,7 +584,7 @@ func _build_title() -> void:
 	title.add_theme_constant_override("outline_size", 6)
 	title_root.add_child(title)
 	var bio := Label.new()
-	bio.text = "Shapes move in the dark under a dead chapel. The Crypt gives way to the Tombs, the Basements, and the Choir. Every fifth level a boss falls, and the hearth opens."
+	bio.text = "Four worlds, fifteen levels each. Die and that world starts again. Clear it, and the next world opens on the map."
 	bio.set_anchors_preset(Control.PRESET_CENTER)
 	bio.offset_left = -280
 	bio.offset_top = -150
@@ -619,6 +625,16 @@ func _build_title() -> void:
 	quit.pressed.connect(_quit_game)
 	_style_button(quit)
 	title_root.add_child(quit)
+	var worlds := Button.new()
+	worlds.text = "Worlds"
+	worlds.set_anchors_preset(Control.PRESET_CENTER)
+	worlds.offset_left = -92
+	worlds.offset_top = 128
+	worlds.offset_right = 92
+	worlds.offset_bottom = 168
+	worlds.pressed.connect(_open_worlds_from_here)
+	_style_button(worlds)
+	title_root.add_child(worlds)
 	var rule := ColorRect.new()
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rule.color = Color(0.78, 0.62, 0.32, 0.9)
@@ -1095,6 +1111,8 @@ func _input(event: InputEvent) -> void:
 			_set_mode("play")
 		elif mode == "oath":
 			_set_mode("play")
+		elif mode == "world":
+			_set_mode(return_mode if return_mode != "" else "play")
 		get_viewport().set_input_as_handled()
 
 
@@ -1257,8 +1275,8 @@ func _set_mode(next: String) -> void:
 			Sfx.ui("ui")
 		else:
 			Sfx.ui("ui_open")
-	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root, oath_root]
-	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop", "oath"]
+	var panels: Array = [title_root, pause_root, death_root, chest_root, inventory_root, controls_root, shop_root, oath_root, world_root]
+	var names: Array[String] = ["title", "pause", "dead", "chest", "inventory", "controls", "shop", "oath", "world"]
 	mode = next
 	for i in panels.size():
 		var node: Control = panels[i]
@@ -1388,14 +1406,16 @@ func _on_hurt() -> void:
 
 
 func _on_died() -> void:
-	var reached := 1
-	var place := "Crypt"
 	var dungeon := get_tree().get_first_node_in_group("dungeon")
-	if dungeon:
-		reached = dungeon.depth
-		if dungeon.has_method("world_title") and not bool(dungeon.get("in_lobby")):
-			place = str(dungeon.world_title())
-	death_floor.text = "Level %d\nThe %s keeps no map. Death ends the run.\nThe hall is lit again. Every foe is waiting." % [reached, place]
+	if dungeon and dungeon.has_method("fail_world"):
+		dungeon.fail_world()
+		return
+	death_floor.text = "The hall is lit again."
+	_set_mode("dead")
+
+
+func show_world_death(place: String) -> void:
+	death_floor.text = "The %s starts over at level 1.\nYour other worlds stay open.\nGear stays. Stims and vials are fresh." % place
 	_set_mode("dead")
 
 
@@ -1618,11 +1638,14 @@ func set_depth(value: int, world_name: String = "") -> void:
 	if world_name == "":
 		depth_label.text = "LEVEL %d" % value
 	else:
-		depth_label.text = "%s  %d" % [world_name.to_upper(), value]
+		depth_label.text = "%s  %d / 15" % [world_name.to_upper(), value]
 
 
-func set_hall() -> void:
-	depth_label.text = "HALL"
+func set_hall(world_name: String = "") -> void:
+	if world_name == "":
+		depth_label.text = "HALL"
+	else:
+		depth_label.text = "%s  HALL" % world_name.to_upper()
 
 
 func toast(text: String) -> void:
@@ -2087,6 +2110,155 @@ func _begin() -> void:
 	_set_mode("play")
 
 
+func _dungeon() -> DungeonGenerator:
+	var node := get_tree().get_first_node_in_group("dungeon")
+	if node is DungeonGenerator:
+		return node
+	return null
+
+
+func open_worlds(announce: bool) -> void:
+	if mode != "world":
+		return_mode = mode
+	world_announce = announce
+	_refresh_worlds()
+	_set_mode("world")
+
+
+func _refresh_worlds() -> void:
+	var dungeon := _dungeon()
+	var names: Array[String] = ["Crypt", "Tombs", "Basements", "Choir"]
+	var blurbs: Array[String] = [
+		"Brick, bone, and torchlight.",
+		"Sand, linen, and buried kings.",
+		"Pipes, steam, and green iron.",
+		"Pale stone and violet glass.",
+	]
+	if world_hint:
+		if world_announce and dungeon:
+			world_hint.text = "The %s is finished. Continue on the map." % dungeon.world_title()
+		else:
+			world_hint.text = "Fifteen levels. Death restarts this world only."
+	for i in world_buttons.size():
+		var button: Button = world_buttons[i]
+		var locked := true
+		var here := false
+		var cleared := false
+		var open_run := true
+		var depth_n := 0
+		if dungeon:
+			locked = i > dungeon.unlocked
+			here = i == dungeon.world_index
+			cleared = i < dungeon.cleared.size() and bool(dungeon.cleared[i])
+			open_run = bool(dungeon.run_open)
+			depth_n = int(dungeon.depth)
+		var state := "Locked"
+		if not locked:
+			if here and open_run and depth_n > 0:
+				state = "Here — next is %d" % (depth_n + 1)
+			elif here and open_run:
+				state = "Here — enter level 1"
+			elif cleared:
+				state = "Cleared — replay"
+			else:
+				state = "Continue"
+		button.text = "%s\n%s\n%s" % [names[i], blurbs[i], state]
+		button.disabled = locked
+
+
+func _pick_world(index: int) -> void:
+	var dungeon := _dungeon()
+	if dungeon == null:
+		return
+	if index > dungeon.unlocked:
+		return
+	if not dungeon.in_lobby:
+		toast("The world map waits in the hall")
+		return
+	if dungeon.begin_world(index):
+		var back := return_mode
+		if back == "" or back == "world":
+			back = "play"
+		_set_mode(back)
+
+
+func _erase_campaign() -> void:
+	var dungeon := _dungeon()
+	if dungeon == null or not dungeon.in_lobby:
+		toast("Erase the campaign from the hall")
+		return
+	dungeon.new_campaign()
+	world_announce = false
+	_refresh_worlds()
+	toast("The campaign is blank")
+
+
+func _build_worlds() -> void:
+	world_root = Panel.new()
+	world_root.set_anchors_preset(Control.PRESET_CENTER)
+	world_root.offset_left = -320
+	world_root.offset_top = -280
+	world_root.offset_right = 320
+	world_root.offset_bottom = 280
+	world_root.visible = false
+	world_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	world_root.add_theme_stylebox_override("panel", _box(Color(0.05, 0.04, 0.06, 0.98), Color(0.82, 0.66, 0.32), 2))
+	add_child(world_root)
+	var title := Label.new()
+	title.text = "Worlds"
+	title.position = Vector2(0, 16)
+	title.size = Vector2(640, 28)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", Color(0.95, 0.86, 0.66))
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	world_root.add_child(title)
+	world_hint = Label.new()
+	world_hint.position = Vector2(24, 50)
+	world_hint.size = Vector2(592, 36)
+	world_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	world_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	world_hint.add_theme_font_size_override("font_size", 13)
+	world_hint.add_theme_color_override("font_color", Color(0.74, 0.68, 0.58))
+	world_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	world_root.add_child(world_hint)
+	for i in 4:
+		var button := Button.new()
+		button.position = Vector2(28, 96 + i * 78)
+		button.size = Vector2(584, 70)
+		button.custom_minimum_size = Vector2(584, 70)
+		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.add_theme_font_size_override("font_size", 13)
+		button.pressed.connect(_pick_world.bind(i))
+		_style_button(button)
+		world_root.add_child(button)
+		world_buttons.append(button)
+	var close := Button.new()
+	close.text = "Close"
+	close.position = Vector2(28, 416)
+	close.size = Vector2(180, 36)
+	close.custom_minimum_size = Vector2(180, 36)
+	close.pressed.connect(_close_worlds)
+	_style_button(close)
+	world_root.add_child(close)
+	var erase := Button.new()
+	erase.text = "Erase campaign"
+	erase.position = Vector2(360, 416)
+	erase.size = Vector2(252, 36)
+	erase.custom_minimum_size = Vector2(252, 36)
+	erase.pressed.connect(_erase_campaign)
+	_style_button(erase)
+	world_root.add_child(erase)
+	_trim(world_root)
+
+
+func _close_worlds() -> void:
+	var back := return_mode
+	if back == "" or back == "world":
+		back = "play"
+	_set_mode(back)
+
+
 func _resume() -> void:
 	_set_mode("play")
 
@@ -2094,6 +2266,17 @@ func _resume() -> void:
 func _restart() -> void:
 	get_tree().paused = false
 	get_tree().reload_current_scene()
+
+
+func _reset_world() -> void:
+	var dungeon := _dungeon()
+	if dungeon and dungeon.has_method("reset_progress"):
+		dungeon.reset_progress()
+	_set_mode("play")
+
+
+func _open_worlds_from_here() -> void:
+	open_worlds(false)
 
 
 func _quit_game() -> void:

@@ -26,7 +26,16 @@ var in_lobby := false
 var traveling := false
 var world := "crypt"
 var world_layer := 0
+var world_index := 0
+var unlocked := 0
+var run_open := true
+var accept_saves := false
+var cleared: Array[bool] = [false, false, false, false]
 var chest_rooms: Array[Vector2i] = []
+var fx: WorldFx
+
+const WORLD_LEN := 15
+const WORLD_IDS: Array[String] = ["crypt", "tombs", "basements", "choir"]
 
 
 func setup(p: Player, h: GameHUD) -> void:
@@ -45,6 +54,10 @@ func setup(p: Player, h: GameHUD) -> void:
 		add_child(actors)
 	if player.get_parent() != actors:
 		player.reparent(actors)
+	if not player.inventory_changed.is_connected(_save_kit):
+		player.inventory_changed.connect(_save_kit)
+	if not player.diamonds_changed.is_connected(_save_kit_gems):
+		player.diamonds_changed.connect(_save_kit_gems)
 	_atmosphere()
 
 
@@ -148,8 +161,7 @@ func _process(_delta: float) -> void:
 
 
 func _build() -> void:
-	world = _world_key()
-	world_layer = _world_depth()
+	sync_world()
 	chest_rooms.clear()
 	_roll_mood()
 	_apply_mood()
@@ -233,8 +245,9 @@ func _build() -> void:
 	hud.set_depth(depth, world_title())
 	hud.reveal_boss(false)
 	Sfx.set_tension(is_boss_floor())
-	if depth % 5 == 1 and hud:
+	if depth == 1 and hud:
 		hud.toast(_world_line())
+	_sync_fx()
 	if player:
 		player._sync_held()
 	if depth > 1:
@@ -257,13 +270,14 @@ func _populate(built: Dictionary) -> void:
 					_spawn_enemy(_random_enemy(), room, false)
 			"elite":
 				var big := "demon"
-				if depth >= 22:
+				var threat := threat_level()
+				if threat >= 28:
 					big = "colossus"
-				elif depth >= 18:
+				elif threat >= 22:
 					big = "revenant"
-				elif depth >= 12:
+				elif threat >= 16:
 					big = "knight"
-				elif depth >= 9:
+				elif threat >= 12:
 					big = "brute"
 				_spawn_enemy(big, room, true)
 				if depth < 10:
@@ -284,45 +298,46 @@ func _enemy_count() -> int:
 
 
 func _random_enemy() -> String:
+	var rank := threat_level()
 	var pool: Array[String] = ["skeleton"]
-	if depth < 12:
+	if rank < 12:
 		pool.append("skeleton")
-	if depth >= 3:
+	if rank >= 3:
 		pool.append("archer")
-	if depth >= 5:
+	if rank >= 5:
 		pool.append("crawler")
 		pool.append("demon")
-	if depth >= 6:
+	if rank >= 6:
 		pool.append("mage")
-	if depth >= 8:
+	if rank >= 8:
 		pool.append("brute")
-	if depth >= 9:
+	if rank >= 9:
 		pool.append("wraith")
-	if depth >= 11:
+	if rank >= 11:
 		pool.append("imp")
-	if depth >= 12:
+	if rank >= 12:
 		pool.append("knight")
-	if depth >= 13:
+	if rank >= 13:
 		pool.append("sentinel")
-	if depth >= 15:
+	if rank >= 15:
 		pool.append("hexer")
-	if depth >= 18:
+	if rank >= 18:
 		pool.append("revenant")
-	if depth >= 20:
+	if rank >= 20:
 		pool.append("lurker")
-	if depth >= 22:
+	if rank >= 22:
 		pool.append("colossus")
-	if depth >= 6 and world == "tombs":
+	if world == "tombs":
 		pool.append("crawler")
 		pool.append("wraith")
-	if depth >= 8 and world == "basements":
+	elif world == "basements":
 		pool.append("brute")
 		pool.append("knight")
-	if depth >= 6 and world == "choir":
+	elif world == "choir":
 		pool.append("mage")
 		pool.append("wraith")
-	if depth >= 15 and world == "choir":
-		pool.append("hexer")
+		if rank >= 15:
+			pool.append("hexer")
 	var pick: int = randi() % pool.size()
 	return pool[pick]
 
@@ -347,7 +362,7 @@ func _spawn_enemy(kind: String, room: Room, elite: bool) -> void:
 	var enemy := Enemy.new()
 	enemy.archetype = kind
 	enemy.variant_id = _roll_variant()
-	enemy.floor_index = depth
+	enemy.floor_index = threat_level()
 	enemy.elite = elite
 	actors.add_child(enemy)
 	enemy.global_position = room.random_point(96.0)
@@ -356,7 +371,7 @@ func _spawn_enemy(kind: String, room: Room, elite: bool) -> void:
 
 func _spawn_boss(room: Room) -> void:
 	var boss := BossEnemy.new()
-	boss.floor_index = depth
+	boss.floor_index = threat_level()
 	actors.add_child(boss)
 	boss.global_position = room.center() + Vector2(0, -16)
 	boss_node = boss
@@ -444,7 +459,7 @@ func _chest(room: Room, luck: int) -> TreasureChest:
 	var bonus: int = luck
 	if mood == "rich":
 		bonus += 2
-	chest.setup(depth, bonus)
+	chest.setup(threat_level(), bonus)
 	actors.add_child(chest)
 	chest.global_position = room.random_point(90.0)
 	chest_rooms.append(room.cell)
@@ -465,7 +480,10 @@ func _on_boss_died() -> void:
 	boss_node = null
 	if hud:
 		hud.reveal_boss(false)
-	travel_to_lobby()
+	if depth >= WORLD_LEN:
+		finish_world()
+	else:
+		travel_to_lobby()
 
 
 func travel_to_lobby() -> void:
@@ -501,20 +519,23 @@ func enter_lobby() -> void:
 
 func _arrive_lobby() -> void:
 	in_lobby = true
-	world = "crypt"
-	world_layer = 0
-	Sfx.set_world("crypt")
+	sync_world()
+	Sfx.set_world(world)
 	Sfx.set_tension(false)
 	_wipe()
 	_apply_mood()
 	if ambient:
-		ambient.color = Color(0.1, 0.09, 0.11)
+		ambient.color = _hall_ambient()
 	_build_lobby()
+	_sync_fx()
 	if hud:
 		hud.reveal_boss(false)
+		hud.set_hall(world_title())
 	if player:
 		Sfx.world("level", player.global_position, -6.0, 0.82)
 		Sfx.world("unlock", player.global_position, -8.0, 0.74)
+	accept_saves = true
+	Campaign.save_run(self, player)
 
 
 func leave_lobby() -> void:
@@ -547,12 +568,14 @@ func _build_lobby() -> void:
 	hall.cell = Vector2i.ZERO
 	hall.tint = Color(1, 0.97, 0.9)
 	hall.doors = {"e": 96.0}
+	hall.world_id = world
 	var yard := Room.new()
 	yard.room_type = "training"
 	yard.size = yard_size
 	yard.cell = Vector2i(1, 0)
 	yard.tint = Color(1, 0.97, 0.9)
 	yard.doors = {"w": 96.0}
+	yard.world_id = world
 	_crypt_skirt(Vector2(hall_size.x + yard_size.x, hall_size.y))
 	rooms_root.add_child(hall)
 	hall.position = Vector2.ZERO
@@ -568,7 +591,7 @@ func _build_lobby() -> void:
 	player.snap_camera()
 	player._sync_held()
 	if hud:
-		hud.set_hall()
+		hud.set_hall(world_title())
 	var keeper := Shopkeeper.new()
 	keeper.setup(hud)
 	actors.add_child(keeper)
@@ -577,6 +600,10 @@ func _build_lobby() -> void:
 	oath.setup(hud, true)
 	actors.add_child(oath)
 	oath.global_position = hall.global_position + Vector2(624, 358)
+	var board := WorldBoard.new()
+	board.setup(hud)
+	actors.add_child(board)
+	board.global_position = hall.global_position + Vector2(430, 96)
 	var door := HearthDoor.new()
 	door.setup(self)
 	actors.add_child(door)
@@ -675,7 +702,18 @@ func _crypt_skirt(room_size: Vector2) -> void:
 	var base := ColorRect.new()
 	base.position = origin
 	base.size = Vector2(wide, tall)
-	base.color = Color(0.045, 0.04, 0.05)
+	var base_col := Color(0.045, 0.04, 0.05)
+	var alt_col := Color(0.07, 0.064, 0.078)
+	if world == "tombs":
+		base_col = Color(0.11, 0.07, 0.04)
+		alt_col = Color(0.15, 0.1, 0.05)
+	elif world == "basements":
+		base_col = Color(0.035, 0.055, 0.045)
+		alt_col = Color(0.05, 0.08, 0.06)
+	elif world == "choir":
+		base_col = Color(0.05, 0.04, 0.08)
+		alt_col = Color(0.08, 0.06, 0.11)
+	base.color = base_col
 	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	skirt.add_child(base)
 	var step := 96.0
@@ -689,7 +727,7 @@ func _crypt_skirt(room_size: Vector2) -> void:
 				var tile := ColorRect.new()
 				tile.position = Vector2(x + 3.0, y + 3.0)
 				tile.size = Vector2(step - 6.0, step - 6.0)
-				tile.color = Color(0.07, 0.064, 0.078)
+				tile.color = alt_col
 				tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				skirt.add_child(tile)
 			x += step
@@ -800,18 +838,167 @@ func _dir_name(a: Vector2i, b: Vector2i) -> String:
 
 
 func _world_key() -> String:
-	var band: int = int((depth - 1) / 5) % 4
-	if band == 1:
-		return "tombs"
-	if band == 2:
-		return "basements"
-	if band == 3:
-		return "choir"
-	return "crypt"
+	return WORLD_IDS[clampi(world_index, 0, WORLD_IDS.size() - 1)]
 
 
 func _world_depth() -> int:
-	return int((depth - 1) / 20)
+	return 0
+
+
+func threat_level() -> int:
+	return maxi(1, depth) + world_index * 6
+
+
+func sync_world() -> void:
+	world_index = clampi(world_index, 0, WORLD_IDS.size() - 1)
+	if world_index > unlocked:
+		world_index = unlocked
+	world = _world_key()
+	world_layer = 0
+
+
+func apply_campaign(save: Dictionary) -> void:
+	world_index = clampi(int(save.get("world", 0)), 0, 3)
+	unlocked = clampi(int(save.get("unlocked", 0)), 0, 3)
+	depth = clampi(int(save.get("depth", 0)), 0, WORLD_LEN - 1)
+	var flags: Variant = save.get("cleared", [])
+	if flags is Array:
+		var list: Array = flags
+		for i in mini(4, list.size()):
+			cleared[i] = bool(list[i])
+	run_open = bool(save.get("open", true))
+	if depth == 0 and world_index < cleared.size() and cleared[world_index]:
+		run_open = bool(save.get("open", false))
+	sync_world()
+
+
+func mark_world_cleared() -> void:
+	if world_index >= 0 and world_index < cleared.size():
+		cleared[world_index] = true
+	if world_index + 1 < WORLD_IDS.size():
+		unlocked = maxi(unlocked, world_index + 1)
+	depth = 0
+	run_open = false
+	if player:
+		player.restock_world()
+	Campaign.save_run(self, player)
+
+
+func finish_world() -> void:
+	if traveling:
+		return
+	traveling = true
+	if player and player.has_method("begin_travel"):
+		player.begin_travel()
+	mark_world_cleared()
+	if player:
+		Sfx.world("level", player.global_position, -2.0, 0.84)
+	if hud and hud.has_method("fade_through"):
+		hud.fade_through(0.72, 0.98, _arrive_lobby, _show_world_menu)
+	else:
+		_arrive_lobby()
+		_show_world_menu()
+
+
+func _show_world_menu() -> void:
+	_finish_travel()
+	if hud and hud.has_method("open_worlds"):
+		hud.open_worlds(true)
+
+
+func fail_world() -> void:
+	if traveling:
+		return
+	traveling = true
+	depth = 0
+	run_open = true
+	if player:
+		player.revive_for_world()
+		player.begin_travel()
+	Campaign.save_run(self, player)
+	if hud and hud.has_method("fade_through"):
+		hud.fade_through(0.72, 0.98, _arrive_lobby, _after_death)
+	else:
+		_arrive_lobby()
+		_after_death()
+
+
+func _after_death() -> void:
+	_finish_travel()
+	if hud and hud.has_method("show_world_death"):
+		hud.show_world_death(world_title())
+
+
+func reset_progress() -> void:
+	depth = 0
+	run_open = true
+	if player:
+		player.revive_for_world()
+	Campaign.save_run(self, player)
+	_arrive_lobby()
+
+
+func new_campaign() -> void:
+	world_index = 0
+	unlocked = 0
+	depth = 0
+	run_open = true
+	for i in cleared.size():
+		cleared[i] = false
+	sync_world()
+	if player:
+		player.wipe_campaign()
+	Campaign.wipe()
+	accept_saves = true
+	_arrive_lobby()
+
+
+func begin_world(index: int) -> bool:
+	if not in_lobby:
+		return false
+	if index < 0 or index >= WORLD_IDS.size() or index > unlocked:
+		return false
+	if index == world_index and run_open:
+		return true
+	world_index = index
+	sync_world()
+	depth = 0
+	run_open = true
+	if player:
+		player.restock_world()
+	Campaign.save_run(self, player)
+	_arrive_lobby()
+	return true
+
+
+func _save_kit() -> void:
+	if not accept_saves or player == null:
+		return
+	Campaign.save_kit(player)
+
+
+func _save_kit_gems(_amount: int) -> void:
+	_save_kit()
+
+
+func _hall_ambient() -> Color:
+	var col := Color(0.16, 0.145, 0.2)
+	if world == "tombs":
+		col = Color(0.28, 0.18, 0.1)
+	elif world == "basements":
+		col = Color(0.1, 0.16, 0.13)
+	elif world == "choir":
+		col = Color(0.16, 0.12, 0.22)
+	return col.lerp(Color(0.05, 0.045, 0.06), 0.42)
+
+
+func _sync_fx() -> void:
+	if fx == null:
+		fx = WorldFx.new()
+		fx.name = "WorldFx"
+		fx.z_index = 8
+		add_child(fx)
+	fx.setup(world)
 
 
 func world_title() -> String:

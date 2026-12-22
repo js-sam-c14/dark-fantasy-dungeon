@@ -1132,3 +1132,107 @@ func snap_camera() -> void:
 	if camera:
 		camera.offset = Vector2.ZERO
 		camera.reset_smoothing()
+
+
+func restock_world() -> void:
+	consumables["stimpack"] = 2
+	consumables["spirit_vial"] = 1
+	selected_item = "stimpack"
+	stamina = max_stamina
+	_recompute()
+	health = max_health
+	spirit = max_spirit
+	health_changed.emit(health, max_health)
+	spirit_changed.emit(spirit, max_spirit)
+	stamina_changed.emit(stamina, max_stamina)
+	inventory_changed.emit()
+
+
+func revive_for_world() -> void:
+	dead = false
+	invuln = 2.0
+	velocity = Vector2.ZERO
+	restock_world()
+	set_physics_process(true)
+
+
+func wipe_campaign() -> void:
+	weapons = [ItemDB.weapon_by_id("rusty_sword"), null, null]
+	armor = [null, null]
+	talismans = [null, null]
+	current_weapon_slot = 0
+	active_talisman = 0
+	diamonds = 0
+	bonus_hp = 0.0
+	bonus_spirit = 0.0
+	oath = ""
+	dead = false
+	diamonds_changed.emit(diamonds)
+	restock_world()
+	_sync_held()
+	_sync_armor()
+
+
+func export_kit() -> Dictionary:
+	return {
+		"diamonds": diamonds,
+		"bonus_hp": bonus_hp,
+		"bonus_spirit": bonus_spirit,
+		"oath": oath,
+		"slot": current_weapon_slot,
+		"talisman": active_talisman,
+		"item": selected_item,
+		"weapons": _packed(weapons),
+		"armor": _packed(armor),
+		"talismans": _packed(talismans),
+	}
+
+
+func import_kit(data: Dictionary) -> void:
+	if data.is_empty():
+		return
+	diamonds = int(data.get("diamonds", 0))
+	bonus_hp = float(data.get("bonus_hp", 0.0))
+	bonus_spirit = float(data.get("bonus_spirit", 0.0))
+	oath = str(data.get("oath", ""))
+	current_weapon_slot = clampi(int(data.get("slot", 0)), 0, 2)
+	active_talisman = clampi(int(data.get("talisman", 0)), 0, 1)
+	selected_item = str(data.get("item", "stimpack"))
+	if selected_item != "stimpack" and selected_item != "spirit_vial":
+		selected_item = "stimpack"
+	_unpack_into(weapons, data.get("weapons", []))
+	_unpack_into(armor, data.get("armor", []))
+	_unpack_into(talismans, data.get("talismans", []))
+	if weapons[0] == null and weapons[1] == null and weapons[2] == null:
+		weapons[0] = ItemDB.weapon_by_id("rusty_sword")
+	dead = false
+	_recompute()
+	health = max_health
+	spirit = max_spirit
+	_sync_held()
+	_sync_armor()
+	diamonds_changed.emit(diamonds)
+	health_changed.emit(health, max_health)
+	spirit_changed.emit(spirit, max_spirit)
+	inventory_changed.emit()
+
+
+func _packed(source: Array) -> Array:
+	var out: Array = []
+	for entry in source:
+		if entry == null:
+			out.append(null)
+		else:
+			out.append((entry as Dictionary).duplicate(true))
+	return out
+
+
+func _unpack_into(dest: Array, raw: Variant) -> void:
+	var src: Array = []
+	if raw is Array:
+		src = raw
+	for i in dest.size():
+		dest[i] = null
+		if i < src.size() and src[i] is Dictionary:
+			dest[i] = (src[i] as Dictionary).duplicate(true)
+

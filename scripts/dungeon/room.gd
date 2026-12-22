@@ -953,10 +953,11 @@ func _dress_home() -> void:
 	_crate(home, Vector2(118, 378))
 	_guild_sign(home, Vector2(236, 58))
 	_yard_mark(home, Vector2(size.x - 118, size.y * 0.5 - 28))
-	_torch(Vector2(70, 70), Color(1.0, 0.52, 0.2), 0.72)
-	_torch(Vector2(400, 96), Color(1.0, 0.52, 0.2), 0.72)
-	_torch(Vector2(70, size.y - 70), Color(1.0, 0.48, 0.18), 0.55)
-	_torch(Vector2(480, 310), Color(1.0, 0.48, 0.18), 0.55)
+	var flame := _torch_color()
+	_torch(Vector2(70, 70), flame, 0.72)
+	_torch(Vector2(400, 96), flame, 0.72)
+	_torch(Vector2(70, size.y - 70), flame.darkened(0.08), 0.55)
+	_torch(Vector2(480, 310), flame.darkened(0.08), 0.55)
 
 
 func _dress_training() -> void:
@@ -988,10 +989,11 @@ func _dress_training() -> void:
 	for spot in [Vector2(150, 130), Vector2(150, 250), Vector2(300, 190)]:
 		_disc(yard, spot, 18.0, Color(0.1, 0.08, 0.09), 1)
 		_disc(yard, spot, 12.0, Color(0.16, 0.12, 0.1), 1)
-	_torch(Vector2(64, 64), Color(1.0, 0.5, 0.18), 0.7)
-	_torch(Vector2(size.x - 64, 64), Color(1.0, 0.5, 0.18), 0.7)
-	_torch(Vector2(64, size.y - 64), Color(1.0, 0.46, 0.16), 0.55)
-	_torch(Vector2(size.x - 64, size.y - 64), Color(1.0, 0.46, 0.16), 0.55)
+	var yard_flame := _torch_color()
+	_torch(Vector2(64, 64), yard_flame, 0.7)
+	_torch(Vector2(size.x - 64, 64), yard_flame, 0.7)
+	_torch(Vector2(64, size.y - 64), yard_flame.darkened(0.08), 0.55)
+	_torch(Vector2(size.x - 64, size.y - 64), yard_flame.darkened(0.08), 0.55)
 
 
 func _yard_mark(host: Node, at: Vector2) -> void:

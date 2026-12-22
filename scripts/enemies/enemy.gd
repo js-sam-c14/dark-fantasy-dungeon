@@ -27,6 +27,7 @@ var shot_radius := 7.0
 var shot_color := Color(0.9, 0.75, 0.4)
 var shape_kind := "square"
 var tint := Color(0.78, 0.74, 0.66)
+var world_seen := ""
 
 var sprite: Sprite2D
 var telegraph: Line2D
@@ -89,6 +90,7 @@ func _load_stats() -> void:
 	shot_radius = float(row["shot_r"])
 	shot_color = row["shot_c"] as Color
 	_tint_world_shot()
+	_flavor_stats()
 	_apply_variant()
 
 
@@ -97,19 +99,169 @@ func _apply_world() -> void:
 	if node == null:
 		return
 	var wid := str(node.get("world"))
-	var layer := int(node.get("world_layer"))
+	world_seen = wid
+	display_name = _world_creature(wid, archetype)
 	if wid == "tombs":
-		tint = tint.lerp(Color(0.86, 0.66, 0.32), 0.48)
-		display_name = "Tomb " + display_name
+		tint = tint.lerp(Color(0.86, 0.66, 0.32), 0.55)
+		if archetype == "skeleton" or archetype == "mage" or archetype == "knight":
+			shape_kind = "circle"
+		elif archetype == "demon":
+			shape_kind = "diamond"
+		elif archetype == "crawler":
+			shape_kind = "triangle"
 	elif wid == "basements":
-		tint = tint.lerp(Color(0.32, 0.5, 0.38), 0.46)
-		display_name = "Rusted " + display_name
+		tint = tint.lerp(Color(0.32, 0.48, 0.4), 0.5)
+		if archetype == "brute" or archetype == "sentinel" or archetype == "knight":
+			shape_kind = "square"
+		elif archetype == "imp" or archetype == "lurker":
+			shape_kind = "shard"
 	elif wid == "choir":
-		tint = tint.lerp(Color(0.62, 0.48, 0.86), 0.46)
-		display_name = "Pale " + display_name
-	if layer > 0:
-		display_name = "Deep " + display_name
-		tint = tint.darkened(0.12)
+		tint = tint.lerp(Color(0.62, 0.48, 0.9), 0.52)
+		if archetype == "skeleton" or archetype == "mage" or archetype == "hexer":
+			shape_kind = "diamond"
+		elif archetype == "wraith":
+			shape_kind = "crescent"
+	else:
+		tint = tint.lerp(Color(0.74, 0.68, 0.6), 0.2)
+
+
+func _flavor_stats() -> void:
+	if world_seen == "tombs":
+		if archetype == "crawler":
+			speed *= 1.12
+		elif archetype == "wraith":
+			speed *= 1.06
+	elif world_seen == "basements":
+		speed *= 0.96
+		if archetype == "brute" or archetype == "knight" or archetype == "sentinel":
+			max_health *= 1.12
+			health = max_health
+	elif world_seen == "choir":
+		if is_ranged:
+			damage *= 1.08
+			attack_range *= 1.04
+
+
+func _world_creature(wid: String, id: String) -> String:
+	if wid == "tombs":
+		match id:
+			"archer":
+				return "Sand Archer"
+			"crawler":
+				return "Scarab"
+			"demon":
+				return "Jackal"
+			"mage":
+				return "Tomb Priest"
+			"brute":
+				return "Wrap Golem"
+			"wraith":
+				return "Dust Wraith"
+			"knight":
+				return "Anubite"
+			"imp":
+				return "Sand Imp"
+			"sentinel":
+				return "Obelisk"
+			"hexer":
+				return "Sun Hexer"
+			"revenant":
+				return "Cursed Pharaoh"
+			"lurker":
+				return "Dune Stalker"
+			"colossus":
+				return "Sand Colossus"
+			_:
+				return "Mummy"
+	if wid == "basements":
+		match id:
+			"archer":
+				return "Riveter"
+			"crawler":
+				return "Pipe Rat"
+			"demon":
+				return "Leak"
+			"mage":
+				return "Boiler Mage"
+			"brute":
+				return "Boiler Brute"
+			"wraith":
+				return "Steam Wraith"
+			"knight":
+				return "Valve Knight"
+			"imp":
+				return "Spark"
+			"sentinel":
+				return "Cistern"
+			"hexer":
+				return "Gauge Hexer"
+			"revenant":
+				return "Rust Revenant"
+			"lurker":
+				return "Sump Lurker"
+			"colossus":
+				return "Furnace"
+			_:
+				return "Pipe Slave"
+	if wid == "choir":
+		match id:
+			"archer":
+				return "Glass Archer"
+			"crawler":
+				return "Pew Crawler"
+			"demon":
+				return "Hymn Fiend"
+			"mage":
+				return "Cantor"
+			"brute":
+				return "Bell Brute"
+			"wraith":
+				return "Glass Wraith"
+			"knight":
+				return "Choir Knight"
+			"imp":
+				return "Note Imp"
+			"sentinel":
+				return "Pillar Saint"
+			"hexer":
+				return "Violet Hexer"
+			"revenant":
+				return "Pale Revenant"
+			"lurker":
+				return "Vestry Lurker"
+			"colossus":
+				return "Organ"
+			_:
+				return "Chorister"
+	match id:
+		"archer":
+			return "Crypt Archer"
+		"crawler":
+			return "Grave Crawler"
+		"demon":
+			return "Chapel Demon"
+		"mage":
+			return "Ash Mage"
+		"brute":
+			return "Ossuary Brute"
+		"wraith":
+			return "Crypt Wraith"
+		"knight":
+			return "Crypt Knight"
+		"imp":
+			return "Bone Imp"
+		"sentinel":
+			return "Ossuary Sentinel"
+		"hexer":
+			return "Grave Hexer"
+		"revenant":
+			return "Crypt Revenant"
+		"lurker":
+			return "Chapel Lurker"
+		"colossus":
+			return "Bone Colossus"
+		_:
+			return "Bone Slave"
 
 
 func _tint_world_shot() -> void:
@@ -212,6 +364,152 @@ func _build() -> void:
 	add_child(telegraph)
 	add_to_group("enemies")
 	_add_hp_bar()
+	_dress_world()
+
+
+func _dress_world() -> void:
+	if is_boss or world_seen == "":
+		return
+	var dress := Node2D.new()
+	dress.name = "Dress"
+	dress.z_index = 2
+	dress.position = Vector2(0, 2)
+	add_child(dress)
+	if world_seen == "tombs":
+		_bandages(dress)
+		if archetype == "crawler":
+			_scarab(dress)
+		elif archetype == "demon":
+			_snout(dress)
+	elif world_seen == "basements":
+		_pipes(dress)
+	elif world_seen == "choir":
+		_veil(dress)
+	else:
+		_ribs(dress)
+
+
+func _bandages(host: Node2D) -> void:
+	var cloth := Color(0.9, 0.82, 0.64, 0.96)
+	var shade := Color(0.62, 0.5, 0.34, 0.96)
+	for i in 3:
+		var band := Polygon2D.new()
+		var y := -8.0 + float(i) * 6.0
+		var reach := body_radius * 0.92
+		band.polygon = PackedVector2Array([
+			Vector2(-reach, y - 1.3),
+			Vector2(reach, y - 1.7),
+			Vector2(reach * 0.82, y + 1.2),
+			Vector2(-reach * 0.78, y + 1.4),
+		])
+		band.color = cloth if i != 1 else shade
+		host.add_child(band)
+	var tail := Polygon2D.new()
+	tail.polygon = PackedVector2Array([
+		Vector2(body_radius * 0.15, 2),
+		Vector2(body_radius * 1.45, 7),
+		Vector2(body_radius * 1.2, 10),
+		Vector2(0, 6),
+	])
+	tail.color = cloth
+	host.add_child(tail)
+
+
+func _scarab(host: Node2D) -> void:
+	var shell := Polygon2D.new()
+	shell.polygon = PackedVector2Array([
+		Vector2(-9, -1), Vector2(0, -11), Vector2(9, -1), Vector2(6, 5), Vector2(-6, 5)
+	])
+	shell.color = Color(0.48, 0.32, 0.14, 0.96)
+	host.add_child(shell)
+	var stripe := Polygon2D.new()
+	stripe.polygon = PackedVector2Array([
+		Vector2(-1.1, -9), Vector2(1.1, -9), Vector2(1.1, 4), Vector2(-1.1, 4)
+	])
+	stripe.color = Color(0.16, 0.1, 0.06)
+	host.add_child(stripe)
+
+
+func _snout(host: Node2D) -> void:
+	var snout := Polygon2D.new()
+	snout.polygon = PackedVector2Array([
+		Vector2(-3, -8), Vector2(3, -8), Vector2(0, -16)
+	])
+	snout.color = Color(0.42, 0.28, 0.14)
+	host.add_child(snout)
+
+
+func _pipes(host: Node2D) -> void:
+	var pipe := Polygon2D.new()
+	var reach := body_radius + 2.0
+	pipe.polygon = PackedVector2Array([
+		Vector2(-reach, -2.2), Vector2(reach, -2.2), Vector2(reach, 2.2), Vector2(-reach, 2.2)
+	])
+	pipe.color = Color(0.42, 0.55, 0.46)
+	host.add_child(pipe)
+	var valve := Polygon2D.new()
+	valve.polygon = PackedVector2Array([
+		Vector2(-5, -11), Vector2(5, -11), Vector2(5, -5), Vector2(-5, -5)
+	])
+	valve.color = Color(0.62, 0.46, 0.22)
+	host.add_child(valve)
+	var wheel := Polygon2D.new()
+	wheel.polygon = PackedVector2Array([
+		Vector2(-1, -14), Vector2(1, -14), Vector2(1, -2), Vector2(-1, -2)
+	])
+	wheel.color = Color(0.75, 0.62, 0.32)
+	host.add_child(wheel)
+	for i in 2:
+		var side: float = -1.0 if i == 0 else 1.0
+		var rivet := Polygon2D.new()
+		rivet.polygon = PackedVector2Array([
+			Vector2(-1.3, -1.3), Vector2(1.3, -1.3), Vector2(1.3, 1.3), Vector2(-1.3, 1.3)
+		])
+		rivet.position = Vector2(side * body_radius * 0.45, 0)
+		rivet.color = Color(0.82, 0.76, 0.55)
+		host.add_child(rivet)
+
+
+func _veil(host: Node2D) -> void:
+	var veil := Polygon2D.new()
+	veil.polygon = PackedVector2Array([
+		Vector2(-9, -12), Vector2(9, -12), Vector2(5, 8), Vector2(0, 13), Vector2(-5, 8)
+	])
+	veil.color = Color(0.78, 0.74, 0.92, 0.5)
+	host.add_child(veil)
+	var halo := Polygon2D.new()
+	halo.polygon = PackedVector2Array([
+		Vector2(-8, -16), Vector2(8, -16), Vector2(7, -13.5), Vector2(-7, -13.5)
+	])
+	halo.color = Color(0.72, 0.55, 1.0, 0.85)
+	host.add_child(halo)
+	var shard := Polygon2D.new()
+	shard.polygon = PackedVector2Array([
+		Vector2(6, -2), Vector2(11, 2), Vector2(7, 6), Vector2(4, 1)
+	])
+	shard.color = Color(0.7, 0.55, 0.95, 0.8)
+	host.add_child(shard)
+
+
+func _ribs(host: Node2D) -> void:
+	for i in 2:
+		var rib := Polygon2D.new()
+		var y := -3.0 + float(i) * 6.0
+		var reach := body_radius * 0.62
+		rib.polygon = PackedVector2Array([
+			Vector2(-reach, y), Vector2(reach, y), Vector2(reach * 0.9, y + 1.5), Vector2(-reach * 0.9, y + 1.5)
+		])
+		rib.color = Color(0.92, 0.88, 0.78, 0.92)
+		host.add_child(rib)
+	for i in 2:
+		var side: float = -1.0 if i == 0 else 1.0
+		var eye := Polygon2D.new()
+		eye.polygon = PackedVector2Array([
+			Vector2(-1.6, -1.4), Vector2(1.6, -1.4), Vector2(1.6, 1.4), Vector2(-1.6, 1.4)
+		])
+		eye.position = Vector2(side * 3.2, -9)
+		eye.color = Color(0.12, 0.08, 0.08)
+		host.add_child(eye)
 
 
 func _add_shadow() -> void:

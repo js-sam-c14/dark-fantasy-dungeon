@@ -12,6 +12,7 @@ var spinner: Node2D
 var boss_kind := 0
 var charge_speed := 270.0
 var drop_on_recover := false
+var world_id := "crypt"
 
 
 func _init() -> void:
@@ -23,16 +24,30 @@ func _load_stats() -> void:
 	is_ranged = false
 	var rank := maxi(1, int(floor_index / 5.0))
 	var wid := "crypt"
+	var local := 5
 	var node := get_tree().get_first_node_in_group("dungeon")
 	if node != null:
 		wid = str(node.get("world"))
+		local = int(node.get("depth"))
+	world_id = wid
+	world_seen = wid
+	var tier := 0
+	if local >= 15:
+		tier = 2
+	elif local >= 10:
+		tier = 1
 	var hp_m := 1.0 + float(rank - 1) * 0.22
 	var dmg_m := 1.0 + float(rank - 1) * 0.1
+	if tier == 2:
+		hp_m *= 1.18
+		dmg_m *= 1.08
+	elif tier == 1:
+		hp_m *= 1.08
 	var mood_m := _mood_scale()
 	hp_m *= mood_m
 	dmg_m *= mood_m
 	boss_kind = 0
-	display_name = "Grave Warden"
+	display_name = _boss_title(wid, tier)
 	shape_kind = "hex"
 	tint = Color(0.72, 0.16, 0.14)
 	max_health = 260.0 * hp_m
@@ -44,7 +59,6 @@ func _load_stats() -> void:
 	shot_color = Color(1.3, 0.32, 0.2)
 	if wid == "tombs":
 		boss_kind = 1
-		display_name = "Dust Pharaoh"
 		shape_kind = "circle"
 		tint = Color(0.9, 0.7, 0.32)
 		max_health = 250.0 * hp_m
@@ -56,7 +70,6 @@ func _load_stats() -> void:
 		shot_color = Color(1.1, 0.78, 0.28)
 	elif wid == "basements":
 		boss_kind = 2
-		display_name = "Boiler King"
 		shape_kind = "star"
 		tint = Color(0.42, 0.5, 0.38)
 		max_health = 340.0 * hp_m
@@ -68,7 +81,6 @@ func _load_stats() -> void:
 		shot_color = Color(0.45, 0.9, 0.5)
 	elif wid == "choir":
 		boss_kind = 1
-		display_name = "Pale Cantor"
 		shape_kind = "circle"
 		tint = Color(0.7, 0.56, 0.95)
 		max_health = 280.0 * hp_m
@@ -93,6 +105,47 @@ func _build() -> void:
 		_build_colossus()
 	else:
 		_build_warden()
+	_world_marks()
+
+
+func _boss_title(wid: String, tier: int) -> String:
+	var names: Array[String] = ["Grave Knight", "Crypt Lord", "Grave Warden"]
+	if wid == "tombs":
+		names = ["Sand Acolyte", "Tomb Guardian", "Dust Pharaoh"]
+	elif wid == "basements":
+		names = ["Valve Fiend", "Pipe Warden", "Boiler King"]
+	elif wid == "choir":
+		names = ["Glass Acolyte", "Hymn Saint", "Pale Cantor"]
+	return names[clampi(tier, 0, 2)]
+
+
+func _world_marks() -> void:
+	if world_id == "tombs":
+		for i in 3:
+			var band := Polygon2D.new()
+			var y := -6.0 + float(i) * 7.0
+			band.polygon = PackedVector2Array([
+				Vector2(-16, y), Vector2(16, y - 1), Vector2(14, y + 2), Vector2(-14, y + 2.4)
+			])
+			band.color = Color(0.9, 0.82, 0.62, 0.9)
+			band.z_index = 2
+			add_child(band)
+	elif world_id == "basements":
+		var pipe := Polygon2D.new()
+		pipe.polygon = PackedVector2Array([
+			Vector2(-24, -2), Vector2(24, -2), Vector2(24, 3), Vector2(-24, 3)
+		])
+		pipe.color = Color(0.45, 0.58, 0.48)
+		pipe.z_index = 2
+		add_child(pipe)
+	elif world_id == "choir":
+		var shard := Polygon2D.new()
+		shard.polygon = PackedVector2Array([
+			Vector2(10, -8), Vector2(18, 0), Vector2(10, 8), Vector2(6, 0)
+		])
+		shard.color = Color(0.72, 0.55, 1.0, 0.85)
+		shard.z_index = 2
+		add_child(shard)
 
 
 func _build_warden() -> void:
@@ -136,11 +189,11 @@ func _build_saint() -> void:
 	var gold := Color(0.98, 0.9, 0.55, 0.9)
 	var orb := Color(1.15, 0.92, 0.5)
 	var light := Color(1.15, 0.9, 0.45)
-	if display_name == "Pale Cantor":
+	if world_id == "choir":
 		gold = Color(0.74, 0.58, 1.0, 0.9)
 		orb = Color(0.7, 0.5, 1.05)
 		light = Color(0.68, 0.48, 1.1)
-	elif display_name == "Dust Pharaoh":
+	elif world_id == "tombs":
 		gold = Color(0.95, 0.68, 0.28, 0.92)
 		orb = Color(1.05, 0.62, 0.22)
 		light = Color(1.1, 0.62, 0.2)
@@ -173,7 +226,7 @@ func _build_saint() -> void:
 func _build_colossus() -> void:
 	var bone := Color(0.86, 0.78, 0.58)
 	var light := Color(0.75, 0.28, 0.14)
-	if display_name == "Boiler King":
+	if world_id == "basements":
 		bone = Color(0.55, 0.62, 0.48)
 		light = Color(0.4, 0.9, 0.45)
 	halo = _ring(8, body_radius + 14.0, 3.0, Color(bone.r, bone.g, bone.b, 0.85))
