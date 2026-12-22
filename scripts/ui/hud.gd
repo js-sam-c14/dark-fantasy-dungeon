@@ -108,6 +108,7 @@ var sell_gems: Label
 var settings_root: Panel
 var online_root: Panel
 var online_name: LineEdit
+var online_password: LineEdit
 var online_address: LineEdit
 var online_port: LineEdit
 var online_status: Label
@@ -555,26 +556,24 @@ func _build_online() -> void:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	online_root.add_child(title)
 	var note := Label.new()
-	note.text = "Host opens port 24567. On the same network, friends type an address shown here. Over the internet, forward that port to this machine and they use your public address. Four players. You keep your gear. The host takes doors, stairs, and chests."
+	note.text = "Host a server and pick a password. Friends join with that password. Three players. You keep your gear. The host takes doors, stairs, and chests."
 	note.position = Vector2(28, 52)
-	note.size = Vector2(504, 84)
+	note.size = Vector2(504, 64)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override("font_size", 13)
 	note.add_theme_color_override("font_color", Color(0.78, 0.74, 0.66))
 	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	online_root.add_child(note)
-	online_name = _online_edit("Name", Vector2(28, 146))
-	online_address = _online_edit("Address", Vector2(28, 194))
-	online_port = _online_edit("Port", Vector2(28, 242))
+	online_name = _online_edit("Name", Vector2(28, 128))
+	online_password = _online_edit("Password", Vector2(28, 176))
 	online_name.text = "Adventurer"
-	online_address.text = "127.0.0.1"
-	online_address.placeholder_text = "127.0.0.1"
-	online_port.text = "24567"
-	_menu_button(online_root, "Host", Vector2(28, 296), _host_online)
-	_menu_button(online_root, "Join", Vector2(220, 296), _join_online)
+	online_password.placeholder_text = "pick one, or paste the host's"
+	_menu_button(online_root, "Host server", Vector2(28, 228), _host_online)
+	_menu_button(online_root, "Join server", Vector2(220, 228), _join_online)
+	_menu_button(online_root, "Copy", Vector2(28, 276), _copy_server_line)
 	online_status = Label.new()
-	online_status.position = Vector2(28, 346)
-	online_status.size = Vector2(504, 44)
+	online_status.position = Vector2(28, 324)
+	online_status.size = Vector2(504, 68)
 	online_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	online_status.add_theme_font_size_override("font_size", 13)
 	online_status.add_theme_color_override("font_color", Color(0.9, 0.82, 0.62))
@@ -620,48 +619,49 @@ func _open_online() -> void:
 		return_mode = mode
 	if online_name and online_name.text.strip_edges() == "":
 		online_name.text = "Adventurer"
-	if online_address and online_address.text.strip_edges() == "":
-		online_address.text = "127.0.0.1"
-	if online_port and online_port.text.strip_edges() == "":
-		online_port.text = "24567"
 	refresh_online()
 	_set_mode("online")
 
 
 func _close_online() -> void:
 	var back := return_mode
-	if back == "" or back == "online":
+	if _coop_live() or back == "" or back == "online":
 		back = "play"
 	_set_mode(back)
 
 
 func _host_online() -> void:
 	var coop = _coop()
-	if coop == null:
+	if coop == null or online_password == null:
 		return
-	var listen := online_port.text.strip_edges().to_int()
-	if listen < 1 or listen > 65535:
-		listen = 24567
-		online_port.text = str(listen)
-	var err := str(coop.host_game(listen, online_name.text))
+	var err := str(coop.host_game(24567, online_name.text, online_password.text))
 	refresh_online()
 	if err != "":
 		toast(err)
 		return
-	_set_mode("play")
+	toast("Server open. Send your friends the password.")
 
 
 func _join_online() -> void:
 	var coop = _coop()
-	if coop == null:
+	if coop == null or online_password == null:
 		return
-	var listen := online_port.text.strip_edges().to_int()
-	if listen < 1 or listen > 65535:
-		listen = 24567
-	var err := str(coop.join_game(online_address.text, listen, online_name.text))
+	var err := str(coop.begin_join(online_password.text, online_name.text))
 	refresh_online()
 	if err != "":
 		toast(err)
+
+
+func _copy_server_line() -> void:
+	var coop = _coop()
+	var line := ""
+	if coop:
+		line = str(coop.get("share_line"))
+	if line == "":
+		toast("Host a server first.")
+		return
+	DisplayServer.clipboard_set(line)
+	toast("Copied. Send that to your friends.")
 
 
 func _leave_online() -> void:
@@ -681,19 +681,22 @@ func refresh_online() -> void:
 		if coop.has_method("roster_lines"):
 			roster = str(coop.roster_lines())
 		if bool(coop.get("hosting")):
-			corner = "Host · port %d" % int(coop.get("port"))
+			corner = "Server · %d/3" % maxi(1, book_count(coop))
 		elif bool(coop.get("active")):
-			var count := 1
-			var book: Variant = coop.get("names")
-			if book is Dictionary:
-				count = maxi(1, (book as Dictionary).size())
-			corner = "Online · %d" % count
+			corner = "Online · %d/3" % maxi(1, book_count(coop))
 	if online_status:
 		online_status.text = text
 	if online_roster:
 		online_roster.text = roster
 	if online_label:
 		online_label.text = corner
+
+
+func book_count(coop) -> int:
+	var book: Variant = coop.get("names")
+	if book is Dictionary:
+		return (book as Dictionary).size()
+	return 1
 
 
 func _coop():
@@ -3013,12 +3016,13 @@ func _build_guide() -> void:
 		"North: the Worlds map. South door goes down. East door is the training yard.",
 	], "hall")
 	_guide_card(box, "Together", [
-		"Online, on the title screen and the pause menu. Host opens port 24567.",
-		"Friends on your network type an address the host shows. Over the internet, forward that port and they use the public address.",
-		"Up to four. You keep your gear. You walk the host's hall and floors.",
-		"The host takes doors, stairs, and chests. Everyone fights.",
-		"If you fall and the host lives, the party pulls you up. If the host falls, the run fails together.",
-		"A menu does not stop the fight while you are online. Leaving returns you to your own hall.",
+		"Online is on the title screen and the pause menu.",
+		"Host a server, type a password, and press Host server. Three players.",
+		"Friends press Join server and type that password. On your Wi-Fi, that is enough.",
+		"If a friend is somewhere else, send the longer line the server shows, like ember@1.2.3.4.",
+		"You keep your gear. The host takes doors, stairs, and chests. Everyone fights.",
+		"If you fall and the host lives, the party pulls you up. If the host falls, the run ends together.",
+		"Leave closes your server, or drops you back in your own hall.",
 	], "together")
 	_guide_card(box, "Worlds", [
 		"Crypt, Tombs, Basements, Pit. Fifteen levels each. Each world hits harder.",

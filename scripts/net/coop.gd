@@ -1,16 +1,22 @@
 extends Node
 
 const DEFAULT_PORT := 24567
-const MAX_CLIENTS := 3
+const FIND_PORT := 24568
+const PARTY_CAP := 3
+const MAX_CLIENTS := 4
 
 var active := false
 var hosting := false
 var guest := false
 var joining := false
+var seeking := false
 var port := DEFAULT_PORT
 var world_token := 0
 var seen_token := 0
 var my_name := "Adventurer"
+var password := ""
+var share_line := ""
+var public_ip := ""
 var status_text := "Not connected"
 var names := {}
 var ghosts := {}
@@ -21,8 +27,15 @@ var hazard_dolls := {}
 var fx_dolls := {}
 var pose_t := 0.0
 var world_t := 0.0
+var beacon_t := 0.0
 var down := {}
 var suppress_kit := false
+var seek_udp: PacketPeerUDP
+var seek_until := 0
+var seek_who := ""
+var refuse_reason := ""
+var gateway: UPNP
+var beacon: PacketPeerUDP
 
 const TINTS: Array[Color] = [
 	Color(0.95, 0.9, 0.82),
@@ -72,60 +85,112 @@ func roster_lines() -> String:
 			continue
 		lines.append(str(names[key]))
 	if lines.size() == 1:
-		return "You — %s\nWaiting for friends." % my_name
-	return "\n".join(lines)
+		return "You — %s\nWaiting for friends. %d/3." % [my_name, names.size()]
+	return "%s\n%d/3" % ["\n".join(lines), names.size()]
 
 
-func host_game(listen_port: int, who: String) -> String:
+func host_game(listen_port: int, who: String, secret: String = "") -> String:
 	if active:
 		return "Already in a session."
+	var shown := secret.strip_edges()
+	if shown.contains("@"):
+		return "Don't put @ in the password."
+	var clean := _norm_pass(shown)
+	if clean.length() < 3:
+		return "Pick a password of at least 3 letters."
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_server(listen_port, MAX_CLIENTS)
 	if err != OK:
-		return "Could not open port %d." % listen_port
+		return "Could not open the server."
 	multiplayer.multiplayer_peer = peer
 	port = listen_port
+	password = clean
 	my_name = _clean_name(who)
 	names = {1: my_name}
 	hosting = true
 	guest = false
 	joining = false
+	seeking = false
 	active = true
 	world_token = 0
-	status_text = "Hosting on port %d. %s" % [listen_port, local_addresses()]
-	_toast("Friends join %s port %d." % [local_addresses(), listen_port])
+	public_ip = _map_router(listen_port)
+	_open_beacon()
+	if public_ip != "":
+		share_line = "%s@%s" % [shown, public_ip]
+		status_text = "Server open. Friends on your Wi-Fi join with the password %s.\nFriends elsewhere join with %s." % [shown, share_line]
+	else:
+		share_line = shown
+		status_text = "Server open. Friends on your Wi-Fi join with the password %s.\nPeople outside your Wi-Fi cannot see this server yet." % shown
+	_toast("Server open. Send your friends the password.")
 	_refresh_ui()
 	return ""
 
 
-func join_game(address: String, listen_port: int, who: String) -> String:
+func begin_join(line: String, who: String) -> String:
+	if hosting or guest:
+		return "Already in a session."
+	if active or seeking:
+		_abort_attempt()
+	var parsed := _parse_join(line)
+	if str(parsed.get("secret", "")) == "":
+		return "Type the host's password."
+	password = str(parsed["secret"])
+	my_name = _clean_name(who)
+	if str(parsed.get("addr", "")) != "":
+		return join_game(str(parsed["addr"]), int(parsed["port"]), who, password)
+	_close_seek()
+	seek_udp = PacketPeerUDP.new()
+	if seek_udp.bind(FIND_PORT) != OK:
+		seek_udp = null
+		return "Could not look for a server on this Wi-Fi. Paste the longer line the host sees."
+	seeking = true
+	seek_who = my_name
+	seek_until = Time.get_ticks_msec() + 1600
+	status_text = "Looking for that server..."
+	_refresh_ui()
+	return ""
+
+
+func join_game(address: String, listen_port: int, who: String, secret: String = "") -> String:
 	if active:
 		return "Already in a session."
 	var host_ip := address.strip_edges()
 	if host_ip == "":
-		return "Type the host's address."
+		seeking = false
+		return "Type the host's password."
 	if host_ip.contains(":"):
 		var bits := host_ip.split(":")
 		host_ip = bits[0]
 		listen_port = int(bits[1])
+	if secret.strip_edges() != "":
+		password = _norm_pass(secret)
+	if password == "":
+		seeking = false
+		return "Type the host's password."
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_client(host_ip, listen_port)
 	if err != OK:
+		seeking = false
 		return "Could not reach the host."
 	multiplayer.multiplayer_peer = peer
 	port = listen_port
 	my_name = _clean_name(who)
 	joining = true
+	seeking = false
 	hosting = false
 	guest = false
 	active = true
-	status_text = "Reaching %s:%d..." % [host_ip, listen_port]
+	status_text = "Joining the server..."
 	_refresh_ui()
 	return ""
 
 
 func leave_session() -> void:
 	var was_guest := guest
+	seeking = false
+	_close_seek()
+	_close_beacon()
+	_unmap_router()
 	if multiplayer.multiplayer_peer != null:
 		multiplayer.multiplayer_peer.close()
 		multiplayer.multiplayer_peer = null
@@ -133,6 +198,9 @@ func leave_session() -> void:
 	guest = false
 	joining = false
 	active = false
+	password = ""
+	share_line = ""
+	public_ip = ""
 	names.clear()
 	down.clear()
 	_free_ghosts()
@@ -142,7 +210,7 @@ func leave_session() -> void:
 		_restore_home()
 		_toast("Back in your own hall.")
 	else:
-		_toast("The session is closed.")
+		_toast("The server is closed.")
 	_refresh_ui()
 
 
@@ -158,12 +226,15 @@ func on_world_ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if seeking:
+		_poll_seek()
 	if not active or multiplayer.multiplayer_peer == null:
 		return
 	pose_t += delta
 	world_t += delta
 	if hosting:
 		_revive_ghosts(delta)
+		_pulse_beacon(delta)
 		if pose_t >= 0.05:
 			pose_t = 0.0
 			_broadcast_poses()
@@ -184,7 +255,7 @@ func _on_connected() -> void:
 	var body := _main_player()
 	if body:
 		kit = _kit_packet(body)
-	hello.rpc_id(1, my_name, kit)
+	hello.rpc_id(1, my_name, kit, password)
 	status_text = "Connected. Waiting for the hall."
 	_refresh_ui()
 
@@ -193,6 +264,7 @@ func _on_failed() -> void:
 	if multiplayer.multiplayer_peer != null:
 		multiplayer.multiplayer_peer.close()
 		multiplayer.multiplayer_peer = null
+	seeking = false
 	active = false
 	joining = false
 	hosting = false
@@ -203,8 +275,10 @@ func _on_failed() -> void:
 
 
 func _on_server_gone() -> void:
-	if not guest and not joining:
+	if not active and refuse_reason == "":
 		return
+	var why := refuse_reason
+	refuse_reason = ""
 	var was_live := guest
 	if multiplayer.multiplayer_peer != null:
 		multiplayer.multiplayer_peer.close()
@@ -212,12 +286,19 @@ func _on_server_gone() -> void:
 	active = false
 	guest = false
 	joining = false
+	seeking = false
 	hosting = false
 	_free_views()
-	status_text = "The host left."
-	if was_live:
+	if why != "":
+		status_text = why
+		_toast(why)
+	elif was_live:
+		status_text = "The host left."
 		_restore_home()
-	_toast("The host left.")
+		_toast("The host left.")
+	else:
+		status_text = "Could not join that server."
+		_toast(status_text)
 	_refresh_ui()
 
 
@@ -244,17 +325,42 @@ func _on_peer_disconnected(id: int) -> void:
 
 
 @rpc("any_peer", "reliable")
-func hello(who: String, kit: Dictionary) -> void:
+func hello(who: String, kit: Dictionary, secret: String) -> void:
 	if not hosting:
 		return
 	var id := multiplayer.get_remote_sender_id()
 	if id <= 0:
+		return
+	if ghosts.has(id):
+		return
+	if _norm_pass(secret) != password:
+		refuse.rpc_id(id, "Wrong password.")
+		_kick_soon(id)
+		return
+	if names.size() >= PARTY_CAP:
+		refuse.rpc_id(id, "That server already has 3 players.")
+		_kick_soon(id)
 		return
 	names[id] = _clean_name(who)
 	_spawn_ghost(id, kit)
 	welcome.rpc_id(id, _roster_packet(), _pack_world(), id)
 	roster.rpc(_roster_packet())
 	_toast("%s joined." % names[id])
+	_refresh_ui()
+
+
+@rpc("authority", "reliable")
+func refuse(reason: String) -> void:
+	refuse_reason = reason
+	status_text = reason
+	_toast(reason)
+	if not guest:
+		seeking = false
+		joining = false
+		active = false
+		if multiplayer.multiplayer_peer != null:
+			multiplayer.multiplayer_peer.close()
+			multiplayer.multiplayer_peer = null
 	_refresh_ui()
 
 
@@ -1156,6 +1262,173 @@ func _apply_roster(packet: Array) -> void:
 			var label := doll.get_child(2) as Label
 			if label:
 				label.text = str(names.get(id, "Friend"))
+
+
+func _abort_attempt() -> void:
+	if hosting or guest:
+		return
+	_close_seek()
+	seeking = false
+	joining = false
+	active = false
+	refuse_reason = ""
+	if multiplayer.multiplayer_peer != null:
+		multiplayer.multiplayer_peer.close()
+		multiplayer.multiplayer_peer = null
+
+
+func _poll_seek() -> void:
+	if seek_udp == null:
+		seeking = false
+		return
+	var want := _pass_hash(password)
+	while seek_udp.get_available_packet_count() > 0:
+		var raw := seek_udp.get_packet()
+		var ip := str(seek_udp.get_packet_ip())
+		var text := raw.get_string_from_utf8()
+		var bits := text.split("|")
+		if bits.size() < 3 or bits[0] != "DFD1" or bits[1] != want:
+			continue
+		if ip == "" or ip.contains(":"):
+			continue
+		var listen := int(bits[2])
+		if listen < 1 or listen > 65535:
+			listen = DEFAULT_PORT
+		_close_seek()
+		seeking = false
+		var err := join_game(ip, listen, seek_who, password)
+		if err != "":
+			status_text = err
+			_toast(err)
+			_refresh_ui()
+		return
+	if Time.get_ticks_msec() < seek_until:
+		return
+	_close_seek()
+	seeking = false
+	status_text = "No server with that password on this Wi-Fi. If they are somewhere else, paste the longer line the host sees."
+	_toast(status_text)
+	_refresh_ui()
+
+
+func _close_seek() -> void:
+	if seek_udp != null:
+		seek_udp.close()
+		seek_udp = null
+
+
+func _norm_pass(raw: String) -> String:
+	return raw.strip_edges().to_lower()
+
+
+func _pass_hash(raw: String) -> String:
+	return _norm_pass(raw).sha256_text()
+
+
+func _parse_join(line: String) -> Dictionary:
+	var text := line.strip_edges()
+	var secret := text
+	var addr := ""
+	var listen := DEFAULT_PORT
+	var at := text.find("@")
+	if at >= 0:
+		secret = text.substr(0, at).strip_edges()
+		var rest := text.substr(at + 1).strip_edges()
+		if rest.contains(":"):
+			var bits := rest.split(":")
+			addr = bits[0]
+			listen = int(bits[1])
+		else:
+			addr = rest
+	if listen < 1 or listen > 65535:
+		listen = DEFAULT_PORT
+	return {"secret": _norm_pass(secret), "addr": addr, "port": listen}
+
+
+func _open_beacon() -> void:
+	_close_beacon()
+	beacon = PacketPeerUDP.new()
+	if beacon.bind(FIND_PORT) != OK:
+		beacon = null
+		return
+	beacon.set_broadcast_enabled(true)
+
+
+func _close_beacon() -> void:
+	if beacon != null:
+		beacon.close()
+		beacon = null
+
+
+func _pulse_beacon(delta: float) -> void:
+	if beacon == null or password == "":
+		return
+	beacon_t += delta
+	if beacon_t < 0.4:
+		return
+	beacon_t = 0.0
+	var msg := "DFD1|%s|%d" % [_pass_hash(password), port]
+	var bytes := msg.to_utf8_buffer()
+	beacon.set_dest_address("255.255.255.255", FIND_PORT)
+	beacon.put_packet(bytes)
+	for raw in IP.get_local_addresses():
+		var addr := str(raw)
+		if addr.contains(":") or addr.begins_with("127."):
+			continue
+		var parts := addr.split(".")
+		if parts.size() != 4:
+			continue
+		parts[3] = "255"
+		beacon.set_dest_address(".".join(parts), FIND_PORT)
+		beacon.put_packet(bytes)
+
+
+func _map_router(listen_port: int) -> String:
+	gateway = UPNP.new()
+	var found := gateway.discover(1200, 2, "InternetGatewayDevice")
+	if found != OK:
+		gateway = null
+		return ""
+	if gateway.add_port_mapping(listen_port, listen_port, "Dungeons and Shapes", "UDP") != OK:
+		gateway = null
+		return ""
+	var ip := str(gateway.query_external_address()).strip_edges()
+	if not _routable(ip):
+		return ""
+	return ip
+
+
+func _unmap_router() -> void:
+	if gateway != null:
+		gateway.delete_port_mapping(port, "UDP")
+		gateway = null
+	public_ip = ""
+
+
+func _routable(ip: String) -> bool:
+	if ip == "" or ip.contains(":") or ip.begins_with("0.") or ip.begins_with("127.") or ip.begins_with("10.") or ip.begins_with("192.168.") or ip.begins_with("169.254."):
+		return false
+	if ip.begins_with("172."):
+		var parts := ip.split(".")
+		if parts.size() > 1:
+			var second := int(parts[1])
+			if second >= 16 and second <= 31:
+				return false
+	return ip.split(".").size() == 4
+
+
+func _kick_soon(id: int) -> void:
+	get_tree().create_timer(0.35, true).timeout.connect(_kick_peer.bind(id))
+
+
+func _kick_peer(id: int) -> void:
+	if multiplayer.multiplayer_peer == null:
+		return
+	if not multiplayer.get_peers().has(id):
+		return
+	var peer := multiplayer.multiplayer_peer
+	if peer is ENetMultiplayerPeer:
+		(peer as ENetMultiplayerPeer).disconnect_peer(id)
 
 
 func _clean_name(raw: String) -> String:

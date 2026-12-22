@@ -14,11 +14,11 @@ Open the Controls menu from the title, pause, or death screen.
 
 ## Together
 
-Online, on the title screen and the pause menu. One player hosts and the others join. The host opens port 24567, and up to four people can share the hall and the floors.
+Online, on the title screen and the pause menu. One person hosts a server and picks a password. Friends join that server by typing the password. Three players.
 
-On the same network, friends type one of the addresses the host screen lists. Over the internet, the host forwards port 24567 to their machine and friends type that public address. The game does not open a path through a router by itself.
+On the same Wi-Fi, the password is enough. If a friend is somewhere else, the host sends the longer line the server shows, such as `ember@1.2.3.4`, and the friend pastes that into Join. The game tries to open the way out of the host's router. If the router refuses, people outside that Wi-Fi cannot connect.
 
-You keep your own gear. You walk the host's hall and the host's floors. The host takes the doors, the stairs, and the chests. Everyone fights. If you fall and the host is still standing, the party pulls you up. If the host falls, the run ends together and the party is back in the hall. Opening a menu while you are online does not freeze everyone else. Leaving, or the host closing the session, puts you back in your own hall. Buying gear as a guest saves your kit, not the host's floor.
+You keep your own gear. You walk the host's hall and the host's floors. The host takes the doors, the stairs, and the chests. Everyone fights. If you fall and the host is still standing, the party pulls you up. If the host falls, the run ends together and the party is back in the hall. Opening a menu while you are online does not freeze everyone else. Leaving closes your server, or, if you joined, puts you back in your own hall. Buying gear as a guest saves your kit, not the host's floor.
 
 ## Run
 
